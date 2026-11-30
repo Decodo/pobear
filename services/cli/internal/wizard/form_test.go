@@ -151,7 +151,7 @@ func TestComputeFieldsExtractFieldsShowsCSSEditor(t *testing.T) {
 }
 
 func TestComputeFieldsRawOrMarkdownHasNoCSSEditor(t *testing.T) {
-	for _, mode := range []string{"raw", "markdown"} {
+	for _, mode := range []string{"raw", "markdown", "markdown-only-main"} {
 		s := newFormState()
 		s.extract = mode
 		fields := computeFields(s)
@@ -181,20 +181,32 @@ func TestComputeFieldsProfileIsAChoiceOfThree(t *testing.T) {
 	}
 }
 
-func TestComputeFieldsExtractIsAChoiceOfFourIncludingBare(t *testing.T) {
+func TestComputeFieldsExtractIsAChoiceOfFiveIncludingBare(t *testing.T) {
 	s := newFormState()
 	fields := computeFields(s)
 	extract, ok := findField(fields, "extract")
 	if !ok {
 		t.Fatal("expected an \"extract\" field")
 	}
-	want := []string{"bare", "raw", "markdown", "css fields"}
+	want := []string{"bare", "raw", "markdown", "markdown-only-main", "css fields"}
 	if len(extract.options) != len(want) {
 		t.Fatalf("extract options = %v, want %v", extract.options, want)
 	}
 	for i := range want {
 		if extract.options[i] != want[i] {
 			t.Errorf("extract option %d = %q, want %q", i, extract.options[i], want[i])
+		}
+	}
+}
+
+func TestComputeFieldsExtractHintDescribesEveryChoice(t *testing.T) {
+	extract, _ := findField(computeFields(newFormState()), "extract")
+	for _, choice := range extract.options {
+		s := newFormState()
+		s.extract = choice
+		got, _ := findField(computeFields(s), "extract")
+		if got.hint == "" {
+			t.Errorf("extract=%s: expected a hint describing the choice", choice)
 		}
 	}
 }

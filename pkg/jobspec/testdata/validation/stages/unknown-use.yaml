@@ -5,4 +5,4 @@ input: |
   stages: [{use: bogus}]
 wantErr: true
 wantField: stages[0].use
-wantMessage: "`stages[0].use` must be one of `raw`, `markdown`, `css`, `plugin`, got \"bogus\""
+wantMessage: "`stages[0].use` must be one of `raw`, `markdown`, `markdown-only-main`, `css`, `plugin`, got \"bogus\""

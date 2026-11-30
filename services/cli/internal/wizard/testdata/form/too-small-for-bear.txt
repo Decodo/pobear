@@ -6,7 +6,7 @@ width=90 height=11 cursor=0 localConfigured=0 proxyURL= providerName= extract=ma
   │  Local          — not set      (enter to configure)                                │  
   │  Proxy          — not set      (enter to configure)                                │  
   │  Provider       — not set      (enter to configure)                                │  
-  │  Extract        markdown       (bare / raw / markdown / css fields)                │  
+  │  Extract        markdown       (the whole page as Markdown)                        │  
   │  Concurrency    8                                                                  │  
   │  Retries        3                                                                  │  
   │  [ Save as job.yaml ]                                                              │  

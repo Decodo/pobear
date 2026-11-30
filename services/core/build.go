@@ -98,9 +98,10 @@ func (e *liveExecutor) createSinker(spec *jobspec.Spec) *sink.Sinker {
 
 func (*liveExecutor) createStager() *stage.Stager {
 	extractorMap := map[string]stage.Extractor{
-		"raw":      extractors.Raw{},
-		"markdown": extractors.Markdown{},
-		"css":      extractors.CSS{},
+		"raw":                extractors.Raw{},
+		"markdown":           extractors.Markdown{},
+		"markdown-only-main": extractors.MarkdownOnlyMain{},
+		"css":                extractors.CSS{},
 	}
 	stager := stage.NewStager(extractorMap)
 	return stager

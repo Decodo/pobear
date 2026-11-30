@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  stages: [{use: markdown-only-main}, {use: css, fields: {markdown-only-main: h1}}]
+wantErr: true
+wantField: stages[1]
+wantMessage: "`stages[1]` (css) writes data key \"markdown-only-main\", already written by `stages[0]` (markdown-only-main) -- data keys must be unique across stages"

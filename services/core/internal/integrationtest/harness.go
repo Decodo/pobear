@@ -94,9 +94,10 @@ func buildService(client *http.Client, ndjsonPath string) *core.Service {
 	fetcher := fetch.NewFetcher(tierMap, 8, 3, fetch.Backoff, nil)
 
 	extractorMap := map[string]stage.Extractor{
-		"raw":      extractors.Raw{},
-		"markdown": extractors.Markdown{},
-		"css":      extractors.CSS{},
+		"raw":                extractors.Raw{},
+		"markdown":           extractors.Markdown{},
+		"markdown-only-main": extractors.MarkdownOnlyMain{},
+		"css":                extractors.CSS{},
 	}
 	stager := stage.NewStager(extractorMap)
 

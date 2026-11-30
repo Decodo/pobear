@@ -104,7 +104,7 @@ func resolveFetchUseAndLadder(c fetchConfig) (use string, ladder bool) {
 }
 
 func extractFields(c extractConfig) []field {
-	extractField := choiceField("extract", "Extract", "(bare / raw / markdown / css fields)", []string{"bare", "raw", "markdown", "css fields"}, c.extract)
+	extractField := choiceField("extract", "Extract", extractHint(c.extract), []string{"bare", "raw", "markdown", "markdown-only-main", "css fields"}, c.extract)
 	if bareEasterEgg && c.extract == "bare" {
 		extractField.displayOverride = "bear"
 	}
@@ -120,6 +120,23 @@ func extractFields(c extractConfig) []field {
 		fields = append(fields, field{name: addFieldName, label: "  + add field", kind: fieldChoice, options: []string{""}})
 	}
 	return fields
+}
+
+func extractHint(choice string) string {
+	switch choice {
+	case "bare":
+		return "(the fetched body, no envelope)"
+	case "raw":
+		return "(the fetched body in data.raw)"
+	case "markdown":
+		return "(the whole page as Markdown)"
+	case "markdown-only-main":
+		return "(main content only, no nav/footer/banners)"
+	case "css fields":
+		return "(name=selector pairs below)"
+	default:
+		return ""
+	}
 }
 
 func manifestNames(manifests []*provider.Manifest) []string {
