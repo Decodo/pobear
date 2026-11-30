@@ -1,0 +1,32 @@
+width=100 height=30 cursor=0 localConfigured=0 proxyURL= providerName= extract=markdown-only-main cssFields=
+---
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                            __         __                                           
+                                           (  \_______/  )                                          
+                                           /   •     •   \                                          
+                                          |      (ᴥ)      |                                         
+                                           \   <°)))><   /                                          
+                                            \____/_\____/                                           
+                                                                                                    
+       ┌─ Scrape ─────────────────────────────────────────────────────── esc: back to menu ─┐       
+       │                                                                                    │       
+       │› URL            (one per line)                                                     │       
+       │  Local          — not set      (enter to configure)                                │       
+       │  Proxy          — not set      (enter to configure)                                │       
+       │  Provider       — not set      (enter to configure)                                │       
+       │  Extract        markdown-only-main (main content only, no nav/footer/banners)      │       
+       │  Concurrency    8                                                                  │       
+       │  Retries        3                                                                  │       
+       │  [ Save as job.yaml ]                                                              │       
+       │  [ Run ]                                                                           │       
+       │                                                                                    │       
+       └────────────────────────────────────────────────────────────────────────────────────┘       
+       ↑/↓ move   enter edit   esc back                                                             
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    

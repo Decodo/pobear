@@ -1,0 +1,10 @@
+args: scrape {{base}}/page.html --extract markdown-only-main --bare
+stdout: |-
+    # Title
+
+    Story
+stderr: |
+    fetched 1, errors 0, skipped 0
+exit: 0
+fixtures:
+    page.html: <nav><a href="/a">Menu</a></nav><main><h1>Title</h1><p>Story</p></main><footer>Legal</footer>
