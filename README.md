@@ -32,7 +32,7 @@ pobear crawl https://books.toscrape.com/ --depth 1 --max-pages 10 \
   --css 'title=h3 a@title' --css 'price=.price_color' --out books.ndjson
 ```
 
-Each fetched page becomes an NDJSON record in `books.ndjson`. The `data` field contains the extracted values. For example, an excerpt from a listing page:
+Each fetched page becomes an NDJSON record in `books.ndjson`. The `data` field contains the extracted values. The page's raw HTML is left out once you extract something; add `--keep-body` to keep it in a `body` field. For example, an excerpt of `data` from a listing page:
 
 ```json
 {
@@ -178,7 +178,7 @@ pobear scrape https://books.toscrape.com/ --css 'price=.price_color' \
 ```
 
 - **Discover provider settings**. Use `pobear providers decodo --json` to read the provider's supported options.
-- **Process results**. Read NDJSON from stdout and run summaries and failure details from stderr.
+- **Process results**. Read NDJSON from stdout and run summaries and failure details from stderr. A record has a `body` field (the raw page) only when nothing was extracted, or with `--keep-body`.
 - **Handle failures**. Check the exit code before processing a run's results.
 - **Catch missing data**. Add `--fail-on-empty` when an all-empty extraction should fail the job.
 

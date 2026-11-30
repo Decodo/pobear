@@ -119,6 +119,10 @@ func (d *Docs) payload() docPayload {
 				Summary: "`--bare` prints only the extracted value with no envelope, and requires at most one extracted field",
 			},
 			{
+				ID:      "item-body",
+				Summary: "an item's `body` (the raw response) is present only when no --extract/--css stage ran, or with --keep-body / `sink.body: true`",
+			},
+			{
 				ID:      "empty-extraction",
 				Summary: "`empty N` in the summary counts fetched items whose stages produced nothing; --fail-on-empty exits 5 when every item was empty",
 			},

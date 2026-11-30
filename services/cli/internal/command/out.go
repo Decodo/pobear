@@ -42,7 +42,7 @@ func runJobRaw(ctx context.Context, runner JobRunner, spec *jobspec.Spec, fieldN
 	tmpPath := filepath.Join(tmpDir, "out.ndjson")
 
 	raw := *spec
-	raw.Sink = jobspec.Sink{Use: "ndjson", Path: tmpPath}
+	raw.Sink.Use, raw.Sink.Path = "ndjson", tmpPath
 
 	data, err := yaml.Marshal(&raw)
 	if err != nil {
@@ -128,7 +128,7 @@ func runJobToDir(ctx context.Context, runner JobRunner, spec *jobspec.Spec, bare
 	tmpPath := filepath.Join(tmpDir, "out.ndjson")
 
 	raw := *spec
-	raw.Sink = jobspec.Sink{Use: "ndjson", Path: tmpPath}
+	raw.Sink.Use, raw.Sink.Path = "ndjson", tmpPath
 
 	data, err := yaml.Marshal(&raw)
 	if err != nil {

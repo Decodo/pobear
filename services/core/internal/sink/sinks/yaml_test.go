@@ -82,6 +82,40 @@ func TestYAMLCloseWithNoWritesProducesEmptyList(t *testing.T) {
 	}
 }
 
+func TestYAMLOmitsAbsentBodyButKeepsEmptyOne(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "out.yaml")
+	y := &sinks.YAML{Path: path}
+
+	if err := y.Write(context.Background(), sinks.Item{URL: "https://a.test"}); err != nil {
+		t.Fatalf("Write 1: expected no error, got %v", err)
+	}
+	if err := y.Write(context.Background(), sinks.Item{URL: "https://b.test", Body: new("")}); err != nil {
+		t.Fatalf("Write 2: expected no error, got %v", err)
+	}
+	if err := y.Close(); err != nil {
+		t.Fatalf("Close: expected no error, got %v", err)
+	}
+
+	got, err := os.ReadFile(path) //nolint:gosec // path is a t.TempDir() path this test constructed itself
+	if err != nil {
+		t.Fatalf("expected the file to exist after Close: %v", err)
+	}
+
+	var items []map[string]any
+	if err := yaml.Unmarshal(got, &items); err != nil {
+		t.Fatalf("invalid YAML: %v\n%s", err, got)
+	}
+	if len(items) != 2 {
+		t.Fatalf("got %d items, want 2", len(items))
+	}
+	if _, present := items[0]["body"]; present {
+		t.Errorf("item 1 (nil Body): body key present, want it omitted:\n%s", got)
+	}
+	if body, present := items[1]["body"]; !present || body != "" {
+		t.Errorf("item 2 (empty Body): body = %v (present %v), want \"\":\n%s", body, present, got)
+	}
+}
+
 func TestYAMLUsesSameFieldNamesAsJSON(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "out.yaml")
 	y := &sinks.YAML{Path: path}

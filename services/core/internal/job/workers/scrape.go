@@ -64,10 +64,12 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, url, parentURL str
 		FinalURL:  result.FinalURL,
 		ParentURL: parentURL,
 		Status:    result.Status,
-		Body:      string(result.Body),
 		Depth:     depth,
 		Data:      data,
 		Tier:      result.Tier,
+	}
+	if len(spec.Stages) == 0 || spec.Sink.Body {
+		item.Body = new(string(result.Body))
 	}
 	if err := s.sinker.Write(ctx, item); err != nil {
 		return nil, "", "", err

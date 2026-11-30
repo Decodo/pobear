@@ -75,6 +75,7 @@ type commonFlags struct {
 	headers          []string
 	out              string
 	bare             bool
+	keepBody         bool
 	ladder           bool
 	printSpec        bool
 	printSpecVerbose bool
@@ -103,6 +104,7 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaultRPS int) {
 	flags.BoolVarP(&f.bare, "bare", "b", false, "print just the extracted value, no envelope -- requires at most one field from --extract/--css (falls back to the raw fetched body if neither is set)")
 	flags.BoolVar(&f.bare, "bear", false, "alias for --bare (it wouldn't be pobear without one)")
 	_ = flags.MarkHidden("bear")
+	flags.BoolVar(&f.keepBody, "keep-body", false, "keep the raw response body in output records when --extract/--css is set (it's always kept without them)")
 	flags.BoolVar(&f.ladder, "ladder", false, "escalate through configured tiers (local, then proxy, then provider) when blocked or rate-limited")
 	flags.BoolVar(&f.printSpec, "print-spec", false, "print the job spec, don't run it")
 	flags.BoolVar(&f.printSpecVerbose, "print-spec-verbose", false, "like --print-spec, but every field is shown fully resolved")

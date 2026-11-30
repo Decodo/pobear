@@ -16,8 +16,8 @@ func TestStdoutWriteStreamsOneLinePerItem(t *testing.T) {
 	s := &sinks.Stdout{Out: &buf}
 
 	items := []sinks.Item{
-		{URL: "https://a.test", Status: 200, Body: "a"},
-		{URL: "https://b.test", Status: 200, Body: "b"},
+		{URL: "https://a.test", Status: 200, Body: new("a")},
+		{URL: "https://b.test", Status: 200, Body: new("b")},
 	}
 
 	for _, item := range items {
@@ -47,8 +47,10 @@ func TestStdoutWriteStreamsOneLinePerItem(t *testing.T) {
 		if got.Status != items[i].Status {
 			t.Errorf("line %d: status = %d, want %d", i, got.Status, items[i].Status)
 		}
-		if got.Body != items[i].Body {
-			t.Errorf("line %d: body = %q, want %q", i, got.Body, items[i].Body)
+		if got.Body == nil {
+			t.Errorf("line %d: body missing, want %q", i, *items[i].Body)
+		} else if *got.Body != *items[i].Body {
+			t.Errorf("line %d: body = %q, want %q", i, *got.Body, *items[i].Body)
 		}
 		i++
 	}
@@ -58,7 +60,7 @@ func TestStdoutWriteDoesNotHTMLEscapeBody(t *testing.T) {
 	var buf bytes.Buffer
 	s := &sinks.Stdout{Out: &buf}
 
-	item := sinks.Item{URL: "https://a.test", Status: 200, Body: "<h1>Hello</h1>", Data: map[string]any{"raw": "<h1>Hello</h1>"}}
+	item := sinks.Item{URL: "https://a.test", Status: 200, Body: new("<h1>Hello</h1>"), Data: map[string]any{"raw": "<h1>Hello</h1>"}}
 	if err := s.Write(context.Background(), item); err != nil {
 		t.Fatalf("Write: expected no error, got %v", err)
 	}

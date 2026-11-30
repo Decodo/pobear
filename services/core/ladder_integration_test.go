@@ -85,7 +85,9 @@ sink: {use: ndjson, path: %q}
 	if item.Tier != "provider" {
 		t.Errorf("item.Tier = %q, want %q -- the ladder should have escalated past the blocked local fetch to the provider tier", item.Tier, "provider")
 	}
-	if item.Body != "rescued by provider" {
-		t.Errorf("item.Body = %q, want %q", item.Body, "rescued by provider")
+	if item.Body == nil {
+		t.Errorf("item.Body missing, want %q", "rescued by provider")
+	} else if *item.Body != "rescued by provider" {
+		t.Errorf("item.Body = %q, want %q", *item.Body, "rescued by provider")
 	}
 }
