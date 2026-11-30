@@ -107,6 +107,52 @@ func TestBuildFetchDocIncludesLadderWhenTrue(t *testing.T) {
 	}
 }
 
+func TestBuildSinkIncludesBodyWhenTrue(t *testing.T) {
+	spec, err := jobgen.Build(jobgen.Input{URLs: []string{"https://a.test"}, FetchUse: "local", SinkUse: "stdout", SinkBody: true})
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if !spec.Sink.Body {
+		t.Fatal("spec.Sink.Body = false, want true")
+	}
+}
+
+func TestMinimalJSONShowsSinkBody(t *testing.T) {
+	in := jobgen.Input{URLs: []string{"https://a.test"}, FetchUse: "local", SinkUse: "stdout"}
+	defaults, err := jobgen.Build(in)
+	if err != nil {
+		t.Fatalf("Build(defaults): %v", err)
+	}
+	in.SinkBody = true
+	resolved, err := jobgen.Build(in)
+	if err != nil {
+		t.Fatalf("Build(resolved): %v", err)
+	}
+
+	got, err := jobgen.MinimalJSON(resolved, defaults)
+	if err != nil {
+		t.Fatalf("MinimalJSON: %v", err)
+	}
+
+	want := `{
+  "version": 1,
+  "source": {
+    "urls": [
+      "https://a.test"
+    ]
+  },
+  "fetch": {
+    "use": "local"
+  },
+  "sink": {
+    "body": true
+  }
+}`
+	if string(got) != want {
+		t.Fatalf("MinimalJSON =\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestBuildInvalidSpecReturnsError(t *testing.T) {
 	in := jobgen.Input{FetchUse: "local"}
 

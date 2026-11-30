@@ -308,7 +308,7 @@ func TestBuildJobSpecOneTierConfiguredLeavesLadderFalse(t *testing.T) {
 func TestBuildResultRowsFallsBackToBodyPreviewWhenNoDataExtracted(t *testing.T) {
 	items := []jobresult.Item{{URL: "https://a.test", Outcome: jobresult.Succeeded}}
 	sinkItems := map[string]sinkItem{
-		"https://a.test": {URL: "https://a.test", Status: 200, Body: "<html>\n<body>hello</body>\n</html>"},
+		"https://a.test": {URL: "https://a.test", Status: 200, Body: new("<html>\n<body>hello</body>\n</html>")},
 	}
 
 	rows := buildResultRows(items, sinkItems, false)
@@ -329,7 +329,7 @@ func TestBuildResultRowsFallsBackToBodyPreviewWhenNoDataExtracted(t *testing.T) 
 func TestBuildResultRowsCarriesBareAndBodyForItemDetail(t *testing.T) {
 	items := []jobresult.Item{{URL: "https://a.test", Outcome: jobresult.Succeeded}}
 	sinkItems := map[string]sinkItem{
-		"https://a.test": {URL: "https://a.test", Status: 200, Body: "<html>hi</html>"},
+		"https://a.test": {URL: "https://a.test", Status: 200, Body: new("<html>hi</html>")},
 	}
 
 	rows := buildResultRows(items, sinkItems, true)
@@ -341,6 +341,40 @@ func TestBuildResultRowsCarriesBareAndBodyForItemDetail(t *testing.T) {
 	}
 	if rows[0].body != "<html>hi</html>" {
 		t.Fatalf("rows[0].body = %q, want the raw fetched body", rows[0].body)
+	}
+}
+
+func TestBuildResultRowsOmitsBodyWhenAbsent(t *testing.T) {
+	items := []jobresult.Item{{URL: "https://a.test", Outcome: jobresult.Succeeded}}
+	sinkItems := map[string]sinkItem{
+		"https://a.test": {URL: "https://a.test", Status: 200, Data: map[string]any{"markdown": "# hi"}},
+	}
+
+	rows := buildResultRows(items, sinkItems, false)
+	if len(rows) != 1 {
+		t.Fatalf("rows = %v, want 1", rows)
+	}
+	if body, hasBody := rows[0].raw["body"]; hasBody {
+		t.Errorf(`raw["body"] = %q, want no "body" key when the record had none`, body)
+	}
+	if rows[0].body != "" {
+		t.Errorf("rows[0].body = %q, want empty", rows[0].body)
+	}
+}
+
+func TestParseSinkItemsKeepsAbsentAndEmptyBodyApart(t *testing.T) {
+	lines := `{"url":"https://a.test","status":200,"data":{"markdown":"# hi"}}
+{"url":"https://b.test","status":204,"body":""}
+`
+	items := parseSinkItems([]byte(lines))
+
+	if got := items["https://a.test"].Body; got != nil {
+		t.Errorf("a.test Body = %q, want nil (no body key)", *got)
+	}
+	if got := items["https://b.test"].Body; got == nil {
+		t.Error(`b.test Body = nil, want a pointer to ""`)
+	} else if *got != "" {
+		t.Errorf(`b.test Body = %q, want ""`, *got)
 	}
 }
 

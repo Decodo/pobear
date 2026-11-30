@@ -58,6 +58,7 @@ $ pobear scrape urls.txt --print-spec
 | `-H, --header "name: value"` | — | repeatable; sets `fetch.headers` (`JOB_SPEC_REFERENCE.md` §4) — each name must be non-empty and set at most once, ignoring case; replaces the `--profile` default of the same name |
 | `-o, --out <path>` | stdout | write NDJSON to a file, or one file per target plus an `index.json` if `<path>` is a directory — see below |
 | `-b, --bare` | off | print just the extracted value, no envelope — see below |
+| `--keep-body` | off | sets `sink.body` (`JOB_SPEC_REFERENCE.md` §7): keep the raw `body` on records when `--extract`/`--css` is set; without them `body` is always kept |
 | `--print-spec` | off | print the spec, don't run it — fields still at their default are omitted, see below |
 | `--print-spec-verbose` | off | like `--print-spec`, but every field is shown fully resolved, defaults included |
 | `--fail-on-empty` | off | exit `5` when every fetched item extracted nothing — see below |
@@ -137,7 +138,7 @@ $ pobear scrape https://ip.decodo.com --print-spec-verbose
   "fetch": { "use": "local", "ladder": false, "profile": "chrome", "timeout": "30s", "noRedirects": false },
   "limits": { "concurrency": 8, "rps": 0, "retries": 3, "backoff": "exponential", "pluginConcurrency": 0, "pluginTimeout": "30s" },
   "stages": [],
-  "sink": { "use": "stdout" }
+  "sink": { "use": "stdout", "body": false }
 }
 ```
 
@@ -147,8 +148,7 @@ same document spelled out in full.
 
 ```
 $ pobear scrape https://example.com --extract markdown
-{"url":"https://example.com","finalUrl":"https://example.com","parentUrl":"","status":200,
- "body":"<!doctype html>…","depth":0,
+{"url":"https://example.com","finalUrl":"https://example.com","parentUrl":"","status":200,"depth":0,
  "data":{"markdown":"# Example Domain\n\nThis domain is for use in…"},"tier":"local"}
 fetched 1, errors 0, skipped 0          # ← this line is on stderr
 ```
@@ -319,7 +319,8 @@ slash — is file mode: a single NDJSON file, as above.
 In directory mode, every target gets its own file, named by a sequential,
 zero-padded index in fetch order (`0001`, `0002`, …), not by URL — URLs can
 collide or contain characters that are awkward as filenames. Without `--bare`,
-each file is that target's full NDJSON line (`0001.json`); with `--bare`, each
+each file is that target's full NDJSON line (`0001.json`), so `body` is left out
+after `--extract`/`--css` unless `--keep-body` is set; with `--bare`, each
 file holds just the extracted value (`0001.html`). Unlike file mode, `--bare`
 in directory mode does not require exactly one target — and a single item's
 extraction failing (its field missing, or a `--css` match producing 0 or 2+
@@ -510,7 +511,7 @@ $ pobear crawl https://example.com --depth 2 --print-spec-verbose
   "fetch": { "use": "local", "ladder": false, "profile": "chrome", "timeout": "30s", "noRedirects": false },
   "limits": { "concurrency": 8, "rps": 16, "retries": 3, "backoff": "exponential", "pluginConcurrency": 0, "pluginTimeout": "30s" },
   "stages": [],
-  "sink": { "use": "stdout" }
+  "sink": { "use": "stdout", "body": false }
 }
 ```
 
@@ -518,8 +519,8 @@ $ pobear crawl https://example.com --depth 2 --print-spec-verbose
 $ pobear crawl https://example.com --depth 1 --extract markdown --out pages.ndjson
 fetched 2, errors 0, skipped 0
 $ cat pages.ndjson
-{"url":"https://example.com/","finalUrl":"https://example.com/","parentUrl":"","status":200,"body":"<!doctype html>…","depth":0,"data":{"markdown":"# Example Domain..."},"tier":"local"}
-{"url":"https://example.com/about","finalUrl":"https://example.com/about","parentUrl":"https://example.com/","status":200,"body":"<!doctype html>…","depth":1,"data":{"markdown":"# About..."},"tier":"local"}
+{"url":"https://example.com/","finalUrl":"https://example.com/","parentUrl":"","status":200,"depth":0,"data":{"markdown":"# Example Domain..."},"tier":"local"}
+{"url":"https://example.com/about","finalUrl":"https://example.com/about","parentUrl":"https://example.com/","status":200,"depth":1,"data":{"markdown":"# About..."},"tier":"local"}
 ```
 
 `parentUrl` is the page a URL was discovered on — empty for a seed, otherwise the
@@ -637,7 +638,7 @@ $ pobear docs --json
 ```
 
 Each contract carries a stable `id` — `provider-schema`, `spec-round-trip`,
-`bare-output`, `empty-extraction`, `soft-block`. The `summary` wording may be
+`bare-output`, `item-body`, `empty-extraction`, `soft-block`. The `summary` wording may be
 edited; an `id` is the handle a caller keys off, so renaming one is a breaking
 change to the contract rather than a rewording.
 
@@ -838,8 +839,9 @@ Local/Proxy/Provider` instead of starting.
 ### Changing "Extract" reacts the same way
 
 Moving `Extract` to `css fields` replaces the single-line field with an editable
-list; `bare` and `raw` return the fetched body untouched (`bare` strips the
-result envelope in item detail too, `raw` keeps it), and `markdown` adds a
+list; `bare` and `raw` return the fetched body untouched (`bare` adds no stage
+and strips the result envelope in item detail too; `raw` adds a `raw` stage, so
+the body is in `data.raw` inside the envelope), and `markdown` adds a
 markdown-conversion stage with no further fields:
 
 ```
@@ -923,8 +925,8 @@ be deleted from here — there's no file to remove.
 | Provider (on the Provider tier screen) | `fetch.name` |
 | Template (on the Provider tier screen, multi-template providers only) | `fetch.template` |
 | provider-declared fields (e.g. Headless / Geo, on the Provider tier screen) | `fetch.options.<name>` (provider only, per-manifest, per-template) |
-| Extract (`bare`/`raw`) | no stage added; `bare` also strips the envelope in item detail (CLI equivalent: `--bare`) |
-| Extract (`markdown`/`css fields`) | a stage in the pipeline (`markdown` / `css`) |
+| Extract (`bare`) | no stage added; also strips the envelope in item detail (CLI equivalent: `--bare`) |
+| Extract (`raw`/`markdown`/`css fields`) | a stage in the pipeline (`raw` / `markdown` / `css`) |
 | Max pages (crawl only) | `source.crawl.maxPages` |
 | Sitemap (crawl only) | `source.crawl.sitemap` |
 | Robots (crawl only) | `source.crawl.robots` (`respect` / `ignore`) |

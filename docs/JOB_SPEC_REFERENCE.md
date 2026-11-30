@@ -285,11 +285,11 @@ windows-1252, matching browser behaviour. Bodies that aren't textual are left as
 the bytes the server sent, since no charset applies and sniffing them would
 change the content.
 
-Every fetched item already carries the untouched body in a top-level `body` field
-(see `CLI_REFERENCE.md`'s examples), independent of `stages`. An empty `stages: []`
-still gives you that field — `raw` doesn't fetch anything extra, it just copies the
-same content into `data.raw` too, which is what makes it eligible for `--bare` and
-lets it sit alongside other fields (`css`, `markdown`) in the same `data` map.
+With `stages: []`, an item carries the untouched body in its top-level `body`
+field. Once any stage runs, `body` is left out unless `sink.body: true` (§7).
+`raw` doesn't fetch anything extra: it copies the same content into `data.raw`,
+which is what makes it eligible for `--bare` and lets it sit alongside other
+fields (`css`, `markdown`) in the same `data` map.
 
 ---
 
@@ -299,6 +299,13 @@ lets it sit alongside other fields (`css`, `markdown`) in the same `data` map.
 |---|---|---|---|
 | `use` | enum: `stdout` \| `ndjson` \| `json` \| `yaml` \| `stream` | `stdout` | anything else rejected |
 | `path` | string | — | **required** when `use` is `ndjson`/`json`/`yaml`; **rejected** when `use` is `stdout`/`stream` |
+| `body` | bool | `false` | keep the raw response `body` on items of a job with stages (see below) |
+
+An item's `body` field holds the raw response body. It's present only when the
+job has no stages, or when `sink.body` is `true`. With stages, the extracted
+values in `data` are the item's content, so `body` is left out unless
+`sink.body: true` asks for it. With no stages, `body` is the only content and
+is always present, so `sink.body` has no effect there.
 
 Every fetched item also carries a top-level `tier` field (`local`, `proxy`, or
 `provider`) — which tier actually served that URL, regardless of `sink.use`. It's
@@ -354,7 +361,7 @@ a crawl:
 - `stages[].use` not one of the four known extraction-method names; a stage using
   `plugin` outside `__rpc` mode; a stage using `css` with no `fields`.
 - `sink.use` outside its enum; `path` missing when required, or present when
-  forbidden; `sink.use: stream` outside `__rpc` mode.
+  forbidden; `sink.use: stream` outside `__rpc` mode; `sink.body` not a bool.
 
 ---
 

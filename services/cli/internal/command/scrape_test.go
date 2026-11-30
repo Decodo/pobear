@@ -45,6 +45,43 @@ func TestScrapePrintSpecDoesNotRunTheJob(t *testing.T) {
 	}
 }
 
+func TestScrapeOutDirPassesBodySettingToRunner(t *testing.T) {
+	tests := []struct {
+		name     string
+		flags    string
+		wantBody bool
+	}{
+		{name: "default", flags: "--extract markdown", wantBody: false},
+		{name: "keep-body", flags: "--extract markdown --keep-body", wantBody: true},
+		{name: "bare keep-body", flags: "--extract markdown --keep-body --bare", wantBody: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			outDir := t.TempDir() + "/"
+			args := append(cliArgs("scrape https://example.com "+tt.flags), "--out", outDir)
+
+			runner := &fakeRunner{}
+			cmd := &command.Scrape{Runner: runner, Providers: providerator.New(t.TempDir())}
+			cmd.Run(t.Context(), args, bytes.NewReader(nil), &bytes.Buffer{}, &bytes.Buffer{})
+
+			if runner.gotData == nil {
+				t.Fatal("runner was never called")
+			}
+			spec, err := jobspec.Parse(runner.gotData, jobspec.ModePlain)
+			if err != nil {
+				t.Fatalf("parsing the spec the runner got: %v\n%s", err, runner.gotData)
+			}
+			if spec.Sink.Use != "ndjson" || spec.Sink.Path == "" || strings.HasPrefix(spec.Sink.Path, outDir) {
+				t.Errorf("sink = %+v, want ndjson to a temp file outside %s", spec.Sink, outDir)
+			}
+			if spec.Sink.Body != tt.wantBody {
+				t.Errorf("sink.body = %v, want %v", spec.Sink.Body, tt.wantBody)
+			}
+		})
+	}
+}
+
 func TestScrapeRunsJobAndMapsSuccessExitCode(t *testing.T) {
 	args := cliArgs("scrape https://example.com")
 

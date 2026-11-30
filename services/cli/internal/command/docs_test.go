@@ -64,7 +64,7 @@ func TestDocsJSONIsParseableAndCarriesTheContract(t *testing.T) {
 		t.Errorf("exit codes = %v, want %v", gotCodes, wantCodes)
 	}
 
-	wantContracts := []string{"provider-schema", "spec-round-trip", "bare-output", "empty-extraction", "soft-block"}
+	wantContracts := []string{"provider-schema", "spec-round-trip", "bare-output", "item-body", "empty-extraction", "soft-block"}
 	gotContracts := make([]string, 0, len(payload.Contracts))
 	for _, c := range payload.Contracts {
 		gotContracts = append(gotContracts, c.ID)

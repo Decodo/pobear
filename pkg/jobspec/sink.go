@@ -7,7 +7,7 @@ func parseSink(root map[string]any, mode Mode) (Sink, *ValidationError) {
 	if !ok {
 		return Sink{Use: "stdout"}, nil
 	}
-	m, err := utils.AsMapping(raw, "sink", "use", "path")
+	m, err := utils.AsMapping(raw, "sink", "use", "path", "body")
 	if err != nil {
 		return Sink{}, err
 	}
@@ -37,5 +37,10 @@ func parseSink(root map[string]any, mode Mode) (Sink, *ValidationError) {
 		}
 	}
 
-	return Sink{Use: use, Path: path}, nil
+	body, err := utils.GetBool(m, "body", "sink.body", false)
+	if err != nil {
+		return Sink{}, err
+	}
+
+	return Sink{Use: use, Path: path, Body: body}, nil
 }

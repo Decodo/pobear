@@ -26,7 +26,8 @@ stdout: |
       },
       "stages": [],
       "sink": {
-        "use": "stdout"
+        "use": "stdout",
+        "body": false
       }
     }
 stderr: ""

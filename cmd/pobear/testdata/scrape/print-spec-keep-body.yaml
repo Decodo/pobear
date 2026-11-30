@@ -1,0 +1,23 @@
+args: scrape {{base}}/x --extract markdown --keep-body --print-spec
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "urls": [
+          "{{base}}/x"
+        ]
+      },
+      "fetch": {
+        "use": "local"
+      },
+      "stages": [
+        {
+          "use": "markdown"
+        }
+      ],
+      "sink": {
+        "body": true
+      }
+    }
+stderr: ""
+exit: 0

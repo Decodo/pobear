@@ -23,7 +23,7 @@ func TestItemJSON(t *testing.T) {
 				ParentURL: "https://example.com/parent",
 				Status:    200,
 				Headers:   map[string][]string{"Content-Type": {"text/html"}},
-				Body:      "<!doctype html>hello",
+				Body:      new("<!doctype html>hello"),
 				Depth:     1,
 				Data:      map[string]any{"title": "Example"},
 			},
@@ -48,13 +48,24 @@ func TestItemJSON(t *testing.T) {
 			},
 			wantKeys: map[string]bool{
 				"url": true, "finalUrl": true, "parentUrl": true, "status": true,
-				"body": true, "depth": true,
-				"headers": false, "data": false,
+				"depth":   true,
+				"headers": false, "data": false, "body": false,
 			},
 			wantValues: map[string]any{
 				"url":       "https://example.com",
 				"parentUrl": "",
-				"body":      "",
+			},
+		},
+		{
+			name: "empty body kept",
+			item: sinks.Item{
+				URL:    "https://example.com",
+				Status: 204,
+				Body:   new(""),
+			},
+			wantKeys: map[string]bool{"body": true},
+			wantValues: map[string]any{
+				"body": "",
 			},
 		},
 	}
@@ -93,7 +104,7 @@ func TestItemJSON(t *testing.T) {
 }
 
 func TestItemBodyIsLiteralStringNotBase64(t *testing.T) {
-	item := sinks.Item{Body: "<!doctype html>plain text body"}
+	item := sinks.Item{Body: new("<!doctype html>plain text body")}
 
 	raw, err := json.Marshal(item)
 	if err != nil {
@@ -109,13 +120,13 @@ func TestItemBodyIsLiteralStringNotBase64(t *testing.T) {
 	if !ok {
 		t.Fatalf("body is not a string in decoded JSON: %v", m["body"])
 	}
-	if got != item.Body {
-		t.Errorf("body = %q, want literal %q (not base64-encoded)", got, item.Body)
+	if got != *item.Body {
+		t.Errorf("body = %q, want literal %q (not base64-encoded)", got, *item.Body)
 	}
 }
 
 func TestItemJSONFieldsAreStable(t *testing.T) {
-	encoded, err := json.Marshal(sinks.Item{Data: map[string]any{"x": 1}})
+	encoded, err := json.Marshal(sinks.Item{Body: new(""), Data: map[string]any{"x": 1}})
 	if err != nil {
 		t.Fatalf("marshalling an item: %v", err)
 	}

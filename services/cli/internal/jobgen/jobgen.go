@@ -39,6 +39,7 @@ type Input struct {
 	Retries     *int
 	SinkUse     string
 	SinkPath    string
+	SinkBody    bool
 }
 
 func Build(in Input) (*jobspec.Spec, error) {
@@ -167,6 +168,9 @@ func buildSinkDoc(in Input) map[string]any {
 	if in.SinkPath != "" {
 		sink["path"] = in.SinkPath
 	}
+	if in.SinkBody {
+		sink["body"] = true
+	}
 	return sink
 }
 
@@ -221,6 +225,7 @@ type minimalLimits struct {
 type minimalSink struct {
 	Use  *string `json:"use,omitempty"`
 	Path *string `json:"path,omitempty"`
+	Body *bool   `json:"body,omitempty"`
 }
 
 func MinimalJSON(resolved, defaults *jobspec.Spec) ([]byte, error) {
@@ -299,6 +304,7 @@ func minimalSinkFrom(r, d jobspec.Sink) *minimalSink {
 	sink := minimalSink{
 		Use:  diffString(r.Use, d.Use),
 		Path: diffString(r.Path, d.Path),
+		Body: diffBool(r.Body, d.Body),
 	}
 	if sink == (minimalSink{}) {
 		return nil

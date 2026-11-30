@@ -70,7 +70,7 @@ func TestScrapeSuccessWritesMergedItem(t *testing.T) {
 	links := &fakeLinkExtractor{}
 
 	s := workers.NewScrape(fetcher, stager, sinker, links)
-	spec := &jobspec.Spec{Fetch: jobspec.Fetch{Use: "local"}, Stages: []jobspec.Stage{{Use: "raw"}}}
+	spec := &jobspec.Spec{Fetch: jobspec.Fetch{Use: "local"}, Stages: []jobspec.Stage{{Use: "raw"}}, Sink: jobspec.Sink{Body: true}}
 	_, _, kind, err := s.Run(context.Background(), spec, "https://a.test", "", 0, nil)
 
 	if err != nil {
@@ -89,14 +89,61 @@ func TestScrapeSuccessWritesMergedItem(t *testing.T) {
 	if got.Status != 200 {
 		t.Errorf("Status = %d, want 200", got.Status)
 	}
-	if got.Body != "<h1>hi</h1>" {
-		t.Errorf("Body = %q, want literal string of the fetched bytes, not base64", got.Body)
+	if got.Body == nil {
+		t.Errorf("Body missing, want %q (sink.body is true)", "<h1>hi</h1>")
+	} else if *got.Body != "<h1>hi</h1>" {
+		t.Errorf("Body = %q, want literal string of the fetched bytes, not base64", *got.Body)
 	}
 	if got.ParentURL != "" || got.Depth != 0 {
 		t.Errorf("ParentURL/Depth = %q/%d, want empty/0 for a non-crawl-discovered item", got.ParentURL, got.Depth)
 	}
 	if got.Data["raw"] != "<h1>hi</h1>" {
 		t.Errorf("Data = %+v, want the stager's merged data map", got.Data)
+	}
+}
+
+func TestScrapeBody(t *testing.T) {
+	const fetched = "<h1>hi</h1>"
+	markdown := []jobspec.Stage{{Use: "markdown"}}
+
+	tests := []struct {
+		name     string
+		stages   []jobspec.Stage
+		keepBody bool
+		wantBody bool
+	}{
+		{name: "no stages", wantBody: true},
+		{name: "no stages, sink.body", keepBody: true, wantBody: true},
+		{name: "stages", stages: markdown, wantBody: false},
+		{name: "stages, sink.body", stages: markdown, keepBody: true, wantBody: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fetcher := &fakeFetcher{result: &tiers.Result{Status: 200, Body: []byte(fetched)}}
+			stager := &fakeStager{data: map[string]any{"markdown": "# hi"}}
+			sinker := &fakeSinker{}
+
+			s := workers.NewScrape(fetcher, stager, sinker, &fakeLinkExtractor{})
+			spec := &jobspec.Spec{
+				Fetch:  jobspec.Fetch{Use: "local"},
+				Stages: tt.stages,
+				Sink:   jobspec.Sink{Use: "stdout", Body: tt.keepBody},
+			}
+			if _, _, _, err := s.Run(t.Context(), spec, "https://a.test", "", 0, nil); err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+
+			got := sinker.gotItem.Body
+			switch {
+			case !tt.wantBody && got != nil:
+				t.Errorf("Body = %q, want it omitted", *got)
+			case tt.wantBody && got == nil:
+				t.Errorf("Body missing, want %q", fetched)
+			case tt.wantBody && *got != fetched:
+				t.Errorf("Body = %q, want %q", *got, fetched)
+			}
+		})
 	}
 }
 

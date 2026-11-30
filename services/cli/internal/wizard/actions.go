@@ -94,7 +94,7 @@ type sinkItem struct {
 	URL      string         `json:"url"`
 	FinalURL string         `json:"finalUrl"`
 	Status   int            `json:"status"`
-	Body     string         `json:"body"`
+	Body     *string        `json:"body"`
 	Depth    int            `json:"depth"`
 	Data     map[string]any `json:"data"`
 	Tier     string         `json:"tier"`
@@ -153,17 +153,19 @@ func buildResultRows(items []jobresult.Item, sinkItems map[string]sinkItem, bare
 			if si, ok := sinkItems[item.URL]; ok {
 				row.status = fmt.Sprintf("✓ %d", si.Status)
 				row.detail = summarizeData(si.Data)
-				if row.detail == "" {
-					row.detail = bodyPreview(si.Body)
+				if row.detail == "" && si.Body != nil {
+					row.detail = bodyPreview(*si.Body)
 				}
 				if si.Tier != "" && row.detail != "" {
 					row.detail = "(" + si.Tier + ") " + row.detail
 				}
-				row.body = si.Body
 				raw["finalUrl"] = si.FinalURL
 				raw["status"] = si.Status
 				raw["depth"] = si.Depth
-				raw["body"] = si.Body
+				if si.Body != nil {
+					row.body = *si.Body
+					raw["body"] = *si.Body
+				}
 				raw["tier"] = si.Tier
 				if len(si.Data) > 0 {
 					raw["data"] = si.Data

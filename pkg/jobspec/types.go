@@ -57,6 +57,7 @@ type Stage struct {
 type Sink struct {
 	Use  string `yaml:"use" json:"use"`
 	Path string `yaml:"path,omitempty" json:"path,omitempty"`
+	Body bool   `yaml:"body,omitempty" json:"body,omitempty"`
 }
 
 var FetchTierOrder = []string{"local", "proxy", "provider"}

@@ -212,13 +212,19 @@ type verboseFetch struct {
 	Headers     map[string]string `json:"headers,omitempty"`
 }
 
+type verboseSink struct {
+	Use  string `json:"use"`
+	Path string `json:"path,omitempty"`
+	Body bool   `json:"body"`
+}
+
 type verboseSpec struct {
 	Version int             `json:"version"`
 	Source  jobspec.Source  `json:"source"`
 	Fetch   verboseFetch    `json:"fetch"`
 	Limits  jobspec.Limits  `json:"limits"`
 	Stages  []jobspec.Stage `json:"stages"`
-	Sink    jobspec.Sink    `json:"sink"`
+	Sink    verboseSink     `json:"sink"`
 }
 
 func printJSON(spec *jobspec.Spec, stdout io.Writer) (int, *cliError) {
@@ -232,7 +238,7 @@ func printJSON(spec *jobspec.Spec, stdout io.Writer) (int, *cliError) {
 		},
 		Limits: spec.Limits,
 		Stages: spec.Stages,
-		Sink:   spec.Sink,
+		Sink:   verboseSink{Use: spec.Sink.Use, Path: spec.Sink.Path, Body: spec.Sink.Body},
 	}
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
