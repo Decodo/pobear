@@ -152,7 +152,7 @@ For scripts and agents, use `pobear providers decodo --json` to read the support
 
 ### Fall back automatically when requests are blocked
 
-After authenticating with Decodo, add `--ladder` to try direct fetching first and use Decodo if a request remains blocked or rate-limited after retries:
+After authenticating with Decodo, add `--ladder` to try direct fetching first and switch to Decodo as soon as a request is blocked, rate-limited, or times out:
 
 ```sh
 pobear crawl https://books.toscrape.com/ --depth 1 --max-pages 10 \

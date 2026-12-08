@@ -46,7 +46,7 @@ $ pobear scrape urls.txt --print-spec
 |---|---|---|
 | `--proxy <url>` | — | tier 1 |
 | `--provider <name>` | — | tier 2 |
-| `--ladder` | off | escalate from local through whichever of proxy/provider are configured, if blocked, rate-limited or timed out — a no-op with neither set |
+| `--ladder` | off | escalate from local through whichever of proxy/provider are configured, on the first block, rate limit or timeout — a no-op with neither set |
 | `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below |
 | `--profile chrome\|firefox\|safari` | `chrome` | local/proxy browser profile: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` |
 | `--render` | off | sugar for `--opt render=true` |
@@ -87,8 +87,9 @@ legal/courtesy default and shouldn't be easy to fat-finger.
 
 `--proxy`/`--provider` pick which additional tiers are configured; `--ladder` decides
 whether a `[blocked]`, rate-limited or timed-out fetch climbs from `local` through whichever of
-them are set instead of failing outright (see `JOB_SPEC_REFERENCE.md` §4 for the full
-escalation rule). It always starts at `local` regardless of which of `--proxy`/
+them are set instead of failing outright. It moves up on the first such attempt; only the
+last configured tier spends the full `--retries` budget on them (see `JOB_SPEC_REFERENCE.md`
+§4 for the full escalation rule). It always starts at `local` regardless of which of `--proxy`/
 `--provider` are set, so it's also what lets `--proxy` and `--provider` be set
 together at all — without it, that combination is ambiguous (which tier actually
 fetches?) and rejected:

@@ -143,7 +143,7 @@ supported.
 | `timeout` | duration string | all | `30s` | per-request timeout |
 | `noRedirects` | `bool` | all | `false` | `true` = a `3xx` is the final result; its `Location` is never followed, and in crawl mode never added to the frontier |
 | `headers` | `map[string]string` | all | `{}` | extra request headers; each replaces the `profile` default of the same name (below). Values must be strings, and names must be unique ignoring case |
-| `ladder` | `bool` | all | `false` | escalate to a higher configured tier (proxy, then provider) when a fetch is `blocked`, `rateLimit` or `timeout`; a no-op if no tier above `use` is configured |
+| `ladder` | `bool` | all | `false` | escalate to the next configured tier up (proxy, then provider) on the first `blocked`, `rateLimit` or `timeout` attempt; a no-op if no tier above `use` is configured |
 
 **Rule:** setting a field on a tier that doesn't support it is a validation error
 naming the field and the tier — never a silent no-op. This includes `options`: it
@@ -161,11 +161,15 @@ direction only: each of those fields may belong to any tier at or above `use`,
 never below. `ladder: true` with nothing above `use` configured to climb to is a
 valid no-op — behaviorally identical to `ladder: false` — except at `use:
 provider`, where it's rejected instead: there's no tier above provider, ever, so
-the field can only be a mistake. When a fetch comes back `blocked`,
-`rateLimit` or `timeout`, it's retried — with its own full `limits.retries`
-budget — on the next configured tier up, stopping at the first tier that either
-succeeds or fails for a reason escalation doesn't cover; every other fault kind
-is returned as-is, from whichever tier hit it. The envelope's `tier` field (§7)
+the field can only be a mistake. When an attempt comes back `blocked`,
+`rateLimit` or `timeout` and a configured tier exists above the current one, the
+fetch moves up to that tier straight away — no further same-tier retries and no
+backoff wait. On the last configured tier, those three kinds are retried up to
+`limits.retries` like any other fault. Every other fault kind (`network`,
+`http`, `auth`, …) never escalates: it's retried on the same tier up to
+`limits.retries`, then returned as-is, from whichever tier hit it. An earlier
+non-escalating failure doesn't block escalation: a `network` error followed by a
+`blocked` attempt moves up on that second attempt. The envelope's `tier` field (§7)
 reports which tier actually served each URL, whether or not `ladder` ever climbed.
 
 On `local` and `proxy`, `blocked` covers `403`, `503`, and a `2xx` whose body is a

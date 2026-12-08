@@ -47,13 +47,15 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*ti
 	var result *tiers.Result
 	var kind fault.Kind
 
-	for _, tierName := range ladderFor(cfg) {
+	ladder := ladderFor(cfg)
+	for i, tierName := range ladder {
 		tier, ok := f.tiers[tierName]
 		if !ok {
 			return nil, "", ErrUnknownTier
 		}
 
-		result, kind, err = f.fetchTierWithRetries(ctx, tier, cfg, url)
+		hasNext := i < len(ladder)-1
+		result, kind, err = f.fetchTierWithRetries(ctx, tier, cfg, url, hasNext)
 		if result != nil {
 			result.Tier = tierName
 		}
@@ -67,7 +69,7 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*ti
 	return result, kind, err
 }
 
-func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tier Tier, cfg jobspec.Fetch, url string) (*tiers.Result, fault.Kind, error) {
+func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tier Tier, cfg jobspec.Fetch, url string, hasNext bool) (*tiers.Result, fault.Kind, error) {
 	retries := max(f.retries, 1)
 
 	var result *tiers.Result
@@ -86,7 +88,7 @@ func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tier Tier, cfg jobsp
 		if err == nil && kind == "" {
 			return result, kind, nil
 		}
-		if attempt == retries {
+		if attempt == retries || (hasNext && escalates(kind)) {
 			return result, kind, err
 		}
 		if err := f.waitBackoff(ctx, attempt); err != nil {
