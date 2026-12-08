@@ -1,6 +1,9 @@
 package fault
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 type Kind string
 
@@ -15,6 +18,8 @@ const (
 	Spec      Kind = "spec"
 	Parse     Kind = "parse"
 	Plugin    Kind = "plugin"
+
+	ProviderCap Kind = "providerCap"
 )
 
 func IsFetchOutcome(k Kind) bool {
@@ -28,16 +33,36 @@ func IsFetchOutcome(k Kind) bool {
 
 func Valid(k Kind) bool {
 	switch k {
-	case Auth, Network, Timeout, HTTP, Blocked, RateLimit, Provider, Spec, Parse, Plugin:
+	case Auth, Network, Timeout, HTTP, Blocked, RateLimit, Provider, Spec, Parse, Plugin, ProviderCap:
 		return true
 	default:
 		return false
 	}
 }
 
+type ReasonError struct {
+	Reason string
+	Err    error
+}
+
+func (e *ReasonError) Error() string { return e.Err.Error() }
+
+func (e *ReasonError) Unwrap() error { return e.Err }
+
+func WithReason(reason string, err error) error {
+	if reason == "" || err == nil {
+		return err
+	}
+	return &ReasonError{Reason: reason, Err: err}
+}
+
 func FormatFailure(subject string, k Kind, err error) string {
 	if k == "" {
 		return fmt.Sprintf("%s: %v", subject, err)
 	}
-	return fmt.Sprintf("%s [%s]: %v", subject, k, err)
+	label := string(k)
+	if re, ok := errors.AsType[*ReasonError](err); ok && re.Reason != label {
+		label += ": " + re.Reason
+	}
+	return fmt.Sprintf("%s [%s]: %v", subject, label, err)
 }

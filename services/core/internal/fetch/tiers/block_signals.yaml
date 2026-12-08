@@ -1,0 +1,26 @@
+# Response signals that classify a fetch as blocked. See docs/JOB_SPEC_REFERENCE.md §4.
+minVisibleChars: 50
+challengeHeaders:
+  - vendor: cloudflare
+    name: cf-mitigated
+    value: challenge
+vendorCookies:
+  - vendor: akamai
+    prefix: _abck
+  - vendor: datadome
+    prefix: datadome
+  - vendor: imperva
+    prefix: incap_ses
+  - vendor: perimeterx
+    prefix: _px
+blockPages:
+  - vendor: amazon
+    contains: validateCaptcha
+  - vendor: cloudflare
+    contains: _cf_chl_opt
+  - vendor: datadome
+    contains: captcha-delivery.com
+  - vendor: perimeterx
+    contains: px-captcha
+  - vendor: google
+    contains: emsg=SG_REL

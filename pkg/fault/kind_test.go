@@ -2,6 +2,7 @@ package fault_test
 
 import (
 	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/Decodo/pobear/pkg/fault"
@@ -56,5 +57,44 @@ func TestFormatFailure(t *testing.T) {
 	}
 	if got, want := fault.FormatFailure("https://a.test", "", err), "https://a.test: connection refused"; got != want {
 		t.Errorf("FormatFailure with no kind = %q, want %q", got, want)
+	}
+}
+
+func TestFormatFailureWithReason(t *testing.T) {
+	base := errors.New("tiers: http status 403")
+	cases := []struct {
+		name string
+		kind fault.Kind
+		err  error
+		want string
+	}{
+		{name: "reason differs from kind", kind: fault.Blocked, err: fault.WithReason("status-403", base), want: "https://a.test [blocked: status-403]: tiers: http status 403"},
+		{name: "reason equals kind", kind: fault.Timeout, err: fault.WithReason("timeout", base), want: "https://a.test [timeout]: tiers: http status 403"},
+		{name: "reason found through wrapping", kind: fault.Blocked, err: fmt.Errorf("scrape: %w", fault.WithReason("empty-page", base)), want: "https://a.test [blocked: empty-page]: scrape: tiers: http status 403"},
+		{name: "no reason", kind: fault.Blocked, err: base, want: "https://a.test [blocked]: tiers: http status 403"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := fault.FormatFailure("https://a.test", c.kind, c.err); got != c.want {
+				t.Errorf("FormatFailure = %q, want %q", got, c.want)
+			}
+		})
+	}
+}
+
+func TestWithReason(t *testing.T) {
+	base := errors.New("boom")
+	err := fault.WithReason("status-403", base)
+	if !errors.Is(err, base) {
+		t.Error("errors.Is(WithReason(..., base), base) = false, want true")
+	}
+	if err.Error() != "boom" {
+		t.Errorf("Error() = %q, want the wrapped message unchanged", err.Error())
+	}
+	if got := fault.WithReason("", base); got != base {
+		t.Errorf("WithReason with no reason = %v, want the original error", got)
+	}
+	if got := fault.WithReason("status-403", nil); got != nil {
+		t.Errorf("WithReason with a nil error = %v, want nil", got)
 	}
 }

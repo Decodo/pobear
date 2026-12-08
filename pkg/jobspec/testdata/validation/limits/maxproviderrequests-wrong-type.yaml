@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  limits: {maxProviderRequests: "ten"}
+wantErr: true
+wantField: limits.maxProviderRequests
+wantMessage: "`limits.maxProviderRequests` must be an integer, got ten"

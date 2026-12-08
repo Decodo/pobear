@@ -13,6 +13,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -42,6 +43,157 @@ func TestClassifyDefaultStatus(t *testing.T) {
 				t.Errorf("classifyDefaultStatus(%d) = %q, want %q", c.status, got, c.want)
 			}
 		})
+	}
+}
+
+func TestClassifyResponseBlockPages(t *testing.T) {
+	cases := []struct {
+		name       string
+		status     int
+		body       string
+		wantKind   fault.Kind
+		wantErr    string
+		wantReason string
+	}{
+		{name: "plain page", status: 200, body: "<html><body><p>A normal article page, with a few sentences of visible text. Long enough to pass.</p></body></html>", wantKind: "", wantReason: ""},
+		{name: "amazon", status: 200, body: `<form action="/errors/validateCaptcha">`, wantKind: fault.Blocked, wantErr: "block page detected (amazon)", wantReason: "block-page:amazon"},
+		{name: "cloudflare", status: 200, body: `<script>window._cf_chl_opt={}</script>`, wantKind: fault.Blocked, wantErr: "block page detected (cloudflare)", wantReason: "block-page:cloudflare"},
+		{name: "datadome", status: 200, body: `<iframe src="https://geo.captcha-delivery.com/x">`, wantKind: fault.Blocked, wantErr: "block page detected (datadome)", wantReason: "block-page:datadome"},
+		{name: "perimeterx", status: 200, body: `<div id="px-captcha"></div>`, wantKind: fault.Blocked, wantErr: "block page detected (perimeterx)", wantReason: "block-page:perimeterx"},
+		{name: "google", status: 200, body: `<a href="/sorry?emsg=SG_REL">`, wantKind: fault.Blocked, wantErr: "block page detected (google)", wantReason: "block-page:google"},
+		{name: "marker on a 404 stays http", status: 404, body: `<div id="px-captcha"></div>`, wantKind: fault.HTTP, wantErr: "http status 404", wantReason: "status-404"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			kind, reason, err := classifyResponse(c.status, nil, false, []byte(c.body))
+			if kind != c.wantKind {
+				t.Errorf("kind = %q, want %q", kind, c.wantKind)
+			}
+			if reason != c.wantReason {
+				t.Errorf("reason = %q, want %q", reason, c.wantReason)
+			}
+			if c.wantErr == "" {
+				if err != nil {
+					t.Errorf("expected no error, got %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Errorf("error = %v, want it to contain %q", err, c.wantErr)
+			}
+		})
+	}
+}
+
+func TestClassifyResponseNearEmpty(t *testing.T) {
+	const jsShell = `<!doctype html><html><head><title>Just a moment...</title><script>start()</script></head><body><div id="root"></div></body></html>`
+
+	cases := []struct {
+		name        string
+		status      int
+		contentType string
+		noRedirects bool
+		body        string
+		wantKind    fault.Kind
+		wantErr     string
+		wantReason  string
+	}{
+		{name: "empty html", status: 200, contentType: "text/html", body: "", wantKind: fault.Blocked, wantErr: "http status 200: near-empty page (0 visible characters)", wantReason: "empty-page"},
+		{name: "js shell", status: 200, contentType: "text/html; charset=utf-8", body: jsShell, wantKind: fault.Blocked, wantErr: "near-empty page (0 visible characters)", wantReason: "empty-page"},
+		{name: "js shell without content type", status: 200, body: jsShell, wantKind: fault.Blocked, wantErr: "near-empty page", wantReason: "empty-page"},
+		{name: "short json", status: 200, contentType: "application/json", body: "{}", wantKind: "", wantReason: ""},
+		{name: "short plain text", status: 200, contentType: "text/plain", body: "ok", wantKind: "", wantReason: ""},
+		{name: "empty json", status: 200, contentType: "application/json", body: "  \n", wantKind: fault.Blocked, wantErr: "near-empty page (0 visible characters)", wantReason: "empty-page"},
+		{name: "204 no content", status: 204, body: "", wantKind: "", wantReason: ""},
+		{name: "redirect with no-redirects", status: 302, noRedirects: true, body: "", wantKind: "", wantReason: ""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			header := http.Header{}
+			if c.contentType != "" {
+				header.Set("Content-Type", c.contentType)
+			}
+			kind, reason, err := classifyResponse(c.status, header, c.noRedirects, []byte(c.body))
+			if kind != c.wantKind {
+				t.Errorf("kind = %q, want %q", kind, c.wantKind)
+			}
+			if reason != c.wantReason {
+				t.Errorf("reason = %q, want %q", reason, c.wantReason)
+			}
+			if c.wantErr == "" {
+				if err != nil {
+					t.Errorf("expected no error, got %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Errorf("error = %v, want it to contain %q", err, c.wantErr)
+			}
+		})
+	}
+}
+
+func TestClassifyResponseHeaderAndCookieSignals(t *testing.T) {
+	const normalPage = "<html><body><p>A normal article page, with a few sentences of visible text. Long enough to pass.</p></body></html>"
+
+	cases := []struct {
+		name       string
+		status     int
+		header     http.Header
+		body       string
+		wantKind   fault.Kind
+		wantReason string
+	}{
+		{name: "cf-mitigated on a 403", status: 403, header: http.Header{"Cf-Mitigated": {"challenge"}}, body: "Just a moment...", wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
+		{name: "cf-mitigated on a normal 200", status: 200, header: http.Header{"Cf-Mitigated": {"challenge"}}, body: normalPage, wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
+		{name: "cf-mitigated value is case-insensitive", status: 403, header: http.Header{"Cf-Mitigated": {" Challenge "}}, wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
+		{name: "other cf-mitigated value is ignored", status: 200, header: http.Header{"Cf-Mitigated": {"managed"}}, body: normalPage, wantKind: "", wantReason: ""},
+		{name: "challenge header beats block page", status: 200, header: http.Header{"Cf-Mitigated": {"challenge"}}, body: "<script>window._cf_chl_opt={}</script>", wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
+		{name: "_abck on a normal 200", status: 200, header: http.Header{"Set-Cookie": {"_abck=abc; Path=/"}}, body: normalPage, wantKind: "", wantReason: ""},
+		{name: "_abck on a near-empty 200", status: 200, header: http.Header{"Set-Cookie": {"_abck=abc; Path=/"}}, body: "", wantKind: fault.Blocked, wantReason: "vendor-cookie:akamai"},
+		{name: "cookie found after other cookies", status: 200, header: http.Header{"Set-Cookie": {"session=1", "lang=en", "datadome=xyz; Secure"}}, body: "", wantKind: fault.Blocked, wantReason: "vendor-cookie:datadome"},
+		{name: "datadome on a 403", status: 403, header: http.Header{"Set-Cookie": {"datadome=xyz"}}, wantKind: fault.Blocked, wantReason: "vendor-cookie:datadome"},
+		{name: "imperva prefix on a 400", status: 400, header: http.Header{"Set-Cookie": {"incap_ses_123_456=abc"}}, wantKind: fault.Blocked, wantReason: "vendor-cookie:imperva"},
+		{name: "perimeterx prefix on a 500", status: 500, header: http.Header{"Set-Cookie": {"_px3=abc"}}, wantKind: fault.Blocked, wantReason: "vendor-cookie:perimeterx"},
+		{name: "_abck on a 404 stays http", status: 404, header: http.Header{"Set-Cookie": {"_abck=abc"}}, wantKind: fault.HTTP, wantReason: "status-404"},
+		{name: "_abck on a 410 stays http", status: 410, header: http.Header{"Set-Cookie": {"_abck=abc"}}, wantKind: fault.HTTP, wantReason: "status-410"},
+		{name: "429 with a cookie stays rateLimit", status: 429, header: http.Header{"Set-Cookie": {"datadome=xyz"}}, wantKind: fault.RateLimit, wantReason: "status-429"},
+		{name: "401 with a cookie stays auth", status: 401, header: http.Header{"Set-Cookie": {"_abck=abc"}}, wantKind: fault.Auth, wantReason: "status-401"},
+		{name: "503 without signals", status: 503, wantKind: fault.Blocked, wantReason: "status-503"},
+		{name: "unrelated cookie on a 500", status: 500, header: http.Header{"Set-Cookie": {"px=1"}}, wantKind: fault.HTTP, wantReason: "status-500"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			kind, reason, err := classifyResponse(c.status, c.header, false, []byte(c.body))
+			if kind != c.wantKind {
+				t.Errorf("kind = %q, want %q", kind, c.wantKind)
+			}
+			if reason != c.wantReason {
+				t.Errorf("reason = %q, want %q", reason, c.wantReason)
+			}
+			if (c.wantKind == "") != (err == nil) {
+				t.Errorf("err = %v, want an error only when kind is set", err)
+			}
+		})
+	}
+}
+
+func TestDoHTTPFetchEmptyPageIsBlocked(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+	}))
+	defer srv.Close()
+
+	l := &Local{Client: srv.Client()}
+	res, kind, err := l.Fetch(t.Context(), jobspec.Fetch{Profile: "chrome"}, srv.URL)
+	if kind != fault.Blocked {
+		t.Errorf("kind = %q, want %q (err: %v)", kind, fault.Blocked, err)
+	}
+	if res == nil || res.Status != 200 || res.Reason != "empty-page" {
+		t.Errorf("result = %+v, want the 200 result with reason \"empty-page\" kept alongside the fault", res)
 	}
 }
 

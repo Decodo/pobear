@@ -1,0 +1,8 @@
+args: scrape {{base}}/empty.html
+stdout: ""
+stderr: |
+    {{base}}/empty.html [blocked: empty-page]: tiers: http status 200: near-empty page (0 visible characters)
+    fetched 0, errors 1, skipped 0
+exit: 5
+fixtures:
+    empty.html: ""

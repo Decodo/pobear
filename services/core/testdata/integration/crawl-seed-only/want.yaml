@@ -2,7 +2,7 @@ items:
   - url: "{{base}}/page1.html"
     status: 200
     data:
-      raw: "<h1>Seed</h1>"
+      raw: "<h1>Seed</h1><p>Enough visible text on this test page to pass the near-empty page check.</p>"
 result:
   succeeded: 1
   failed: 0

@@ -256,13 +256,16 @@ func TestProviderFetchUsesLogicalStatusFromResponse(t *testing.T) {
 		Credentials: fakeCredentialLoader{secret: "sekret", ok: true},
 	}
 	cfg := jobspec.Fetch{Use: "provider", Name: "acme"}
-	_, gotFault, err := p.Fetch(context.Background(), cfg, "https://target.example/page")
+	result, gotFault, err := p.Fetch(context.Background(), cfg, "https://target.example/page")
 
 	if err == nil {
 		t.Fatal("expected an error, got nil")
 	}
 	if gotFault != fault.RateLimit {
 		t.Errorf("fault = %q, want %q", gotFault, fault.RateLimit)
+	}
+	if result == nil || result.Reason != "status-429" {
+		t.Errorf("result = %+v, want reason \"status-429\" from the logical status", result)
 	}
 }
 
@@ -472,5 +475,102 @@ func TestProviderFetchTemplateOverridesEndpoint(t *testing.T) {
 	}
 	if !hitTemplateEndpoint.Load() {
 		t.Fatal("expected the template's own endpoint to be hit, not the manifest's default")
+	}
+}
+
+func TestProviderFetchEmptyPage(t *testing.T) {
+	cases := []struct {
+		name       string
+		content    string
+		wantKind   fault.Kind
+		wantReason string
+	}{
+		{name: "empty html page is blocked", content: `<html><body><div id=\"root\"></div></body></html>`, wantKind: fault.Blocked, wantReason: "empty-page"},
+		{name: "empty string is blocked", content: ``, wantKind: fault.Blocked, wantReason: "empty-page"},
+		{name: "short non-html content passes", content: `ok`, wantKind: ""},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(`{"content":"` + c.content + `"}`))
+			}))
+			defer srv.Close()
+
+			p := &tiers.Provider{
+				Client:      srv.Client(),
+				Manifests:   fakeManifestLookup{byName: map[string]*provider.Manifest{"acme": testManifest(srv.URL)}},
+				Credentials: fakeCredentialLoader{secret: "sekret", ok: true},
+			}
+			cfg := jobspec.Fetch{Use: "provider", Name: "acme"}
+			result, gotFault, err := p.Fetch(context.Background(), cfg, "https://target.example/page")
+
+			if gotFault != c.wantKind {
+				t.Errorf("fault = %q, want %q (err: %v)", gotFault, c.wantKind, err)
+			}
+			if result == nil || result.Reason != c.wantReason {
+				t.Errorf("result = %+v, want reason %q", result, c.wantReason)
+			}
+			if c.wantKind == "" && err != nil {
+				t.Errorf("expected no error, got %v", err)
+			}
+		})
+	}
+}
+
+func TestProviderFetchStopsAtRequestCap(t *testing.T) {
+	var hits atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		_, _ = w.Write([]byte(`{"content":"<p>A provider page with enough visible text to pass the near-empty check.</p>"}`))
+	}))
+	defer srv.Close()
+
+	p := &tiers.Provider{
+		Client:      srv.Client(),
+		Manifests:   fakeManifestLookup{byName: map[string]*provider.Manifest{"acme": testManifest(srv.URL)}},
+		Credentials: fakeCredentialLoader{secret: "sekret", ok: true},
+		Budget:      tiers.NewRequestBudget(2),
+	}
+	cfg := jobspec.Fetch{Use: "provider", Name: "acme"}
+
+	for i := range 2 {
+		if _, kind, err := p.Fetch(context.Background(), cfg, "https://target.example/page"); err != nil || kind != "" {
+			t.Fatalf("Fetch #%d: kind = %q, err = %v, want success within the cap", i+1, kind, err)
+		}
+	}
+
+	result, kind, err := p.Fetch(context.Background(), cfg, "https://target.example/page")
+	if kind != fault.ProviderCap {
+		t.Fatalf("Fetch #3: kind = %q, want %q", kind, fault.ProviderCap)
+	}
+	if result != nil {
+		t.Errorf("Fetch #3: result = %+v, want nil -- nothing was sent", result)
+	}
+	if err == nil || err.Error() != "tiers: provider request cap reached (2)" {
+		t.Errorf("Fetch #3: err = %v, want %q", err, "tiers: provider request cap reached (2)")
+	}
+	if got := hits.Load(); got != 2 {
+		t.Errorf("provider saw %d requests, want 2", got)
+	}
+}
+
+func TestProviderFetchMissingCredentialDoesNotSpendBudget(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer srv.Close()
+
+	budget := tiers.NewRequestBudget(1)
+	p := &tiers.Provider{
+		Client:      srv.Client(),
+		Manifests:   fakeManifestLookup{byName: map[string]*provider.Manifest{"acme": testManifest(srv.URL)}},
+		Credentials: fakeCredentialLoader{ok: false},
+		Budget:      budget,
+	}
+	cfg := jobspec.Fetch{Use: "provider", Name: "acme"}
+	if _, kind, _ := p.Fetch(context.Background(), cfg, "https://target.example/page"); kind != fault.Auth {
+		t.Fatalf("kind = %q, want %q", kind, fault.Auth)
+	}
+	if !budget.Take() {
+		t.Fatal("budget was spent by a request that was never sent")
 	}
 }

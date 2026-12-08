@@ -140,6 +140,7 @@ func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobsp
 			Manifests:       manifestLookup(manifests),
 			Credentials:     credentialsLoader{},
 			CredentialsPath: e.credentialsPath,
+			Budget:          tiers.NewRequestBudget(spec.Limits.MaxProviderRequests),
 		},
 	}
 	throttle := fetch.NewThrottle(spec.Limits.RPS)

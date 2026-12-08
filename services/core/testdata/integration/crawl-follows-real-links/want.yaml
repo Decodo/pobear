@@ -2,11 +2,11 @@ items:
   - url: "{{base}}/page1.html"
     status: 200
     data:
-      raw: "<h1>Seed</h1><a href=\"page2.html\">Next</a>"
+      raw: "<h1>Seed</h1><a href=\"page2.html\">Next</a><p>Enough visible text on this test page to pass the near-empty page check.</p>"
   - url: "{{base}}/page2.html"
     status: 200
     data:
-      raw: "<h1>Child</h1>"
+      raw: "<h1>Child</h1><p>Enough visible text on this test page to pass the near-empty page check.</p>"
 result:
   succeeded: 2
   failed: 0

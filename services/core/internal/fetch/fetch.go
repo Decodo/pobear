@@ -27,10 +27,11 @@ type Fetcher struct {
 	backoff  func(attempt int) time.Duration
 	throttle Throttler
 	sem      chan struct{}
+	now      func() time.Time
 }
 
 func NewFetcher(ts map[string]Tier, concurrency, retries int, backoff func(attempt int) time.Duration, throttle Throttler) *Fetcher {
-	f := &Fetcher{tiers: ts, retries: retries, backoff: backoff, throttle: throttle}
+	f := &Fetcher{tiers: ts, retries: retries, backoff: backoff, throttle: throttle, now: time.Now}
 	if concurrency > 0 {
 		f.sem = make(chan struct{}, concurrency)
 	}
@@ -46,6 +47,7 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*ti
 
 	var result *tiers.Result
 	var kind fault.Kind
+	var attempts []tiers.Attempt
 
 	ladder := ladderFor(cfg)
 	for i, tierName := range ladder {
@@ -55,9 +57,18 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*ti
 		}
 
 		hasNext := i < len(ladder)-1
-		result, kind, err = f.fetchTierWithRetries(ctx, tier, cfg, url, hasNext)
+		var rung []tiers.Attempt
+		result, kind, rung, err = f.fetchTierWithRetries(ctx, tierName, tier, cfg, url, hasNext)
+		attempts = append(attempts, rung...)
+		if result == nil && kind != "" {
+			result = &tiers.Result{}
+		}
 		if result != nil {
 			result.Tier = tierName
+			result.Attempts = attempts
+			if result.Reason == "" {
+				result.Reason = string(kind)
+			}
 		}
 		if err == nil && kind == "" {
 			return result, kind, nil
@@ -69,34 +80,44 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*ti
 	return result, kind, err
 }
 
-func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tier Tier, cfg jobspec.Fetch, url string, hasNext bool) (*tiers.Result, fault.Kind, error) {
+func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tier Tier, cfg jobspec.Fetch, url string, hasNext bool) (result *tiers.Result, kind fault.Kind, attempts []tiers.Attempt, err error) {
 	retries := max(f.retries, 1)
-
-	var result *tiers.Result
-	var kind fault.Kind
-	var err error
 
 	for attempt := 1; attempt <= retries; attempt++ {
 		if f.throttle != nil {
 			if err := f.throttle.Wait(ctx); err != nil {
-				return nil, "", err
+				return nil, "", attempts, err
 			}
 		}
 
+		start := f.now()
 		result, kind, err = tier.Fetch(ctx, cfg, url)
+		attempts = append(attempts, newAttempt(tierName, result, kind, f.now().Sub(start)))
 
 		if err == nil && kind == "" {
-			return result, kind, nil
+			return result, kind, attempts, nil
 		}
-		if attempt == retries || (hasNext && escalates(kind)) {
-			return result, kind, err
+		if attempt == retries || kind == fault.ProviderCap || (hasNext && escalates(kind)) {
+			return result, kind, attempts, err
 		}
 		if err := f.waitBackoff(ctx, attempt); err != nil {
-			return nil, "", err
+			return nil, "", attempts, err
 		}
 	}
 
-	return result, kind, err
+	return result, kind, attempts, err
+}
+
+func newAttempt(tierName string, result *tiers.Result, kind fault.Kind, d time.Duration) tiers.Attempt {
+	a := tiers.Attempt{Tier: tierName, Kind: kind, Duration: d}
+	if result != nil {
+		a.Status = result.Status
+		a.Reason = result.Reason
+	}
+	if a.Reason == "" {
+		a.Reason = string(kind)
+	}
+	return a
 }
 
 func ladderFor(cfg jobspec.Fetch) []string {

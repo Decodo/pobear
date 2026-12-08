@@ -1,6 +1,10 @@
 package exitcode
 
-import "github.com/Decodo/pobear/pkg/fault"
+import (
+	"slices"
+
+	"github.com/Decodo/pobear/pkg/fault"
+)
 
 const (
 	Success        = 0
@@ -18,6 +22,9 @@ func FromValidationFault(k fault.Kind) int {
 func FromRun(succeeded, failed int, kinds []fault.Kind) int {
 	if failed == 0 {
 		return Success
+	}
+	if slices.Contains(kinds, fault.ProviderCap) {
+		return UsageError
 	}
 	if succeeded > 0 {
 		return PartialFailure

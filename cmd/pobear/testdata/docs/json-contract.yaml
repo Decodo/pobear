@@ -47,7 +47,7 @@ stdout: |
         },
         {
           "code": 3,
-          "meaning": "usage error or invalid job spec, nothing was fetched"
+          "meaning": "usage error, invalid job spec, or provider request cap reached"
         },
         {
           "code": 4,
@@ -69,7 +69,9 @@ stdout: |
           "body",
           "depth",
           "data",
-          "tier"
+          "tier",
+          "blockReason",
+          "attempts"
         ]
       },
       "contracts": [
@@ -95,7 +97,11 @@ stdout: |
         },
         {
           "id": "soft-block",
-          "summary": "a challenge page answers with HTTP 200 and real HTML, so it cannot be reported as [blocked]; `empty N` equal to the fetched count is the signal"
+          "summary": "a known vendor's challenge page and an empty or near-empty 200 page are reported as [blocked]; any other challenge page answers with HTTP 200 and real text, so `empty N` equal to the fetched count is the signal"
+        },
+        {
+          "id": "block-reason",
+          "summary": "`blockReason` and `attempts` (tier, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. Reasons: `status-\u003ccode\u003e`, `block-page:\u003cvendor\u003e`, `challenge-header:\u003cvendor\u003e`, `vendor-cookie:\u003cvendor\u003e`, `empty-page`, or the fault kind"
         }
       ]
     }

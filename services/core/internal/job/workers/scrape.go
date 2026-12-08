@@ -45,6 +45,9 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, url, parentURL str
 		return nil, tiers.ErrRedirectBlocked.Error(), "", nil
 	}
 	if fetchErr != nil || fetchKind != "" {
+		if result != nil {
+			fetchErr = fault.WithReason(result.Reason, fetchErr)
+		}
 		return nil, "", fetchKind, fetchErr
 	}
 
@@ -68,6 +71,7 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, url, parentURL str
 		Data:      data,
 		Tier:      result.Tier,
 	}
+	item.BlockReason, item.Attempts = attemptsOutput(result.Attempts)
 	if len(spec.Stages) == 0 || spec.Sink.Body {
 		item.Body = new(string(result.Body))
 	}
@@ -76,4 +80,18 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, url, parentURL str
 	}
 
 	return s.links.Extract(result.Body, result.FinalURL), "", "", nil
+}
+
+func attemptsOutput(attempts []tiers.Attempt) (blockReason string, out []sinks.Attempt) {
+	if len(attempts) < 2 {
+		return "", nil
+	}
+	out = make([]sinks.Attempt, 0, len(attempts))
+	for _, a := range attempts {
+		out = append(out, sinks.Attempt{Tier: a.Tier, Status: a.Status, Reason: a.Reason, Ms: a.Duration.Milliseconds()})
+		if a.Kind == fault.Blocked || a.Kind == fault.RateLimit {
+			blockReason = a.Reason
+		}
+	}
+	return blockReason, out
 }

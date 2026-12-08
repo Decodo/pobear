@@ -174,8 +174,46 @@ reports which tier actually served each URL, whether or not `ladder` ever climbe
 
 On `local` and `proxy`, `blocked` covers `403`, `503`, and a `2xx` whose body is a
 recognized anti-bot page (Amazon's CAPTCHA, a Cloudflare challenge, DataDome,
-PerimeterX, Google Search's block page). Markers are vendor-specific, so an unrecognized challenge page still
-comes back as a successful fetch.
+PerimeterX, Google Search's block page). Markers are vendor-specific, so an
+unrecognized challenge page with real text on it still comes back as a successful fetch.
+
+Also on `local` and `proxy`, two response-header signals:
+- a `cf-mitigated: challenge` header (Cloudflare) makes any response `blocked`;
+- a vendor cookie in `Set-Cookie` (`_abck` Akamai, `datadome` DataDome,
+  `incap_ses…` Imperva, `_px…` PerimeterX; names match by prefix) makes the
+  response `blocked` only together with a near-empty page (below) or a non-2xx
+  status other than `404` and `410`. These vendors set the same cookies on
+  normal pages and real not-found pages, so a cookie on its own never counts.
+  A `401`/`407` stays `auth` and a `429` stays `rateLimit`.
+
+On every tier, a `200` whose page is empty or near-empty is also `blocked`:
+- a body that is empty or only whitespace, whatever its content type;
+- an HTML body with fewer than 50 visible characters. Visible means outside
+  `script`, `style`, `noscript`, `template` and `title`, not counting whitespace.
+  A body is HTML when its `Content-Type` says `text/html` or
+  `application/xhtml+xml`; with no `Content-Type` (always the case on
+  `provider`, which never sees the target's headers), the body is sniffed.
+
+Other bodies (JSON, plain text, binary) are never counted, so a short API
+response such as `{}` is still a success. Only `200` is checked: `204`, and a
+3xx under `noRedirects`, are not. This also catches pages that render with
+JavaScript, which serve an empty shell: with `ladder` they move up to a tier
+that can render them; without it, they fail. The vendor markers and the
+threshold, the challenge headers and the vendor cookies live in
+`services/core/internal/fetch/tiers/block_signals.yaml`.
+
+Each failed attempt gets a **reason**, reported in an item's `attempts` and
+`blockReason` (§7) and in a failed URL's stderr line. When several signals match,
+the most specific wins, in this order:
+
+| Reason | When |
+|---|---|
+| `challenge-header:<vendor>` | a challenge header, e.g. `challenge-header:cloudflare` |
+| `block-page:<vendor>` | a vendor block-page marker in a `2xx` body |
+| `vendor-cookie:<vendor>` | a vendor cookie together with a near-empty page or a non-2xx status other than `404`/`410` |
+| `empty-page` | a near-empty `200` page with no vendor signal |
+| `status-<code>` | any other non-2xx status, e.g. `status-403`, `status-429`, `status-404` |
+| the fault kind | no response to classify: `timeout`, `network`, `provider`, `providerCap` (§5), … |
 
 `timeout` covers both the `fetch.timeout` deadline and a connection that times
 out at the socket level.
@@ -235,6 +273,7 @@ The `provider` tier takes no `profile` and sends no default headers; its
 | `backoff` | enum | `exponential` (CLI default) | only `exponential` is currently a valid value — anything else rejected, not silently substituted |
 | `pluginConcurrency` | `int` | `0` | `__rpc` mode only; ignored elsewhere |
 | `pluginTimeout` | duration string | `30s` | `__rpc` mode only; ignored elsewhere |
+| `maxProviderRequests` | `int` | `0` | `0` = no cap; negative rejected; caps the HTTP requests sent to the provider across the whole job, retries included |
 
 `concurrency` genuinely bounds how many fetches run at once, for both a plain
 URL list and a crawl's frontier. For a crawl specifically, `source.crawl.maxPages`
@@ -243,6 +282,18 @@ is an exact cap on the number of fetches dispatched, regardless of
 fetch starts, so the total dispatched can never exceed `maxPages` — only the
 tiny admission check is serialized, not the fetch itself, so this costs
 nothing in concurrency.
+
+`maxProviderRequests` bounds what a job can spend on a paid provider. Every
+HTTP request to the provider counts, whether it's a page's first try or a
+retry, whether `fetch.use` is `provider` or the provider is the top rung of a
+`ladder`. Once the cap is reached, no further request goes to the provider: a
+page that needs one (a retry that would go over the cap included) fails at
+once, without retries, with the fault kind `providerCap` (§4; stderr shows
+`[providerCap]`), and the run exits `3` (`CLI_REFERENCE.md`, "Exit codes, at a
+glance") even if other pages succeeded. Rungs below the provider keep running,
+and a request that fails before it's sent (an unknown manifest, a missing
+credential) doesn't count. Set on a job that never reaches a provider, it has
+no effect.
 
 `__rpc` mode, and everything gated behind it (`pluginConcurrency`, `pluginTimeout`,
 the `plugin` extraction method below), is deferred — not part of the v1 release. `pkg/plugin`
@@ -338,6 +389,24 @@ Every fetched item also carries a top-level `tier` field (`local`, `proxy`, or
 always present, even on a job that never sets `fetch.ladder`, in which case it's
 just `fetch.use` echoed back on every item.
 
+When a URL needed more than one attempt (a retry on the same tier, or a step up
+the ladder), its item also carries:
+- `attempts`: every attempt in order, each `{"tier", "status", "reason", "ms"}`.
+  `status` is left out when no response arrived (timeout, network error), and
+  `reason` (§4) is left out on the attempt that succeeded. `ms` is how long the
+  tier call took, not counting `limits.rps` or backoff waits.
+- `blockReason`: the reason of the most recent `blocked` or `rateLimit` attempt,
+  left out when none was. A retry after a `500` or a timeout fills `attempts`
+  but not `blockReason`.
+
+An item that succeeded on its first attempt has neither field.
+
+```json
+{"url":"https://example.com/","finalUrl":"https://example.com/","parentUrl":"","status":200,"depth":0,
+ "data":{"markdown":"# Example Domain"},"tier":"proxy","blockReason":"status-403",
+ "attempts":[{"tier":"local","status":403,"reason":"status-403","ms":812},{"tier":"proxy","status":200,"ms":420}]}
+```
+
 - `stdout` streams NDJSON to stdout.
 - `ndjson` streams NDJSON to `path` as items complete.
 - `json` buffers every item and writes one JSON array to `path` on completion, so a
@@ -383,7 +452,7 @@ a crawl:
   value of the wrong type; an `enum` value outside `values`; a `string` value
   that doesn't match `pattern`; an `int` value outside `min`/`max`.
 - `limits`: any field `<= 0` where the rule requires `> 0`; `backoff` not
-  `exponential`; negative `rps`.
+  `exponential`; negative `rps` or `maxProviderRequests`.
 - `stages[].use` not one of the five known extraction-method names; a stage using
   `plugin` outside `__rpc` mode; a stage using `css` with no `fields`.
 - `sink.use` outside its enum; `path` missing when required, or present when
@@ -456,6 +525,7 @@ limits:
   backoff: exponential
   pluginConcurrency: 4
   pluginTimeout: 30s
+  maxProviderRequests: 500
 
 stages:
   - use: markdown

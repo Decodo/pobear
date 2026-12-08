@@ -21,25 +21,26 @@ type CrawlInput struct {
 }
 
 type Input struct {
-	URLs        []string
-	Crawl       *CrawlInput
-	FetchUse    string
-	Ladder      bool
-	Proxy       string
-	Provider    string
-	Template    string
-	Profile     string
-	Options     map[string]any
-	Timeout     string
-	NoRedirects bool
-	Headers     map[string]string
-	Stages      []jobspec.Stage
-	Concurrency *int
-	RPS         *int
-	Retries     *int
-	SinkUse     string
-	SinkPath    string
-	SinkBody    bool
+	URLs                []string
+	Crawl               *CrawlInput
+	FetchUse            string
+	Ladder              bool
+	Proxy               string
+	Provider            string
+	Template            string
+	Profile             string
+	Options             map[string]any
+	Timeout             string
+	NoRedirects         bool
+	Headers             map[string]string
+	Stages              []jobspec.Stage
+	Concurrency         *int
+	RPS                 *int
+	Retries             *int
+	MaxProviderRequests *int
+	SinkUse             string
+	SinkPath            string
+	SinkBody            bool
 }
 
 func Build(in Input) (*jobspec.Spec, error) {
@@ -139,6 +140,9 @@ func buildLimitsDoc(in Input) map[string]any {
 	if in.Retries != nil {
 		limits["retries"] = *in.Retries
 	}
+	if in.MaxProviderRequests != nil {
+		limits["maxProviderRequests"] = *in.MaxProviderRequests
+	}
 	if len(limits) == 0 {
 		return nil
 	}
@@ -214,12 +218,13 @@ type minimalFetch struct {
 }
 
 type minimalLimits struct {
-	Concurrency       *int    `json:"concurrency,omitempty"`
-	RPS               *int    `json:"rps,omitempty"`
-	Retries           *int    `json:"retries,omitempty"`
-	Backoff           *string `json:"backoff,omitempty"`
-	PluginConcurrency *int    `json:"pluginConcurrency,omitempty"`
-	PluginTimeout     *string `json:"pluginTimeout,omitempty"`
+	Concurrency         *int    `json:"concurrency,omitempty"`
+	RPS                 *int    `json:"rps,omitempty"`
+	Retries             *int    `json:"retries,omitempty"`
+	Backoff             *string `json:"backoff,omitempty"`
+	PluginConcurrency   *int    `json:"pluginConcurrency,omitempty"`
+	PluginTimeout       *string `json:"pluginTimeout,omitempty"`
+	MaxProviderRequests *int    `json:"maxProviderRequests,omitempty"`
 }
 
 type minimalSink struct {
@@ -287,12 +292,13 @@ func minimalFetchFrom(r, d jobspec.Fetch) minimalFetch {
 
 func minimalLimitsFrom(r, d jobspec.Limits) *minimalLimits {
 	lim := minimalLimits{
-		Concurrency:       diffInt(r.Concurrency, d.Concurrency),
-		RPS:               diffInt(r.RPS, d.RPS),
-		Retries:           diffInt(r.Retries, d.Retries),
-		Backoff:           diffString(r.Backoff, d.Backoff),
-		PluginConcurrency: diffInt(r.PluginConcurrency, d.PluginConcurrency),
-		PluginTimeout:     diffString(r.PluginTimeout, d.PluginTimeout),
+		Concurrency:         diffInt(r.Concurrency, d.Concurrency),
+		RPS:                 diffInt(r.RPS, d.RPS),
+		Retries:             diffInt(r.Retries, d.Retries),
+		Backoff:             diffString(r.Backoff, d.Backoff),
+		PluginConcurrency:   diffInt(r.PluginConcurrency, d.PluginConcurrency),
+		PluginTimeout:       diffString(r.PluginTimeout, d.PluginTimeout),
+		MaxProviderRequests: diffInt(r.MaxProviderRequests, d.MaxProviderRequests),
 	}
 	if lim == (minimalLimits{}) {
 		return nil
