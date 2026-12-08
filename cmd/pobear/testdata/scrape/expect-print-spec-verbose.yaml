@@ -1,0 +1,34 @@
+args: scrape {{base}}/x --expect .price --print-spec-verbose
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "urls": [
+          "{{base}}/x"
+        ]
+      },
+      "fetch": {
+        "use": "local",
+        "ladder": false,
+        "profile": "chrome",
+        "timeout": "30s",
+        "noRedirects": false,
+        "expect": ".price"
+      },
+      "limits": {
+        "concurrency": 8,
+        "rps": 0,
+        "retries": 3,
+        "backoff": "exponential",
+        "pluginConcurrency": 0,
+        "pluginTimeout": "30s",
+        "maxProviderRequests": 0
+      },
+      "stages": [],
+      "sink": {
+        "use": "stdout",
+        "body": false
+      }
+    }
+stderr: ""
+exit: 0

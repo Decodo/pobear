@@ -128,11 +128,11 @@ func (d *Docs) payload() docPayload {
 			},
 			{
 				ID:      "soft-block",
-				Summary: "a known vendor's challenge page and an empty or near-empty 200 page are reported as [blocked]; any other challenge page answers with HTTP 200 and real text, so `empty N` equal to the fetched count is the signal",
+				Summary: "a known vendor's challenge page and an empty or near-empty 200 page are reported as [blocked]; any other challenge page answers with HTTP 200 and real text, so `empty N` equal to the fetched count is the signal, unless --expect / fetch.expect names an element every good page has: a page without it is reported as [blocked: expect]",
 			},
 			{
 				ID:      "block-reason",
-				Summary: "`blockReason` and `attempts` (tier, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. Reasons: `status-<code>`, `block-page:<vendor>`, `challenge-header:<vendor>`, `vendor-cookie:<vendor>`, `empty-page`, or the fault kind",
+				Summary: "`blockReason` and `attempts` (tier, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. Reasons: `status-<code>`, `block-page:<vendor>`, `challenge-header:<vendor>`, `vendor-cookie:<vendor>`, `empty-page`, `expect`, or the fault kind",
 			},
 		},
 	}

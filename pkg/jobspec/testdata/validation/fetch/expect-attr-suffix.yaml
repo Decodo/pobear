@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, expect: "h1@href"}
+wantErr: true
+wantField: fetch.expect
+wantMessage: "`fetch.expect` is not a valid CSS selector: parsing \"h1@href\": 5 bytes left over"

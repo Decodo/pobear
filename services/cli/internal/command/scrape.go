@@ -108,6 +108,9 @@ func scrapeRun(ctx context.Context, runner JobRunner, providers *providerator.Pr
 	if cerr != nil {
 		return 0, cerr
 	}
+	if cerr := validateExpect(f); cerr != nil {
+		return 0, cerr
+	}
 
 	headers, cerr := buildHeaders(f.headers)
 	if cerr != nil {
@@ -116,7 +119,7 @@ func scrapeRun(ctx context.Context, runner JobRunner, providers *providerator.Pr
 
 	resolvedIn := jobgen.Input{
 		URLs: urls, FetchUse: fetchUse, Ladder: f.ladder, Proxy: f.proxy, Provider: f.provider, Template: f.template,
-		Profile: profile, Options: fetchOptions, Timeout: f.timeout, Headers: headers, Stages: stages,
+		Profile: profile, Options: fetchOptions, Timeout: f.timeout, Headers: headers, Expect: f.expect, Stages: stages,
 		Concurrency: &f.concurrency, RPS: &f.rps, Retries: &f.retries, MaxProviderRequests: &f.maxProviderRequests,
 		SinkUse: sinkUse, SinkPath: sinkPath, SinkBody: f.keepBody,
 	}

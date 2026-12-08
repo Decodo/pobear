@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/andybalholm/cascadia"
+
 	"github.com/Decodo/pobear/pkg/utils"
 )
 
@@ -14,7 +16,7 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	if !ok {
 		return Fetch{}, utils.Errorf("fetch", "`fetch` is required")
 	}
-	m, err := utils.AsMapping(raw, "fetch", "use", "name", "template", "proxy", "profile", "options", "timeout", "noRedirects", "headers", "ladder")
+	m, err := utils.AsMapping(raw, "fetch", "use", "name", "template", "proxy", "profile", "options", "timeout", "noRedirects", "headers", "ladder", "expect")
 	if err != nil {
 		return Fetch{}, err
 	}
@@ -68,6 +70,9 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	}
 
 	if err := parseFetchHeaders(m, &fetch); err != nil {
+		return Fetch{}, err
+	}
+	if err := parseFetchExpect(m, &fetch); err != nil {
 		return Fetch{}, err
 	}
 
@@ -136,6 +141,22 @@ func parseFetchHeaders(m map[string]any, fetch *Fetch) *ValidationError {
 		headers[k] = s
 	}
 	fetch.Headers = headers
+	return nil
+}
+
+func parseFetchExpect(m map[string]any, fetch *Fetch) *ValidationError {
+	v, ok := m["expect"]
+	if !ok {
+		return nil
+	}
+	s, ok := v.(string)
+	if !ok {
+		return utils.Errorf("fetch.expect", "`fetch.expect` must be a string; quote the value")
+	}
+	if _, err := cascadia.Compile(s); err != nil {
+		return utils.Errorf("fetch.expect", "`fetch.expect` is not a valid CSS selector: %v", err)
+	}
+	fetch.Expect = s
 	return nil
 }
 

@@ -1,0 +1,9 @@
+args: run -
+stdin: |
+    version: 1
+    source: {urls: [https://a.test]}
+    fetch: {use: local, expect: "div["}
+stdout: ""
+stderr: |
+    pobear: spec: `fetch.expect` is not a valid CSS selector: expected identifier, found EOF instead
+exit: 3

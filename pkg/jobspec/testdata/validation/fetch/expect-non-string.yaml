@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, expect: 123}
+wantErr: true
+wantField: fetch.expect
+wantMessage: "`fetch.expect` must be a string; quote the value"

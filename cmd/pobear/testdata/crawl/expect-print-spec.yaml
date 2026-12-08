@@ -1,0 +1,22 @@
+args: crawl {{base}}/x --depth 0 --expect .price --print-spec
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "crawl": {
+          "seeds": [
+            "{{base}}/x"
+          ],
+          "sitemap": true
+        }
+      },
+      "fetch": {
+        "use": "local",
+        "expect": ".price"
+      },
+      "limits": {
+        "rps": 16
+      }
+    }
+stderr: ""
+exit: 0

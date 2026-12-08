@@ -236,7 +236,9 @@ with a `200` status it is still a failed fetch: an empty or whitespace-only
 value, or an HTML page with fewer than 50 visible characters, is classified as
 `blocked` with the reason `empty-page`, as on every tier (`JOB_SPEC_REFERENCE.md`
 §4), so `ladder` treats it like any other block. With any other `2xx` status an
-empty value succeeds. The status (§10) is classified first, so an error response
+empty value succeeds. When the job sets `fetch.expect`, it replaces that check:
+the selector is matched against this extracted value, not the API's raw JSON,
+so a template whose `body` is parsed JSON or Markdown never matches. The status (§10) is classified first, so an error response
 that carries none of the declared fields — commonly HTML or plain text — is still
 reported by its status rather than as a missing body.
 

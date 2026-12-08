@@ -2,6 +2,7 @@ package jobgen_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/Decodo/pobear/pkg/jobspec"
@@ -104,6 +105,40 @@ func TestBuildFetchDocIncludesLadderWhenTrue(t *testing.T) {
 	}
 	if !spec.Fetch.Ladder {
 		t.Fatal("spec.Fetch.Ladder = false, want true")
+	}
+}
+
+func TestBuildFetchDocIncludesExpect(t *testing.T) {
+	spec, err := jobgen.Build(jobgen.Input{URLs: []string{"https://a.test"}, FetchUse: "local", Expect: "h1, .price"})
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	if spec.Fetch.Expect != "h1, .price" {
+		t.Fatalf("spec.Fetch.Expect = %q, want %q", spec.Fetch.Expect, "h1, .price")
+	}
+}
+
+func TestMinimalJSONShowsExpect(t *testing.T) {
+	in := jobgen.Input{URLs: []string{"https://a.test"}, FetchUse: "local"}
+	defaults, err := jobgen.Build(in)
+	if err != nil {
+		t.Fatalf("Build(defaults): %v", err)
+	}
+	in.Expect = ".price"
+	resolved, err := jobgen.Build(in)
+	if err != nil {
+		t.Fatalf("Build(resolved): %v", err)
+	}
+
+	got, err := jobgen.MinimalJSON(resolved, defaults)
+	if err != nil {
+		t.Fatalf("MinimalJSON: %v", err)
+	}
+	if !strings.Contains(string(got), `"fetch": {
+    "use": "local",
+    "expect": ".price"
+  }`) {
+		t.Fatalf("MinimalJSON =\n%s\nwant fetch to show only use and expect", got)
 	}
 }
 

@@ -144,6 +144,7 @@ supported.
 | `noRedirects` | `bool` | all | `false` | `true` = a `3xx` is the final result (a success, unless it carries a challenge header, see below); its `Location` is never followed, and in crawl mode never added to the frontier |
 | `headers` | `map[string]string` | all | `{}` | extra request headers; each replaces the `profile` default of the same name (below). Values must be strings, and names must be unique ignoring case |
 | `ladder` | `bool` | all | `false` | escalate to the next configured tier up (proxy, then provider) on the first `blocked`, `rateLimit` or `timeout` attempt; a no-op if no tier above `use` is configured |
+| `expect` | string (CSS selector) | all | — | a `2xx` page succeeds only if at least one element in its body matches; otherwise the attempt is `blocked` with reason `expect` (below) |
 
 **Rule:** setting a field on a tier that doesn't support it is a validation error
 naming the field and the tier — never a silent no-op. This includes `options`: it
@@ -175,7 +176,8 @@ reports which tier actually served each URL, whether or not `ladder` ever climbe
 On `local` and `proxy`, `blocked` covers `403`, `503`, and a `2xx` whose body is a
 recognized anti-bot page (Amazon's CAPTCHA, a Cloudflare challenge, DataDome,
 PerimeterX, Google Search's block page). Markers are vendor-specific, so an
-unrecognized challenge page with real text on it still comes back as a successful fetch.
+unrecognized challenge page with real text on it still comes back as a successful fetch,
+unless `expect` is set (below).
 
 Also on `local` and `proxy`, two response-header signals:
 - a `cf-mitigated: challenge` header (Cloudflare) makes any response `blocked`,
@@ -188,7 +190,8 @@ Also on `local` and `proxy`, two response-header signals:
   on a `3xx`, never counts. A `401`/`407` stays `auth` and a `429` stays
   `rateLimit`: the cookie only turns an `http` failure into `blocked`.
 
-On every tier, a `200` whose page is empty or near-empty is also `blocked`:
+On every tier, a `200` whose page is empty or near-empty is also `blocked`
+(unless `expect` is set, which replaces this check):
 - a body that is empty or only whitespace, whatever its content type;
 - an HTML body with fewer than 50 visible characters. Visible means outside
   `script`, `style`, `noscript`, `template` and `title`, not counting whitespace
@@ -208,6 +211,26 @@ that can render them; without it, they fail. The vendor markers and the
 threshold, the challenge headers and the vendor cookies live in
 `services/core/internal/fetch/tiers/block_signals.yaml`.
 
+**`expect` — what a successful page must contain:** when set, a `2xx`
+response other than `204` succeeds only if at least one element in its body
+matches the selector, on every tier (on `provider`, the extracted
+`response.body`, `PROVIDER_REFERENCE.md` §9). Otherwise the attempt is `blocked`
+with reason `expect`: with `ladder` it moves up a tier, and on the last tier it's
+retried up to `limits.retries` like any `blocked`, each retry costing a provider
+request there (§5). It replaces the near-empty check above, and the vendor-cookie
+rule that depends on it, so a short page that matches succeeds. Challenge
+headers, block-page markers and status codes are still checked first, and win.
+
+- The body is parsed as HTML whatever its type, so a JSON or plain-text body
+  never matches, and `html`, `head` and `body` match every page, even an empty
+  one, because the parser adds them.
+- A comma means "any of" (`h1, .price`). The `@attr` suffix of css stage
+  fields (§6) isn't accepted.
+- In crawl mode every page, the seeds included, must match: a page that fails is
+  a failed fetch, so its links aren't followed.
+- Quote the selector in YAML: an unquoted `#main` is a comment, so the value is
+  null.
+
 Each failed attempt gets a **reason**, reported in an item's `attempts` and
 `blockReason` (§7) and in a failed URL's stderr line. When several signals match,
 the most specific wins, in this order:
@@ -218,6 +241,7 @@ the most specific wins, in this order:
 | `block-page:<vendor>` | a vendor block-page marker in a `2xx` body |
 | `vendor-cookie:<vendor>` | a vendor cookie together with a near-empty page or a `4xx`/`5xx` status other than `404`/`410` (`401`/`407` stay `auth`, `429` stays `rateLimit`) |
 | `empty-page` | a near-empty `200` page with no vendor signal |
+| `expect` | a `2xx` page with no element matching `expect`, and none of the signals above |
 | `status-<code>` | any other non-2xx status, e.g. `status-403`, `status-429`, `status-404` |
 | the fault kind | no response to classify: `timeout`, `network`, `provider`, `providerCap` (§5), … |
 
@@ -450,6 +474,9 @@ a crawl:
   outside their enums; `timeout` not a valid duration.
 - `fetch.headers`: not a mapping; a value that isn't a string (an unquoted
   number or boolean, or null); two names that differ only in letter case.
+- `fetch.expect`: not a string (including an unquoted `#…`, which YAML reads as a
+  comment); a string that doesn't parse as a CSS selector, the empty string
+  included.
 - `fetch.template`: set without `use: provider`; names a template `name`'s
   manifest doesn't declare; omitted when the manifest has 2+ templates and none
   is marked `default`.
@@ -523,6 +550,7 @@ fetch:
   timeout: 30s
   noRedirects: false
   headers: { "X-Custom": "1" }
+  expect: ".product-title"
 
 limits:
   concurrency: 8

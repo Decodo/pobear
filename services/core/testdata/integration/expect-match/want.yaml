@@ -1,0 +1,8 @@
+items:
+  - url: "{{base}}/product.html"
+    status: 200
+    data:
+      price: ["9.99"]
+result:
+  succeeded: 1
+  failed: 0

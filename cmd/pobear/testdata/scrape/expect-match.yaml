@@ -1,0 +1,8 @@
+args: scrape {{base}}/product.html --expect .price --css price=.price
+stdout: |
+    {"url":"{{base}}/product.html","finalUrl":"{{base}}/product.html","parentUrl":"","status":200,"depth":0,"data":{"price":["9.99"]},"tier":"local"}
+stderr: |
+    fetched 1, errors 0, skipped 0
+exit: 0
+fixtures:
+    product.html: <h1>Blue kettle</h1><span class="price">9.99</span>

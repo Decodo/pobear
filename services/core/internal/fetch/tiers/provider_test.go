@@ -520,6 +520,50 @@ func TestProviderFetchEmptyPage(t *testing.T) {
 	}
 }
 
+func TestProviderFetchExpect(t *testing.T) {
+	cases := []struct {
+		name       string
+		content    string
+		wantKind   fault.Kind
+		wantReason string
+	}{
+		{name: "match succeeds", content: `<html><body><h1 id=\"title\">Blue kettle</h1><p>Enough visible text to pass the near-empty check, easily.</p></body></html>`},
+		{name: "short page that matches succeeds", content: `<span class=\"price\">9.99</span>`},
+		{name: "miss is blocked with reason expect", content: `<html><body><p>Enough visible text to pass the near-empty check, but no title here.</p></body></html>`, wantKind: fault.Blocked, wantReason: "expect"},
+		{name: "empty page is expect, not empty-page", content: ``, wantKind: fault.Blocked, wantReason: "expect"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte(`{"content":"` + c.content + `"}`))
+			}))
+			defer srv.Close()
+
+			p := &tiers.Provider{
+				Client:      srv.Client(),
+				Manifests:   fakeManifestLookup{byName: map[string]*provider.Manifest{"acme": testManifest(srv.URL)}},
+				Credentials: fakeCredentialLoader{secret: "sekret", ok: true},
+			}
+			cfg := jobspec.Fetch{Use: "provider", Name: "acme", Expect: "#title, .price"}
+			result, gotFault, err := p.Fetch(context.Background(), cfg, "https://target.example/page")
+
+			if gotFault != c.wantKind {
+				t.Errorf("fault = %q, want %q (err: %v)", gotFault, c.wantKind, err)
+			}
+			if result == nil || result.Reason != c.wantReason {
+				t.Errorf("result = %+v, want reason %q", result, c.wantReason)
+			}
+			if c.wantKind == "" && err != nil {
+				t.Errorf("expected no error, got %v", err)
+			}
+			if c.wantKind != "" && (err == nil || !strings.Contains(err.Error(), "tiers: provider status 200: no element matches expect selector")) {
+				t.Errorf("error = %v, want the provider expect message", err)
+			}
+		})
+	}
+}
+
 func TestProviderFetchStopsAtRequestCap(t *testing.T) {
 	var hits atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
