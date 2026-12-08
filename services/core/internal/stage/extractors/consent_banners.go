@@ -22,8 +22,13 @@ var consentBanners = cascadia.MustCompile(strings.Join([]string{
 	"#consent_blackbar", ".truste_box_overlay", // TrustArc
 	".osano-cm-window",                        // Osano
 	"#pandectes-banner", "#pd-cp-preferences", // Pandectes
-	"#lanyard_root",                // Ketch
-	".dg-consent-banner",           // DataGrail
-	"#termly-code-snippet-support", // Termly
-	"#usercentrics-cmp-ui",         // Usercentrics
+	"#lanyard_root",                       // Ketch
+	".dg-consent-banner",                  // DataGrail
+	"#termly-code-snippet-support",        // Termly
+	"#usercentrics-cmp-ui",                // Usercentrics
+	"#qc-cmp2-container", "#qc-cmp2-main", // Quantcast Choice
+	"#iubenda-cs-banner",                     // Iubenda
+	".fc-consent-root",                       // Google Funding Choices
+	`.cc-window[aria-label="cookieconsent"]`, // cookieconsent
+	"#cookie-notice:has(#cn-accept-cookie)",  // Cookie Notice
 }, ", "))

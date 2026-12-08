@@ -26,11 +26,11 @@ type furnitureRule struct {
 // never headings or paragraphs, so an <h2 class="nav"> survives.
 var furnitureRules = []furnitureRule{
 	{
-		match:             cascadia.MustCompile("header, footer"),
+		match:             cascadia.MustCompile(`header, footer, aside, [role="banner"], [role="contentinfo"], [role="complementary"]`),
 		keepInsideContent: true,
 	},
 	{
-		match: cascadia.MustCompile(`nav, aside, [role="banner"], [role="navigation"], [role="contentinfo"], [role="complementary"]`),
+		match: cascadia.MustCompile(`nav, [role="navigation"]`),
 	},
 	{
 		match:             cascadia.MustCompile(".header, #header, .footer, #footer"),

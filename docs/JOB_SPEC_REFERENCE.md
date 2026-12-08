@@ -288,12 +288,16 @@ to the page's main content, to save tokens when the Markdown is fed to an LLM:
   `svg`; navigation and page furniture (`nav`, `aside`, `header`, `footer`, ARIA
   landmarks such as `[role=navigation]`, and common menu, sidebar, breadcrumb,
   popup, ad, share and newsletter containers); and the banners of known
-  cookie-consent managers (OneTrust, Cookiebot, Didomi, Usercentrics and others).
-- **Kept:** a `header` or `footer` inside `main` or `article`, which is usually
-  the article's own title and byline, and any element that is or contains
+  cookie-consent managers (OneTrust, Cookiebot, Didomi, Quantcast, Usercentrics
+  and others).
+- **Kept:** a `header`, `footer` or `aside` (or an element with `role=banner`,
+  `role=contentinfo` or `role=complementary`) inside `main` or `article`, which
+  is usually the article's own title, byline, footnotes or pull quotes, and any
+  element that is or contains
   `main`, `[role=main]` or `article`.
-- **Fallback:** if nothing readable is left, the stage writes the same Markdown
-  `markdown` would, without a warning.
+- **Fallback:** if nothing readable is left (no letter or digit in the main
+  element's text or in the `alt` text of its images), the stage writes the same
+  Markdown `markdown` would, without a warning.
 
 A textual response body is decoded to UTF-8 using whatever charset the response
 declares — the `Content-Type` header, a BOM, or a `<meta charset>` tag — so a

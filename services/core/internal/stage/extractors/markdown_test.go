@@ -65,6 +65,11 @@ func TestMarkdownOnlyMainRun(t *testing.T) {
 			want: "Story",
 		},
 		{
+			name: "image with alt text is readable",
+			body: `<nav><a href="/m">Menu</a></nav><main><img src="/hero.jpg" alt="Harbour at dusk"></main><p>Outside paragraph</p>`,
+			want: "![Harbour at dusk](/hero.jpg)",
+		},
+		{
 			name: "empty body",
 			body: "",
 			want: "",
@@ -82,14 +87,42 @@ func TestMarkdownOnlyMainRun(t *testing.T) {
 }
 
 func TestMarkdownOnlyMainFallsBackToFullPage(t *testing.T) {
-	body := `<main><nav><a href="/a">Menu</a></nav></main><p>Outside</p>`
-
-	full, err := extractors.Markdown{}.Run(context.Background(), []byte(body), jobspec.Stage{Use: "markdown"})
-	if err != nil {
-		t.Fatalf("expected no error, got %v", err)
+	cases := []struct {
+		name string
+		body string
+	}{
+		{
+			name: "nothing readable in main",
+			body: `<main><nav><a href="/a">Menu</a></nav></main><p>Outside</p>`,
+		},
+		{
+			name: "image without alt text is not readable",
+			body: `<nav><a href="/m">Menu</a></nav><main><img src="/hero.jpg"></main><p>Outside paragraph</p>`,
+		},
+		{
+			name: "svg only",
+			body: `<nav><a href="/m">Menu</a></nav><main><svg><text>Icon</text></svg></main><p>Outside paragraph</p>`,
+		},
+		{
+			name: "whitespace only",
+			body: "<nav><a href=\"/m\">Menu</a></nav><main>  \n\t </main><p>Outside paragraph</p>",
+		},
+		{
+			name: "frameset page without body",
+			body: `<html><head><title>Frames</title></head><frameset cols="50%,50%"><frame src="a.html"><frame src="b.html"></frameset></html>`,
+		},
 	}
-	if got := runMarkdownOnlyMain(t, body); got != full[0].Value {
-		t.Errorf("value = %q, want the full-page markdown %q", got, full[0].Value)
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			full, err := extractors.Markdown{}.Run(context.Background(), []byte(c.body), jobspec.Stage{Use: "markdown"})
+			if err != nil {
+				t.Fatalf("expected no error, got %v", err)
+			}
+			if got := runMarkdownOnlyMain(t, c.body); got != full[0].Value {
+				t.Errorf("value = %q, want the full-page markdown %q", got, full[0].Value)
+			}
+		})
 	}
 }
 
@@ -121,7 +154,7 @@ func TestMarkdownOnlyMainOnPages(t *testing.T) {
 		},
 		{
 			file: "news-article.html",
-			kept: []string{"# City opens new riverside park", "By Jane Reporter", "two kilometres", "Topics:"},
+			kept: []string{"# City opens new riverside park", "By Jane Reporter", "two kilometres", "open from 6 am", "Topics:"},
 			gone: []string{"Business", "Share this story", "Related stories", "morning briefing", "Privacy policy"},
 		},
 		{

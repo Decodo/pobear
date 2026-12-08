@@ -8,6 +8,13 @@ import (
 )
 
 func TestMainContent(t *testing.T) {
+	moreBanners := `<div id="qc-cmp2-container">Quantcast asks</div>` +
+		`<div id="iubenda-cs-banner">Iubenda asks</div>` +
+		`<div class="fc-consent-root">Funding Choices asks</div>` +
+		`<div role="dialog" aria-label="cookieconsent" class="cc-window cc-banner">Cookieconsent asks</div>` +
+		`<div id="cookie-notice" role="dialog"><span>Cookie Notice asks</span><button id="cn-accept-cookie">Ok</button></div>`
+	moreBannerTexts := []string{"Quantcast asks", "Iubenda asks", "Funding Choices asks", "Cookieconsent asks", "Cookie Notice asks"}
+
 	cases := []struct {
 		name string
 		html string
@@ -50,10 +57,33 @@ func TestMainContent(t *testing.T) {
 			kept: []string{"Title", "Story", "By Ann"},
 		},
 		{
+			name: "banner and contentinfo roles are kept inside an article and removed at page level",
+			html: `<div role="banner">Site name</div>` +
+				`<article><header role="banner"><h1>Harbour lights</h1><p>By Mia Stone</p></header><p>Story one</p></article>` +
+				`<article><p>Story two</p><div role="contentinfo">Filed under harbours</div></article>` +
+				`<div role="contentinfo">Legal</div>`,
+			kept: []string{"Harbour lights", "By Mia Stone", "Story one", "Story two", "Filed under harbours"},
+			gone: []string{"Site name", "Legal"},
+		},
+		{
 			name: "header inside an article is kept when the root is body",
 			html: `<header>Site name</header><article><header>Title one</header></article><article><div class="header">Title two</div></article>`,
 			kept: []string{"Title one", "Title two"},
 			gone: []string{"Site name"},
+		},
+		{
+			name: "aside inside main is kept",
+			html: `<main><p>Story</p><aside>Pull quote</aside></main>`,
+			kept: []string{"Story", "Pull quote"},
+		},
+		{
+			name: "aside and complementary role are kept inside an article and removed at page level",
+			html: `<aside>Site sidebar</aside>` +
+				`<article><p>Story one</p><aside>Footnote one</aside></article>` +
+				`<article><p>Story two</p><div role="complementary">Box two</div></article>` +
+				`<div role="complementary">Popular now</div>`,
+			kept: []string{"Story one", "Footnote one", "Story two", "Box two"},
+			gone: []string{"Site sidebar", "Popular now"},
 		},
 		{
 			name: "class rules remove containers but not headings",
@@ -98,6 +128,24 @@ func TestMainContent(t *testing.T) {
 			html: `<main><p>Story</p><div id="didomi-host">Agree and close</div></main>`,
 			kept: []string{"Story"},
 			gone: []string{"Agree and close"},
+		},
+		{
+			name: "more consent tools on a page without main",
+			html: `<div><p>Story</p></div>` + moreBanners,
+			kept: []string{"Story"},
+			gone: moreBannerTexts,
+		},
+		{
+			name: "more consent tools inside main",
+			html: `<main><p>Story</p>` + moreBanners + `</main>`,
+			kept: []string{"Story"},
+			gone: moreBannerTexts,
+		},
+		{
+			name: "lookalikes of consent tools are kept",
+			html: `<main><div id="cookie-notice"><p>How our cookie notice works</p></div>` +
+				`<div class="cc-window">Window cleaning tips</div></main>`,
+			kept: []string{"How our cookie notice works", "Window cleaning tips"},
 		},
 		{
 			name: "a page about cookies is kept",
