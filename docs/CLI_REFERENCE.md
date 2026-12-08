@@ -53,7 +53,7 @@ $ pobear scrape urls.txt --print-spec
 | `--geo <code>` | — | sugar for `--opt geo=<code>` |
 | `--opt name=value` | — | repeatable; set any option the chosen provider declares — see below |
 | `-t, --timeout <duration>` | `30s` | per-request timeout |
-| `-e, --extract raw\|markdown` | — | add an extraction stage |
+| `-e, --extract raw\|markdown\|markdown-only-main` | — | add an extraction stage |
 | `--css name=selector[@attr]` | — | repeatable; each field name must be non-empty and set at most once |
 | `-H, --header "name: value"` | — | repeatable; sets `fetch.headers` (`JOB_SPEC_REFERENCE.md` §4) — each name must be non-empty and set at most once, ignoring case; replaces the `--profile` default of the same name |
 | `-o, --out <path>` | stdout | write NDJSON to a file, or one file per target plus an `index.json` if `<path>` is a directory — see below |
@@ -153,6 +153,16 @@ $ pobear scrape https://example.com --extract markdown
 fetched 1, errors 0, skipped 0          # ← this line is on stderr
 ```
 
+`--extract markdown-only-main` converts only the page's main content, leaving out
+navigation, the site header and footer, sidebars and cookie-consent banners
+(`JOB_SPEC_REFERENCE.md` §6). Its key is the type name, so `jq` reads it as
+`.data["markdown-only-main"]`:
+
+```
+$ pobear scrape https://books.toscrape.com/ --extract markdown-only-main
+{"url":"https://books.toscrape.com/", …, "data":{"markdown-only-main":"# All products\n\n**1000** results…"},"tier":"local"}
+```
+
 ```
 $ pobear scrape https://example.com --css 'title=h1' --css 'link=a@href'
 {"url":"https://example.com", …, "data":{"title":["Example Domain"],"link":["https://www.iana.org/domains/example"]}}
@@ -202,8 +212,8 @@ $ pobear crawl https://example.com --depth 2 --css 'price=.price'
 fetched 200, errors 0, skipped 0, empty 200
 ```
 
-A css field that matched nothing writes an empty list, and `raw`/`markdown` write
-an empty string; either counts as empty. An item is only empty when **every**
+A css field that matched nothing writes an empty list, and `raw`/`markdown`/`markdown-only-main`
+write an empty string; either counts as empty. An item is only empty when **every**
 field came back empty — one field matching is enough to count it as extracted.
 
 This is the closest pobear gets to reporting a soft block it doesn't recognize. A
@@ -731,7 +741,7 @@ as CLI's default `--extract ""`).
 │   › Local          — not set     (enter to configure)                                │
 │      Proxy          — not set     (enter to configure)                               │
 │      Provider        — not set     (enter to configure)                              │
-│      Extract       bare        (bare / raw / markdown / css fields)                  │
+│      Extract       bare        (the fetched body, no envelope)                       │
 │      Concurrency   8                                                                 │
 │      Retries       3                                                                 │
 │                                                                                      │
@@ -841,11 +851,12 @@ Local/Proxy/Provider` instead of starting.
 Moving `Extract` to `css fields` replaces the single-line field with an editable
 list; `bare` and `raw` return the fetched body untouched (`bare` adds no stage
 and strips the result envelope in item detail too; `raw` adds a `raw` stage, so
-the body is in `data.raw` inside the envelope), and `markdown` adds a
-markdown-conversion stage with no further fields:
+the body is in `data.raw` inside the envelope), and `markdown` and
+`markdown-only-main` add a markdown-conversion stage with no further fields. The
+hint next to `Extract` describes the current choice and changes as you cycle:
 
 ```
-│   Extract     › css fields               (bare / raw / markdown / css fields)        │
+│   Extract     › css fields               (name=selector pairs below)                 │
 │     title         h1                                                                 │
 │     price         .price@data-value                                                  │
 │     + add field                                                                      │
@@ -865,7 +876,7 @@ markdown-conversion stage with no further fields:
 │      Scope           same-host   (same-host / same-domain / any)                     │
 │      Sitemap         true        (also seed from /sitemap.xml)                       │
 │      Robots          respect     (respect / ignore robots.txt)                       │
-│      Extract         bare        (bare / raw / markdown / css fields)                │
+│      Extract         bare        (the fetched body, no envelope)                     │
 │      Per-host rps    16          (0 = unlimited; default differs from Scrape)        │
 │      Concurrency     8                                                               │
 │      Retries         3                                                               │
@@ -926,7 +937,7 @@ be deleted from here — there's no file to remove.
 | Template (on the Provider tier screen, multi-template providers only) | `fetch.template` |
 | provider-declared fields (e.g. Headless / Geo, on the Provider tier screen) | `fetch.options.<name>` (provider only, per-manifest, per-template) |
 | Extract (`bare`) | no stage added; also strips the envelope in item detail (CLI equivalent: `--bare`) |
-| Extract (`raw`/`markdown`/`css fields`) | a stage in the pipeline (`raw` / `markdown` / `css`) |
+| Extract (`raw`/`markdown`/`markdown-only-main`/`css fields`) | a stage in the pipeline (`raw` / `markdown` / `markdown-only-main` / `css`) |
 | Max pages (crawl only) | `source.crawl.maxPages` |
 | Sitemap (crawl only) | `source.crawl.sitemap` |
 | Robots (crawl only) | `source.crawl.robots` (`respect` / `ignore`) |

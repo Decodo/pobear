@@ -259,23 +259,45 @@ order-dependent overwrite to reason about either.
 |---|---|---|
 | `raw` | — | `data.raw`: the untouched body |
 | `markdown` | — | `data.markdown`: HTML converted to Markdown |
+| `markdown-only-main` | — | `data["markdown-only-main"]`: Markdown of the page's main content only, without navigation, page header/footer or consent banners (see below) |
 | `css` | `fields: {name: "selector"}` or `{name: "selector@attr"}` | `data[name]` per field — always a list of every matching element's value, in document order; `[]` if nothing matched |
 | `plugin` | `id: "<registered id>"` | whatever the host callback returns |
 
 **Rules:**
-- `use` must be one of the four names above; anything else is rejected at load time.
+- `use` must be one of the five names above; anything else is rejected at load time.
 - A `plugin` stage is rejected outside `__rpc` mode (there is no reverse channel to
   answer it in plain CLI mode) — a clear error, not a hang. `__rpc` mode is
   deferred (see §5), so in practice `plugin` is unreachable in v1.
 - Two stages writing the same `data` key is rejected at load time, naming both
   stages involved by position — the same as any other invalid spec, never a
   silent overwrite and never something that reaches a running job. This is
-  checkable statically for `raw`/`markdown`/`css` (their output keys are fully
+  checkable statically for `raw`/`markdown`/`markdown-only-main`/`css` (their output keys are fully
   determined by their own config: a fixed name, or `fields`'s own keys), so it
   never depends on what the fetched body actually contains. A `plugin` stage's
   output key is decided by the host callback at runtime, so it's exempt from
   this check — moot in practice today since `plugin` is unreachable outside
   `__rpc` mode (deferred, see §5).
+
+`markdown-only-main` converts the same HTML as `markdown`, after cutting it down
+to the page's main content, to save tokens when the Markdown is fed to an LLM:
+
+- **The main element:** the first `main` or `[role=main]`; otherwise the page's
+  `article`, if it has exactly one (listing pages wrap every entry in its own
+  `article`); otherwise `body`.
+- **Removed inside it:** `script`, `style`, `noscript`, `template`, `iframe` and
+  `svg`; navigation and page furniture (`nav`, `aside`, `header`, `footer`, ARIA
+  landmarks such as `[role=navigation]`, and common menu, sidebar, breadcrumb,
+  popup, ad, share and newsletter containers); and the banners of known
+  cookie-consent managers (OneTrust, Cookiebot, Didomi, Quantcast, Usercentrics
+  and others).
+- **Kept:** a `header`, `footer` or `aside` (or an element with `role=banner`,
+  `role=contentinfo` or `role=complementary`) inside `main` or `article`, which
+  is usually the article's own title, byline, footnotes or pull quotes, and any
+  element that is or contains
+  `main`, `[role=main]` or `article`.
+- **Fallback:** if nothing readable is left (no letter or digit in the main
+  element's text or in the `alt` text of its images), the stage writes the same
+  Markdown `markdown` would, without a warning.
 
 A textual response body is decoded to UTF-8 using whatever charset the response
 declares — the `Content-Type` header, a BOM, or a `<meta charset>` tag — so a
@@ -358,7 +380,7 @@ a crawl:
   that doesn't match `pattern`; an `int` value outside `min`/`max`.
 - `limits`: any field `<= 0` where the rule requires `> 0`; `backoff` not
   `exponential`; negative `rps`.
-- `stages[].use` not one of the four known extraction-method names; a stage using
+- `stages[].use` not one of the five known extraction-method names; a stage using
   `plugin` outside `__rpc` mode; a stage using `css` with no `fields`.
 - `sink.use` outside its enum; `path` missing when required, or present when
   forbidden; `sink.use: stream` outside `__rpc` mode; `sink.body` not a bool.

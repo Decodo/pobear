@@ -147,7 +147,7 @@ func readFormScreenshot(t *testing.T, path string) (width, height, cursor int, s
 		state.providerName = v
 	}
 	if v, ok := tokens["extract"]; ok {
-		state.extract = strings.ReplaceAll(v, "-", " ")
+		state.extract = strings.ReplaceAll(v, "_", " ")
 	}
 	if v, ok := tokens["cssFields"]; ok && v != "" {
 		state.cssFields = parseCSSFields(t, path, v)
@@ -183,7 +183,7 @@ func writeFormScreenshot(t *testing.T, path string, width, height, cursor int, s
 		localConfigured = "1"
 	}
 	header := fmt.Sprintf("width=%d height=%d cursor=%d localConfigured=%s proxyURL=%s providerName=%s extract=%s cssFields=%s",
-		width, height, cursor, localConfigured, state.proxyURL, state.providerName, strings.ReplaceAll(state.extract, " ", "-"), encodeCSSFields(state.cssFields))
+		width, height, cursor, localConfigured, state.proxyURL, state.providerName, strings.ReplaceAll(state.extract, " ", "_"), encodeCSSFields(state.cssFields))
 	writeScreenshotFile(t, path, header, view)
 }
 

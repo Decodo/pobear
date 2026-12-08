@@ -260,6 +260,21 @@ func TestBuildJobSpecBareRunsNoStage(t *testing.T) {
 	}
 }
 
+func TestBuildJobSpecMarkdownOnlyMainAddsItsStage(t *testing.T) {
+	s := newFormState()
+	s.url = "https://example.com"
+	s.localConfigured = true
+	s.extract = "markdown-only-main"
+
+	spec, err := buildJobSpec(s, "")
+	if err != nil {
+		t.Fatalf("buildJobSpec: %v", err)
+	}
+	if len(spec.Stages) != 1 || spec.Stages[0].Use != "markdown-only-main" {
+		t.Fatalf("Stages = %v, want one markdown-only-main stage", spec.Stages)
+	}
+}
+
 func TestBuildJobSpecNoTierConfiguredErrors(t *testing.T) {
 	s := newFormState()
 	s.url = "https://example.com"
