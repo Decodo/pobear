@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobspec"
@@ -643,5 +644,34 @@ func TestProviderThrottlesItselfOnlyWithAThrottle(t *testing.T) {
 	}
 	if !(&tiers.Provider{Throttle: &fakeWaiter{}}).ThrottlesItself() {
 		t.Error("ThrottlesItself() = false with a Throttle, want true")
+	}
+}
+
+type sleepingWaiter struct{ d time.Duration }
+
+func (s sleepingWaiter) Wait(_ context.Context) error {
+	time.Sleep(s.d)
+	return nil
+}
+
+func TestProviderFetchRecordsItsThrottleWait(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"content":"<p>A provider page with enough visible text to pass the near-empty check.</p>"}`))
+	}))
+	defer srv.Close()
+
+	p := &tiers.Provider{
+		Client:      srv.Client(),
+		Manifests:   fakeManifestLookup{byName: map[string]*provider.Manifest{"acme": testManifest(srv.URL)}},
+		Credentials: fakeCredentialLoader{secret: "s", ok: true},
+		Throttle:    sleepingWaiter{d: 30 * time.Millisecond},
+	}
+	var waited time.Duration
+	ctx := tiers.WithWaitRecorder(context.Background(), &waited)
+	if _, kind, err := p.Fetch(ctx, jobspec.Fetch{Use: "provider", Name: "acme"}, "https://target.example/page"); err != nil || kind != "" {
+		t.Fatalf("Fetch: kind = %q, err = %v, want success", kind, err)
+	}
+	if waited < 30*time.Millisecond {
+		t.Fatalf("recorded wait = %v, want at least 30ms", waited)
 	}
 }

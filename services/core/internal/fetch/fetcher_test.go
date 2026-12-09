@@ -540,6 +540,43 @@ func stepClock(step time.Duration) func() time.Time {
 	}
 }
 
+type waitingTier struct {
+	fakeTier
+	wait time.Duration
+}
+
+func (w *waitingTier) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*tiers.Result, fault.Kind, error) {
+	tiers.RecordWait(ctx, w.wait)
+	return w.fakeTier.Fetch(ctx, cfg, url)
+}
+
+func TestFetchAttemptDurationExcludesRecordedWait(t *testing.T) {
+	cases := []struct {
+		name string
+		wait time.Duration
+		want time.Duration
+	}{
+		{name: "no wait", wait: 0, want: time.Second},
+		{name: "wait is subtracted", wait: 400 * time.Millisecond, want: 600 * time.Millisecond},
+		{name: "never negative", wait: 5 * time.Second, want: 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tier := &waitingTier{fakeTier: fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}, wait: c.wait}
+			f := fetch.NewFetcher(map[string]fetch.Tier{"provider": tier}, 0, 1, noBackoff, nil)
+			fetch.SetNow(f, stepClock(time.Second))
+
+			result, _, err := f.Fetch(context.Background(), jobspec.Fetch{Use: "provider", Name: "acme"}, "https://a.test")
+			if err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			if len(result.Attempts) != 1 || result.Attempts[0].Duration != c.want {
+				t.Fatalf("attempts = %+v, want one attempt of %v", result.Attempts, c.want)
+			}
+		})
+	}
+}
+
 func TestFetchRecordsAttempts(t *testing.T) {
 	ok := func(status int) fakeTierResult {
 		return fakeTierResult{result: &tiers.Result{Status: status, Body: []byte("ok")}}

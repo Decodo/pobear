@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobspec"
@@ -68,7 +69,10 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 		return nil, fault.ProviderCap, fmt.Errorf("tiers: provider request cap reached (%d)", p.Budget.Max())
 	}
 	if p.Throttle != nil {
-		if err := p.Throttle.Wait(ctx); err != nil {
+		waitStart := time.Now()
+		err := p.Throttle.Wait(ctx)
+		RecordWait(ctx, time.Since(waitStart))
+		if err != nil {
 			return nil, "", err
 		}
 	}

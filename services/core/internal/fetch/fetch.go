@@ -94,9 +94,10 @@ func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tie
 			}
 		}
 
+		var waited time.Duration
 		start := f.now()
-		result, kind, err = tier.Fetch(ctx, cfg, url)
-		attempts = append(attempts, newAttempt(tierName, result, kind, f.now().Sub(start)))
+		result, kind, err = tier.Fetch(tiers.WithWaitRecorder(ctx, &waited), cfg, url)
+		attempts = append(attempts, newAttempt(tierName, result, kind, max(f.now().Sub(start)-waited, 0)))
 
 		if err == nil && kind == "" {
 			return result, kind, attempts, nil
