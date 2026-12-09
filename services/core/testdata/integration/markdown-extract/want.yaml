@@ -2,4 +2,4 @@ items:
   - url: "{{base}}/page1.html"
     status: 200
     data:
-      markdown: "# Hello\n\nWorld"
+      markdown: "# Hello\n\nWorld, with enough visible text on this test page to pass the near-empty page check."

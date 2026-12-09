@@ -231,9 +231,13 @@ response:
 Because `body` is required, a response whose declared `body` path matches
 **nothing** is a broken provider contract, not an empty page: the fetch fails
 with fault kind `provider` and the error carries a snippet of the actual
-response. A path that matches an *empty value* is a legitimately empty page and
-succeeds. The status (§10) is classified first, so an error response that
-carries none of the declared fields — commonly HTML or plain text — is still
+response. A path that matches an *empty value* is not a broken contract, but
+with a `200` status it is still a failed fetch: an empty or whitespace-only
+value, or an HTML page with fewer than 50 visible characters, is classified as
+`blocked` with the reason `empty-page`, as on every tier (`JOB_SPEC_REFERENCE.md`
+§4), so `ladder` treats it like any other block. With any other `2xx` status an
+empty value succeeds. The status (§10) is classified first, so an error response
+that carries none of the declared fields — commonly HTML or plain text — is still
 reported by its status rather than as a missing body.
 
 This resolved status — the extracted logical status, or the transport-level HTTP

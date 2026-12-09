@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobspec"
@@ -24,11 +25,17 @@ type CredentialLoader interface {
 	Load(path, providerName, credential string) (secret string, ok bool, err error)
 }
 
+type Waiter interface {
+	Wait(ctx context.Context) error
+}
+
 type Provider struct {
 	Client          *http.Client
 	Manifests       ManifestLookup
 	Credentials     CredentialLoader
 	CredentialsPath string
+	Budget          *RequestBudget
+	Throttle        Waiter
 }
 
 func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL string) (*Result, fault.Kind, error) {
@@ -58,6 +65,18 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 		return nil, kind, err
 	}
 
+	if !p.Budget.Take() {
+		return nil, fault.ProviderCap, fmt.Errorf("tiers: provider request cap reached (%d)", p.Budget.Max())
+	}
+	if p.Throttle != nil {
+		waitStart := time.Now()
+		err := p.Throttle.Wait(ctx)
+		RecordWait(ctx, time.Since(waitStart))
+		if err != nil {
+			return nil, "", err
+		}
+	}
+
 	resp, err := p.Client.Do(req)
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
@@ -80,6 +99,7 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 	result := &Result{Status: status, Body: extractedBody, FinalURL: finalURL}
 
 	if respKind := classifyProviderStatus(status, manifest.Errors); respKind != "" {
+		result.Reason = fmt.Sprintf("status-%d", status)
 		if snippet := bodySnippet(respBody); snippet != "" {
 			return result, respKind, fmt.Errorf("tiers: provider status %d: %s", status, snippet)
 		}
@@ -91,6 +111,10 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 			return result, fault.Provider, fmt.Errorf("tiers: provider response.body %q matched nothing: %s", manifest.Response.Body, snippet)
 		}
 		return result, fault.Provider, fmt.Errorf("tiers: provider response.body %q matched nothing", manifest.Response.Body)
+	}
+	if visible, empty := signals.emptyPage(status, nil, extractedBody); empty {
+		result.Reason = "empty-page"
+		return result, fault.Blocked, fmt.Errorf("tiers: provider status %d: near-empty page (%d visible characters)", status, visible)
 	}
 	return result, "", nil
 }
@@ -104,6 +128,10 @@ func redactSecret(err error, secret string) error {
 		return err
 	}
 	return errors.New(msg)
+}
+
+func (p *Provider) ThrottlesItself() bool {
+	return p.Throttle != nil
 }
 
 func (p *Provider) lookupManifest(name string) (*provider.Manifest, error) {

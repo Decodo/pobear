@@ -30,7 +30,8 @@ stdout: |
         "retries": 3,
         "backoff": "exponential",
         "pluginConcurrency": 0,
-        "pluginTimeout": "30s"
+        "pluginTimeout": "30s",
+        "maxProviderRequests": 0
       },
       "stages": [],
       "sink": {

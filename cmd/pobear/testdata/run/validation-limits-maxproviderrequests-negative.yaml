@@ -1,0 +1,10 @@
+args: run -
+stdin: |
+    version: 1
+    source: {urls: [https://a.test]}
+    fetch: {use: local}
+    limits: {maxProviderRequests: -1}
+stdout: ""
+stderr: |
+    pobear: spec: `limits.maxProviderRequests` must be >= 0, got -1
+exit: 3

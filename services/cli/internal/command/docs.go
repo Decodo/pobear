@@ -96,14 +96,14 @@ func (d *Docs) payload() docPayload {
 		ExitCodes: []docExitCode{
 			{Code: exitcode.Success, Meaning: "everything succeeded"},
 			{Code: exitcode.AuthFailure, Meaning: "auth failure: a credential is missing or was rejected"},
-			{Code: exitcode.UsageError, Meaning: "usage error or invalid job spec, nothing was fetched"},
+			{Code: exitcode.UsageError, Meaning: "usage error, invalid job spec, or provider request cap reached"},
 			{Code: exitcode.PartialFailure, Meaning: "some items failed; the ones that succeeded are on stdout"},
 			{Code: exitcode.Fatal, Meaning: "every item failed, or the failure is unclassified"},
 		},
 		Output: docOutput{
 			Stdout: "one NDJSON object per fetched item",
 			Stderr: "the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
-			Item:   []string{"url", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier"},
+			Item:   []string{"url", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"},
 		},
 		Contracts: []docContract{
 			{
@@ -128,7 +128,11 @@ func (d *Docs) payload() docPayload {
 			},
 			{
 				ID:      "soft-block",
-				Summary: "a challenge page answers with HTTP 200 and real HTML, so it cannot be reported as [blocked]; `empty N` equal to the fetched count is the signal",
+				Summary: "a known vendor's challenge page and an empty or near-empty 200 page are reported as [blocked]; any other challenge page answers with HTTP 200 and real text, so `empty N` equal to the fetched count is the signal",
+			},
+			{
+				ID:      "block-reason",
+				Summary: "`blockReason` and `attempts` (tier, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. Reasons: `status-<code>`, `block-page:<vendor>`, `challenge-header:<vendor>`, `vendor-cookie:<vendor>`, `empty-page`, or the fault kind",
 			},
 		},
 	}

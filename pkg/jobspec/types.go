@@ -40,12 +40,13 @@ type Fetch struct {
 }
 
 type Limits struct {
-	Concurrency       int    `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
-	RPS               int    `yaml:"rps" json:"rps"`
-	Retries           int    `yaml:"retries,omitempty" json:"retries,omitempty"`
-	Backoff           string `yaml:"backoff,omitempty" json:"backoff,omitempty"`
-	PluginConcurrency int    `yaml:"pluginConcurrency" json:"pluginConcurrency"`
-	PluginTimeout     string `yaml:"pluginTimeout,omitempty" json:"pluginTimeout,omitempty"`
+	Concurrency         int    `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
+	RPS                 int    `yaml:"rps" json:"rps"`
+	Retries             int    `yaml:"retries,omitempty" json:"retries,omitempty"`
+	Backoff             string `yaml:"backoff,omitempty" json:"backoff,omitempty"`
+	PluginConcurrency   int    `yaml:"pluginConcurrency" json:"pluginConcurrency"`
+	PluginTimeout       string `yaml:"pluginTimeout,omitempty" json:"pluginTimeout,omitempty"`
+	MaxProviderRequests int    `yaml:"maxProviderRequests" json:"maxProviderRequests"`
 }
 
 type Stage struct {

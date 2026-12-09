@@ -148,7 +148,7 @@ The Decodo configuration defaults to the `universal` target, no JavaScript rende
 pobear scrape --provider decodo --help
 ```
 
-For scripts and agents, use `pobear providers decodo --json` to read the supported templates, options, and defaults as structured data. Third-party service costs are separate from pobear. See the [Web Data API documentation](https://help.decodo.com/docs/web-data-api-introduction) for service details.
+For scripts and agents, use `pobear providers decodo --json` to read the supported templates, options, and defaults as structured data. Third-party service costs are separate from pobear. To limit them, add `--max-provider-requests <n>`: pobear stops sending requests to the provider after `n`, retries included, and exits with code `3` if a page needed more. See the [Web Data API documentation](https://help.decodo.com/docs/web-data-api-introduction) for service details.
 
 ### Fall back automatically when requests are blocked
 
@@ -162,7 +162,7 @@ pobear crawl https://books.toscrape.com/ --depth 1 --max-pages 10 \
 
 Add `--proxy '<proxy-url>'` as well to try your proxy between direct fetching and Decodo. Each result's `tier` field identifies the method that retrieved the page.
 
-Fallback responds to blocked, rate-limited fetches and known anti-bot vendors. For other anti-bot vendors, see [troubleshooting](#troubleshooting).
+Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot vendors, and empty or near-empty pages (for example, a page that needs JavaScript to render). For other anti-bot vendors, see [troubleshooting](#troubleshooting).
 
 ## Automate web scraping with AI agents
 
@@ -180,7 +180,7 @@ pobear scrape https://books.toscrape.com/ --css 'price=.price_color' \
 ```
 
 - **Discover provider settings**. Use `pobear providers decodo --json` to read the provider's supported options.
-- **Process results**. Read NDJSON from stdout and run summaries and failure details from stderr. A record has a `body` field (the raw page) only when nothing was extracted, or with `--keep-body`.
+- **Process results**. Read NDJSON from stdout and run summaries and failure details from stderr. A record has a `body` field (the raw page) only when nothing was extracted, or with `--keep-body`. When a page needed retries or a step up the ladder, its record also lists `attempts` and the `blockReason` it got past; a failed URL's stderr line shows the reason as `[blocked: status-403]`.
 - **Handle failures**. Check the exit code before processing a run's results.
 - **Catch missing data**. Add `--fail-on-empty` when an all-empty extraction should fail the job.
 
@@ -188,7 +188,7 @@ pobear scrape https://books.toscrape.com/ --css 'price=.price_color' \
 | --- | --- |
 | `0` | Success |
 | `1` | Missing or rejected provider credentials |
-| `3` | Invalid command usage or job spec |
+| `3` | Invalid command usage or job spec, or the provider request cap was reached |
 | `4` | Partial failure, with some results produced |
 | `5` | Fatal failure |
 
@@ -196,7 +196,7 @@ See [driving pobear from an agent](docs/CLI_REFERENCE.md#driving-pobear-from-an-
 
 ## Troubleshooting
 
-A failed HTTP request is reported as a failure. A challenge page can instead return HTTP `200` with HTML that contains none of the fields you requested. The fetch succeeds, but the extraction can still be empty:
+A failed HTTP request is reported as a failure, and so is an empty or near-empty `200` page. A challenge page with real text can instead return HTTP `200` with HTML that contains none of the fields you requested. The fetch succeeds, but the extraction can still be empty:
 
 ```text
 fetched 1, errors 0, skipped 0, empty 1

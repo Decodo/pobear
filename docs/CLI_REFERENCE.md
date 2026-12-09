@@ -65,6 +65,7 @@ $ pobear scrape urls.txt --print-spec
 | `-c, --concurrency <n>` | 8 | |
 | `-r, --retries <n>` | 3 | |
 | `--rps <n>` | 0 (unlimited) | requests/sec across every host combined |
+| `--max-provider-requests <n>` | 0 (no cap) | sets `limits.maxProviderRequests` (`JOB_SPEC_REFERENCE.md` §5): stop sending requests to the provider after `n`, retries included |
 
 Not every flag gets a single-letter shorthand — `pflag` limits a shorthand to exactly
 one ASCII character, so it's reserved for flags that are frequent enough to be worth
@@ -100,6 +101,12 @@ pobear: both --proxy and --provider are set -- add --ladder to escalate between 
 $ echo $?
 3
 ```
+
+With `--provider` on the ladder, a site that blocks every direct fetch sends every
+page to the provider, which is usually the tier you pay for. `--max-provider-requests <n>`
+caps that: after `n` provider requests, retries included, a page that still needs the
+provider fails as `[providerCap]` instead, and the run exits `3`
+(`JOB_SPEC_REFERENCE.md` §5, `limits.maxProviderRequests`).
 
 `--ladder` with neither `--proxy` nor `--provider` set is a valid no-op — there's
 nothing above `local` to climb to, so it behaves exactly like not passing `--ladder`
@@ -137,7 +144,7 @@ $ pobear scrape https://ip.decodo.com --print-spec-verbose
   "version": 1,
   "source": { "urls": ["https://ip.decodo.com"] },
   "fetch": { "use": "local", "ladder": false, "profile": "chrome", "timeout": "30s", "noRedirects": false },
-  "limits": { "concurrency": 8, "rps": 0, "retries": 3, "backoff": "exponential", "pluginConcurrency": 0, "pluginTimeout": "30s" },
+  "limits": { "concurrency": 8, "rps": 0, "retries": 3, "backoff": "exponential", "pluginConcurrency": 0, "pluginTimeout": "30s", "maxProviderRequests": 0 },
   "stages": [],
   "sink": { "use": "stdout", "body": false }
 }
@@ -220,7 +227,9 @@ field came back empty — one field matching is enough to count it as extracted.
 This is the closest pobear gets to reporting a soft block it doesn't recognize. A
 `200` challenge page from a known anti-bot vendor (Amazon's CAPTCHA, Cloudflare,
 DataDome, PerimeterX, Google Search) is classified as `[blocked]` like a `403`, so `--ladder`
-climbs past it; any other interstitial answers with a normal `200` and real HTML.
+climbs past it, and so is a `200` page that is empty or has fewer than 50 visible
+characters (see JOB_SPEC_REFERENCE.md §4). Any other interstitial answers with a
+normal `200` and real HTML.
 What pobear can say is that the selectors you asked for found nothing, which is the same signal a
 challenge page, a layout change, or a wrong selector all produce. `empty 200` out
 of 200 is unmistakable; a handful is worth a look.
@@ -239,8 +248,16 @@ $ echo $?
 It fires only when every fetched item was empty. A run where some items extracted
 data is a normal partial result, not a failure.
 
+A near-empty page is not part of `empty N`. It is a failed fetch, counted in
+`errors N` with a `[blocked: empty-page]` line, so a run where some pages came
+back near-empty exits `4` and one where all of them did exits `5`, with or
+without `--fail-on-empty`. `empty N` only counts pages that were fetched fine
+and whose stages then extracted nothing.
+
 A per-URL failure prints one detail line per failure before the summary,
-naming the URL, its fault kind in brackets, and the underlying error —
+naming the URL, its fault kind in brackets (followed by the reason from
+`JOB_SPEC_REFERENCE.md` §4 when it adds something, e.g. `[blocked: empty-page]`),
+and the underlying error —
 same stderr stream, same for `scrape` and `crawl`. For an HTTP-status-based
 failure (local/proxy) or a provider-tier failure, that error also includes
 a snippet of the actual response body (up to 500 characters), when the
@@ -249,7 +266,7 @@ rejected, since it's often the server's own explanation:
 
 ```
 $ pobear scrape https://example.com/blocked
-https://example.com/blocked [blocked]: tiers: http status 403: automated traffic detected
+https://example.com/blocked [blocked: status-403]: tiers: http status 403: automated traffic detected
 fetched 0, errors 1, skipped 0
 $ echo $?
 5
@@ -347,7 +364,7 @@ an entry at all.
 ```json
 [
   { "url": "https://example.com/a", "file": "0001.json", "succeeded": true, "status": 200 },
-  { "url": "https://example.com/b", "succeeded": false, "error": "https://example.com/b [blocked]: tiers: http status 403: automated traffic detected" },
+  { "url": "https://example.com/b", "succeeded": false, "error": "https://example.com/b [blocked: status-403]: tiers: http status 403: automated traffic detected" },
   { "url": "https://example.com/c", "succeeded": false, "skipped": true, "error": "https://example.com/c: disallowed by robots.txt" }
 ]
 ```
@@ -520,7 +537,7 @@ $ pobear crawl https://example.com --depth 2 --print-spec-verbose
     "maxPages": 100, "maxDuration": "", "scope": "same-host", "include": [], "exclude": [],
     "sitemap": true, "robots": "respect" } },
   "fetch": { "use": "local", "ladder": false, "profile": "chrome", "timeout": "30s", "noRedirects": false },
-  "limits": { "concurrency": 8, "rps": 16, "retries": 3, "backoff": "exponential", "pluginConcurrency": 0, "pluginTimeout": "30s" },
+  "limits": { "concurrency": 8, "rps": 16, "retries": 3, "backoff": "exponential", "pluginConcurrency": 0, "pluginTimeout": "30s", "maxProviderRequests": 0 },
   "stages": [],
   "sink": { "use": "stdout", "body": false }
 }
@@ -642,14 +659,14 @@ $ pobear docs --json
   "output": {
     "stdout": "one NDJSON object per fetched item",
     "stderr": "the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
-    "itemFields": ["url", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier"]
+    "itemFields": ["url", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"]
   },
   "contracts": [{"id": "provider-schema", "summary": "..."}, ...]
 }
 ```
 
 Each contract carries a stable `id` — `provider-schema`, `spec-round-trip`,
-`bare-output`, `item-body`, `empty-extraction`, `soft-block`. The `summary` wording may be
+`bare-output`, `item-body`, `empty-extraction`, `soft-block`, `block-reason`. The `summary` wording may be
 edited; an `id` is the handle a caller keys off, so renaming one is a breaking
 change to the contract rather than a rewording.
 
@@ -1038,13 +1055,14 @@ pobear: --bare requires at most one extracted value, but 2 fields are set (a, b)
 ```
 
 **Branch on the exit code, not on the message text.** The codes are listed in
-full below: `0` success, `1` auth, `3` usage or invalid spec, `4` partial, `5`
-fatal. `4` is the one worth handling deliberately — some items succeeded and
+full below: `0` success, `1` auth, `3` usage, invalid spec or provider request
+cap reached, `4` partial, `5` fatal. `4` is the one worth handling deliberately — some items succeeded and
 their data is on stdout, so a run that exits `4` is still worth consuming.
 
-**Check `empty` before trusting a successful run.** A challenge page pobear
-doesn't recognize answers with a normal `200` and real HTML, so the fetch cannot
-be classified as `[blocked]` the way a `403` can. What pobear can report is that the stages you asked for extracted nothing:
+**Check `empty` before trusting a successful run.** pobear classifies a known
+vendor's challenge page and an empty or near-empty `200` page as `[blocked]`, but
+a challenge page it doesn't recognize answers with a normal `200` and real text,
+so that fetch cannot be classified the way a `403` can. What pobear can report is that the stages you asked for extracted nothing:
 
 ```
 $ pobear scrape https://example.com --css 'price=.price'
@@ -1064,7 +1082,7 @@ into exit `5` for pipelines that must not record a run of blank items.
 |---|---|
 | 0 | everything succeeded |
 | 1 | auth failure |
-| 3 | usage error or invalid spec |
+| 3 | usage error or invalid spec (nothing was fetched), or the provider request cap was reached (`limits.maxProviderRequests`, `JOB_SPEC_REFERENCE.md` §5) — the latter even when other items succeeded |
 | 4 | partial failure (some items failed) |
 | 5 | fatal (everything failed, or unclassified) |
 

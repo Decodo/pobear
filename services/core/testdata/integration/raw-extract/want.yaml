@@ -2,4 +2,4 @@ items:
   - url: "{{base}}/page1.html"
     status: 200
     data:
-      raw: "<!doctype html><html><body><h1>Hello</h1></body></html>"
+      raw: "<!doctype html><html><body><h1>Hello</h1><p>Enough visible text on this test page to pass the near-empty page check.</p></body></html>"

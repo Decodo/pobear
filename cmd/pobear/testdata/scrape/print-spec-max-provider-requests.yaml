@@ -1,0 +1,18 @@
+args: scrape {{base}}/x --max-provider-requests 5 --print-spec
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "urls": [
+          "{{base}}/x"
+        ]
+      },
+      "fetch": {
+        "use": "local"
+      },
+      "limits": {
+        "maxProviderRequests": 5
+      }
+    }
+stderr: ""
+exit: 0

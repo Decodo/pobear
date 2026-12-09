@@ -1,8 +1,8 @@
 args: scrape {{base}}/page.html --extract raw
 stdout: |
-    {"url":"{{base}}/page.html","finalUrl":"{{base}}/page.html","parentUrl":"","status":200,"depth":0,"data":{"raw":"<h1>Hello</h1><p>world</p>"},"tier":"local"}
+    {"url":"{{base}}/page.html","finalUrl":"{{base}}/page.html","parentUrl":"","status":200,"depth":0,"data":{"raw":"<h1>Hello</h1><p>world, with enough visible text on this test page to pass the near-empty page check.</p>"},"tier":"local"}
 stderr: |
     fetched 1, errors 0, skipped 0
 exit: 0
 fixtures:
-    page.html: <h1>Hello</h1><p>world</p>
+    page.html: <h1>Hello</h1><p>world, with enough visible text on this test page to pass the near-empty page check.</p>

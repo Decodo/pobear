@@ -62,28 +62,29 @@ func runCobraCommand(cmd *cobra.Command, args []string, stdin io.Reader, stdout,
 }
 
 type commonFlags struct {
-	proxy            string
-	provider         string
-	template         string
-	profile          string
-	render           bool
-	geo              string
-	opts             []string
-	timeout          string
-	extract          string
-	css              []string
-	headers          []string
-	out              string
-	bare             bool
-	keepBody         bool
-	ladder           bool
-	printSpec        bool
-	printSpecVerbose bool
-	failOnEmpty      bool
-	concurrency      int
-	retries          int
-	rps              int
-	wasSet           func(name string) bool
+	proxy               string
+	provider            string
+	template            string
+	profile             string
+	render              bool
+	geo                 string
+	opts                []string
+	timeout             string
+	extract             string
+	css                 []string
+	headers             []string
+	out                 string
+	bare                bool
+	keepBody            bool
+	ladder              bool
+	printSpec           bool
+	printSpecVerbose    bool
+	failOnEmpty         bool
+	concurrency         int
+	retries             int
+	rps                 int
+	maxProviderRequests int
+	wasSet              func(name string) bool
 }
 
 func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaultRPS int) {
@@ -112,6 +113,7 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaultRPS int) {
 	flags.IntVarP(&f.concurrency, "concurrency", "c", 8, "maximum concurrent fetches")
 	flags.IntVarP(&f.retries, "retries", "r", 3, "retries per fetch before giving up")
 	flags.IntVar(&f.rps, "rps", defaultRPS, "requests/sec across every host combined (0 = unlimited)")
+	flags.IntVar(&f.maxProviderRequests, "max-provider-requests", 0, "stop sending requests to the provider after N, retries included (0 = no cap)")
 }
 
 func resolveFetchUse(f *commonFlags) (string, *cliError) {

@@ -3,7 +3,9 @@ package workers_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobspec"
@@ -344,5 +346,123 @@ func TestScrapeRunCopiesResultTierIntoTheSinkItem(t *testing.T) {
 	}
 	if sinker.gotItem.Tier != "proxy" {
 		t.Fatalf("sink item Tier = %q, want %q", sinker.gotItem.Tier, "proxy")
+	}
+}
+
+func TestScrapeAttemptsAndBlockReason(t *testing.T) {
+	cases := []struct {
+		name            string
+		attempts        []tiers.Attempt
+		wantBlockReason string
+		wantAttempts    []sinks.Attempt
+	}{
+		{
+			name:     "first try succeeded",
+			attempts: []tiers.Attempt{{Tier: "local", Status: 200, Duration: 120 * time.Millisecond}},
+		},
+		{
+			name: "escalated past a block",
+			attempts: []tiers.Attempt{
+				{Tier: "local", Status: 403, Reason: "status-403", Kind: fault.Blocked, Duration: 812 * time.Millisecond},
+				{Tier: "proxy", Status: 200, Duration: 420 * time.Millisecond},
+			},
+			wantBlockReason: "status-403",
+			wantAttempts: []sinks.Attempt{
+				{Tier: "local", Status: 403, Reason: "status-403", Ms: 812},
+				{Tier: "proxy", Status: 200, Ms: 420},
+			},
+		},
+		{
+			name: "the most recent block wins",
+			attempts: []tiers.Attempt{
+				{Tier: "local", Status: 429, Reason: "status-429", Kind: fault.RateLimit},
+				{Tier: "proxy", Status: 200, Reason: "empty-page", Kind: fault.Blocked},
+				{Tier: "provider", Status: 200},
+			},
+			wantBlockReason: "empty-page",
+			wantAttempts: []sinks.Attempt{
+				{Tier: "local", Status: 429, Reason: "status-429"},
+				{Tier: "proxy", Status: 200, Reason: "empty-page"},
+				{Tier: "provider", Status: 200},
+			},
+		},
+		{
+			name: "retries that were not blocks",
+			attempts: []tiers.Attempt{
+				{Tier: "local", Status: 500, Reason: "status-500", Kind: fault.HTTP},
+				{Tier: "local", Reason: "timeout", Kind: fault.Timeout},
+				{Tier: "local", Status: 200},
+			},
+			wantAttempts: []sinks.Attempt{
+				{Tier: "local", Status: 500, Reason: "status-500"},
+				{Tier: "local", Reason: "timeout"},
+				{Tier: "local", Status: 200},
+			},
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fetcher := &fakeFetcher{result: &tiers.Result{Status: 200, Body: []byte("ok"), Attempts: c.attempts}}
+			sinker := &fakeSinker{}
+			s := workers.NewScrape(fetcher, &fakeStager{}, sinker, &fakeLinkExtractor{})
+
+			if _, _, _, err := s.Run(context.Background(), &jobspec.Spec{}, "https://a.test", "", 0, nil); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if sinker.gotItem.BlockReason != c.wantBlockReason {
+				t.Errorf("BlockReason = %q, want %q", sinker.gotItem.BlockReason, c.wantBlockReason)
+			}
+			if !slices.Equal(sinker.gotItem.Attempts, c.wantAttempts) {
+				t.Errorf("Attempts = %+v, want %+v", sinker.gotItem.Attempts, c.wantAttempts)
+			}
+		})
+	}
+}
+
+func TestScrapeFailureCarriesReason(t *testing.T) {
+	cases := []struct {
+		name     string
+		result   *tiers.Result
+		kind     fault.Kind
+		err      error
+		wantLine string
+	}{
+		{
+			name:     "reason differs from the kind",
+			result:   &tiers.Result{Status: 200, Reason: "empty-page"},
+			kind:     fault.Blocked,
+			err:      errors.New("tiers: http status 200: near-empty page (0 visible characters)"),
+			wantLine: "https://a.test [blocked: empty-page]: tiers: http status 200: near-empty page (0 visible characters)",
+		},
+		{
+			name:     "provider cap reached",
+			result:   &tiers.Result{Reason: string(fault.ProviderCap)},
+			kind:     fault.ProviderCap,
+			err:      errors.New("tiers: provider request cap reached (5)"),
+			wantLine: "https://a.test [providerCap]: tiers: provider request cap reached (5)",
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fetcher := &fakeFetcher{result: c.result, fault: c.kind, err: c.err}
+			sinker := &fakeSinker{}
+			s := workers.NewScrape(fetcher, &fakeStager{}, sinker, &fakeLinkExtractor{})
+
+			_, _, kind, err := s.Run(context.Background(), &jobspec.Spec{}, "https://a.test", "", 0, nil)
+			if kind != c.kind {
+				t.Errorf("kind = %q, want %q", kind, c.kind)
+			}
+			if !errors.Is(err, c.err) {
+				t.Errorf("err = %v, want it to wrap the fetch error", err)
+			}
+			if got := fault.FormatFailure("https://a.test", kind, err); got != c.wantLine {
+				t.Errorf("FormatFailure = %q, want %q", got, c.wantLine)
+			}
+			if sinker.calls != 0 {
+				t.Errorf("sinker called %d times, want 0 for a failed fetch", sinker.calls)
+			}
+		})
 	}
 }

@@ -27,6 +27,9 @@ func TestFromRun(t *testing.T) {
 		{name: "partial-failure-auth-only", succeeded: 2, failed: 1, kinds: []fault.Kind{fault.Auth}, want: exitcode.PartialFailure},
 		{name: "partial-failure-other-kind", succeeded: 2, failed: 1, kinds: []fault.Kind{fault.Network}, want: exitcode.PartialFailure},
 		{name: "partial-failure-mixed", succeeded: 3, failed: 2, kinds: []fault.Kind{fault.Auth, fault.Timeout}, want: exitcode.PartialFailure},
+		{name: "provider-cap-with-successes", succeeded: 3, failed: 1, kinds: []fault.Kind{fault.ProviderCap}, want: exitcode.UsageError},
+		{name: "provider-cap-total-failure", succeeded: 0, failed: 2, kinds: []fault.Kind{fault.Network, fault.ProviderCap}, want: exitcode.UsageError},
+		{name: "provider-cap-wins-over-auth", succeeded: 0, failed: 2, kinds: []fault.Kind{fault.Auth, fault.ProviderCap}, want: exitcode.UsageError},
 	}
 
 	for _, c := range cases {

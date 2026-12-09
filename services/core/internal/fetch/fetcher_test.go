@@ -3,6 +3,8 @@ package fetch_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -431,6 +433,51 @@ func TestFetchStopsOnNonEscalatingFaultKind(t *testing.T) {
 	}
 }
 
+func TestFetchDoesNotRetryOnProviderCap(t *testing.T) {
+	provider := &fakeTier{results: []fakeTierResult{{fault: fault.ProviderCap, err: errors.New("cap reached")}}}
+	backoffCalls := 0
+	backoff := func(_ int) time.Duration { backoffCalls++; return 0 }
+	f := fetch.NewFetcher(map[string]fetch.Tier{"provider": provider}, 0, 3, backoff, nil)
+
+	result, kind, err := f.Fetch(context.Background(), jobspec.Fetch{Use: "provider", Name: "acme"}, "https://a.test")
+
+	if kind != fault.ProviderCap || err == nil {
+		t.Fatalf("Fetch() kind = %q, err = %v, want fault.ProviderCap and a non-nil error", kind, err)
+	}
+	if provider.calls != 1 || backoffCalls != 0 {
+		t.Fatalf("provider.calls = %d, backoff calls = %d, want 1 and 0 -- a spent cap is never retried", provider.calls, backoffCalls)
+	}
+	if result == nil || result.Reason != string(fault.ProviderCap) {
+		t.Fatalf("result = %+v, want a result with reason %q", result, fault.ProviderCap)
+	}
+}
+
+type selfThrottledTier struct {
+	fakeTier
+	self bool
+}
+
+func (s *selfThrottledTier) ThrottlesItself() bool { return s.self }
+
+func TestFetchLeavesThrottlingToASelfThrottledTier(t *testing.T) {
+	for _, self := range []bool{true, false} {
+		tier := &selfThrottledTier{fakeTier: fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}, self: self}
+		throttle := &fakeThrottle{}
+		f := fetch.NewFetcher(map[string]fetch.Tier{"provider": tier}, 0, 3, noBackoff, throttle)
+
+		if _, kind, err := f.Fetch(context.Background(), jobspec.Fetch{Use: "provider", Name: "acme"}, "https://a.test"); err != nil || kind != "" {
+			t.Fatalf("self=%v: Fetch() kind = %q, err = %v, want success", self, kind, err)
+		}
+		want := 1
+		if self {
+			want = 0
+		}
+		if throttle.calls != want {
+			t.Errorf("self=%v: fetcher throttle calls = %d, want %d", self, throttle.calls, want)
+		}
+	}
+}
+
 func TestFetchOnlyTheLastRungGetsTheFullRetryBudget(t *testing.T) {
 	local := &fakeTier{results: []fakeTierResult{{fault: fault.Blocked, err: errors.New("local blocked")}}}
 	proxy := &fakeTier{results: []fakeTierResult{{fault: fault.Blocked, err: errors.New("proxy blocked")}}}
@@ -482,5 +529,156 @@ func TestFetchWithoutLadderRunsExactlyTheOldSingleTierPath(t *testing.T) {
 	}
 	if proxy.calls != 0 {
 		t.Fatalf("proxy.calls = %d, want 0 -- Ladder is false", proxy.calls)
+	}
+}
+
+func stepClock(step time.Duration) func() time.Time {
+	t := time.Unix(0, 0)
+	return func() time.Time {
+		t = t.Add(step)
+		return t
+	}
+}
+
+type waitingTier struct {
+	fakeTier
+	wait time.Duration
+}
+
+func (w *waitingTier) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*tiers.Result, fault.Kind, error) {
+	tiers.RecordWait(ctx, w.wait)
+	return w.fakeTier.Fetch(ctx, cfg, url)
+}
+
+func TestFetchAttemptDurationExcludesRecordedWait(t *testing.T) {
+	cases := []struct {
+		name string
+		wait time.Duration
+		want time.Duration
+	}{
+		{name: "no wait", wait: 0, want: time.Second},
+		{name: "wait is subtracted", wait: 400 * time.Millisecond, want: 600 * time.Millisecond},
+		{name: "never negative", wait: 5 * time.Second, want: 0},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			tier := &waitingTier{fakeTier: fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}, wait: c.wait}
+			f := fetch.NewFetcher(map[string]fetch.Tier{"provider": tier}, 0, 1, noBackoff, nil)
+			fetch.SetNow(f, stepClock(time.Second))
+
+			result, _, err := f.Fetch(context.Background(), jobspec.Fetch{Use: "provider", Name: "acme"}, "https://a.test")
+			if err != nil {
+				t.Fatalf("Fetch: %v", err)
+			}
+			if len(result.Attempts) != 1 || result.Attempts[0].Duration != c.want {
+				t.Fatalf("attempts = %+v, want one attempt of %v", result.Attempts, c.want)
+			}
+		})
+	}
+}
+
+func TestFetchRecordsAttempts(t *testing.T) {
+	ok := func(status int) fakeTierResult {
+		return fakeTierResult{result: &tiers.Result{Status: status, Body: []byte("ok")}}
+	}
+	failed := func(status int, kind fault.Kind) fakeTierResult {
+		return fakeTierResult{result: &tiers.Result{Status: status, Reason: fmt.Sprintf("status-%d", status)}, fault: kind, err: errors.New("failed")}
+	}
+	timeout := fakeTierResult{fault: fault.Timeout, err: context.DeadlineExceeded}
+
+	cases := []struct {
+		name         string
+		cfg          jobspec.Fetch
+		retries      int
+		local, proxy []fakeTierResult
+		wantKind     fault.Kind
+		wantTier     string
+		wantReason   string
+		wantAttempts []tiers.Attempt
+	}{
+		{
+			name:         "success on the first try",
+			cfg:          jobspec.Fetch{Use: "local"},
+			retries:      3,
+			local:        []fakeTierResult{ok(200)},
+			wantTier:     "local",
+			wantAttempts: []tiers.Attempt{{Tier: "local", Status: 200, Duration: 10 * time.Millisecond}},
+		},
+		{
+			name:     "retries on the same tier",
+			cfg:      jobspec.Fetch{Use: "local"},
+			retries:  3,
+			local:    []fakeTierResult{failed(500, fault.HTTP), failed(500, fault.HTTP), ok(200)},
+			wantTier: "local",
+			wantAttempts: []tiers.Attempt{
+				{Tier: "local", Status: 500, Reason: "status-500", Kind: fault.HTTP, Duration: 10 * time.Millisecond},
+				{Tier: "local", Status: 500, Reason: "status-500", Kind: fault.HTTP, Duration: 10 * time.Millisecond},
+				{Tier: "local", Status: 200, Duration: 10 * time.Millisecond},
+			},
+		},
+		{
+			name:     "ladder from a blocked local to proxy",
+			cfg:      jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://proxy.test"},
+			retries:  3,
+			local:    []fakeTierResult{failed(403, fault.Blocked)},
+			proxy:    []fakeTierResult{ok(200)},
+			wantTier: "proxy",
+			wantAttempts: []tiers.Attempt{
+				{Tier: "local", Status: 403, Reason: "status-403", Kind: fault.Blocked, Duration: 10 * time.Millisecond},
+				{Tier: "proxy", Status: 200, Duration: 10 * time.Millisecond},
+			},
+		},
+		{
+			name:       "timeout without a tier result still returns a result",
+			cfg:        jobspec.Fetch{Use: "local"},
+			retries:    1,
+			local:      []fakeTierResult{timeout},
+			wantKind:   fault.Timeout,
+			wantTier:   "local",
+			wantReason: "timeout",
+			wantAttempts: []tiers.Attempt{
+				{Tier: "local", Reason: "timeout", Kind: fault.Timeout, Duration: 10 * time.Millisecond},
+			},
+		},
+		{
+			name:       "every rung fails",
+			cfg:        jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://proxy.test"},
+			retries:    2,
+			local:      []fakeTierResult{timeout},
+			proxy:      []fakeTierResult{failed(403, fault.Blocked), failed(429, fault.RateLimit)},
+			wantKind:   fault.RateLimit,
+			wantTier:   "proxy",
+			wantReason: "status-429",
+			wantAttempts: []tiers.Attempt{
+				{Tier: "local", Reason: "timeout", Kind: fault.Timeout, Duration: 10 * time.Millisecond},
+				{Tier: "proxy", Status: 403, Reason: "status-403", Kind: fault.Blocked, Duration: 10 * time.Millisecond},
+				{Tier: "proxy", Status: 429, Reason: "status-429", Kind: fault.RateLimit, Duration: 10 * time.Millisecond},
+			},
+		},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ts := map[string]fetch.Tier{"local": &fakeTier{results: c.local}}
+			if c.proxy != nil {
+				ts["proxy"] = &fakeTier{results: c.proxy}
+			}
+			f := fetch.NewFetcher(ts, 0, c.retries, noBackoff, nil)
+			fetch.SetNow(f, stepClock(10*time.Millisecond))
+
+			got, gotKind, _ := f.Fetch(context.Background(), c.cfg, "https://a.test")
+			if gotKind != c.wantKind {
+				t.Errorf("kind = %q, want %q", gotKind, c.wantKind)
+			}
+			if got == nil {
+				t.Fatal("result = nil, want a result carrying the attempts")
+			}
+			if got.Tier != c.wantTier || got.Reason != c.wantReason {
+				t.Errorf("tier, reason = %q, %q, want %q, %q", got.Tier, got.Reason, c.wantTier, c.wantReason)
+			}
+			if !slices.Equal(got.Attempts, c.wantAttempts) {
+				t.Errorf("attempts =\n  %+v\nwant\n  %+v", got.Attempts, c.wantAttempts)
+			}
+		})
 	}
 }

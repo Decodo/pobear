@@ -79,7 +79,8 @@ func doHTTPFetch(ctx context.Context, client *http.Client, cfg jobspec.Fetch, ur
 	}
 
 	result := &Result{Status: resp.StatusCode, Body: body, FinalURL: resp.Request.URL.String()}
-	kind, classifyErr := classifyStatus(resp.StatusCode, cfg.NoRedirects, body)
+	kind, reason, classifyErr := classifyResponse(resp.StatusCode, resp.Header, cfg.NoRedirects, body)
+	result.Reason = reason
 	return result, kind, classifyErr
 }
 
@@ -97,40 +98,52 @@ func applyHeaders(req *http.Request, headers map[string]string) {
 	}
 }
 
-var blockPageMarkers = [][]byte{
-	[]byte("validateCaptcha"),      // Amazon
-	[]byte("_cf_chl_opt"),          // Cloudflare challenge
-	[]byte("captcha-delivery.com"), // DataDome
-	[]byte("px-captcha"),           // PerimeterX
-	[]byte("emsg=SG_REL"),          // Google Search
-}
+func classifyResponse(status int, header http.Header, noRedirects bool, body []byte) (fault.Kind, string, error) {
+	if vendor, ok := signals.challengeHeader(header); ok {
+		return fault.Blocked, "challenge-header:" + vendor, fmt.Errorf("tiers: http status %d: challenge header (%s)", status, vendor)
+	}
+	if noRedirects && status >= 300 && status < 400 {
+		return "", "", nil
+	}
 
-func isBlockPage(body []byte) bool {
-	for _, m := range blockPageMarkers {
-		if bytes.Contains(body, m) {
-			return true
+	kind := classifyDefaultStatus(status)
+	if status == http.StatusServiceUnavailable {
+		kind = fault.Blocked
+	}
+	if kind == "" {
+		if vendor, ok := signals.blockPage(body); ok {
+			return fault.Blocked, "block-page:" + vendor, fmt.Errorf("tiers: http status %d: block page detected (%s)", status, vendor)
+		}
+		visible, empty := signals.emptyPage(status, header.Values("Content-Type"), body)
+		if !empty {
+			return "", "", nil
+		}
+		if vendor, ok := signals.vendorCookie(header); ok {
+			return fault.Blocked, "vendor-cookie:" + vendor, fmt.Errorf("tiers: http status %d: near-empty page with vendor cookie (%s)", status, vendor)
+		}
+		return fault.Blocked, "empty-page", fmt.Errorf("tiers: http status %d: near-empty page (%d visible characters)", status, visible)
+	}
+
+	reason := fmt.Sprintf("status-%d", status)
+	msg := fmt.Sprintf("tiers: http status %d", status)
+	if vendorCookieApplies(kind, status) {
+		if vendor, ok := signals.vendorCookie(header); ok {
+			kind = fault.Blocked
+			reason = "vendor-cookie:" + vendor
+			msg += fmt.Sprintf(": vendor cookie (%s)", vendor)
 		}
 	}
-	return false
+	if snippet := bodySnippet(body); snippet != "" {
+		return kind, reason, fmt.Errorf("%s: %s", msg, snippet)
+	}
+	return kind, reason, errors.New(msg)
 }
 
-func classifyStatus(status int, noRedirects bool, body []byte) (fault.Kind, error) {
-	if noRedirects && status >= 300 && status < 400 {
-		return "", nil
+func vendorCookieApplies(kind fault.Kind, status int) bool {
+	if status < 400 || status == http.StatusNotFound || status == http.StatusGone {
+		return false
 	}
-	kind := classifyDefaultStatus(status)
-	switch {
-	case status == http.StatusServiceUnavailable:
-		kind = fault.Blocked
-	case kind == "" && isBlockPage(body):
-		return fault.Blocked, fmt.Errorf("tiers: http status %d: block page detected", status)
-	case kind == "":
-		return "", nil
-	}
-	if snippet := bodySnippet(body); snippet != "" {
-		return kind, fmt.Errorf("tiers: http status %d: %s", status, snippet)
-	}
-	return kind, fmt.Errorf("tiers: http status %d", status)
+	return kind == fault.Blocked || kind == fault.HTTP
 }
 
 func classifyDefaultStatus(status int) fault.Kind {

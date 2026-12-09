@@ -137,7 +137,7 @@ func TestDoCrawlSaveReportsBuildErrors(t *testing.T) {
 
 func TestDoCrawlRunAgainstLocalServer(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprintln(w, "<html><body><h1>hello</h1></body></html>")
+		fmt.Fprintln(w, "<html><body><h1>hello</h1><p>Enough visible text on this test page to pass the near-empty page check.</p></body></html>")
 	}))
 	defer srv.Close()
 

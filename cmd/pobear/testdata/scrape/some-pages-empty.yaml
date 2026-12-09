@@ -1,0 +1,14 @@
+args: scrape urls.txt
+stdout: |
+    {"url":"{{base}}/page.html","finalUrl":"{{base}}/page.html","parentUrl":"","status":200,"body":"<h1>Hello</h1><p>world, with enough visible text on this test page to pass the near-empty page check.</p>","depth":0,"tier":"local"}
+stderr: |
+    {{base}}/shell.html [blocked: empty-page]: tiers: http status 200: near-empty page (0 visible characters)
+    fetched 1, errors 1, skipped 0
+exit: 4
+files:
+    urls.txt: |
+        {{base}}/page.html
+        {{base}}/shell.html
+fixtures:
+    page.html: <h1>Hello</h1><p>world, with enough visible text on this test page to pass the near-empty page check.</p>
+    shell.html: <html><body><div id="root"></div><script>renderApp()</script></body></html>
