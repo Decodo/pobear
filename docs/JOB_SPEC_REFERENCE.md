@@ -141,7 +141,7 @@ supported.
 | `profile` | enum: `chrome` \| `firefox` \| `safari` | `local`, `proxy` | `chrome` | browser preset: TLS fingerprint plus that browser's default request headers (below) |
 | `options` | `map[string]any` | `provider` only | `{}` | validated against the selected template's declared options (or the manifest's top-level ones, if it has no templates) |
 | `timeout` | duration string | all | `30s` | per-request timeout |
-| `noRedirects` | `bool` | all | `false` | `true` = a `3xx` is the final result; its `Location` is never followed, and in crawl mode never added to the frontier |
+| `noRedirects` | `bool` | all | `false` | `true` = a `3xx` is the final result (a success, unless it carries a challenge header, see below); its `Location` is never followed, and in crawl mode never added to the frontier |
 | `headers` | `map[string]string` | all | `{}` | extra request headers; each replaces the `profile` default of the same name (below). Values must be strings, and names must be unique ignoring case |
 | `ladder` | `bool` | all | `false` | escalate to the next configured tier up (proxy, then provider) on the first `blocked`, `rateLimit` or `timeout` attempt; a no-op if no tier above `use` is configured |
 
@@ -178,21 +178,27 @@ PerimeterX, Google Search's block page). Markers are vendor-specific, so an
 unrecognized challenge page with real text on it still comes back as a successful fetch.
 
 Also on `local` and `proxy`, two response-header signals:
-- a `cf-mitigated: challenge` header (Cloudflare) makes any response `blocked`;
+- a `cf-mitigated: challenge` header (Cloudflare) makes any response `blocked`,
+  whatever its status, including a `3xx` under `noRedirects`;
 - a vendor cookie in `Set-Cookie` (`_abck` Akamai, `datadome` DataDome,
   `incap_ses…` Imperva, `_px…` PerimeterX; names match by prefix) makes the
-  response `blocked` only together with a near-empty page (below) or a non-2xx
+  response `blocked` only together with a near-empty page (below) or a `4xx`/`5xx`
   status other than `404` and `410`. These vendors set the same cookies on
-  normal pages and real not-found pages, so a cookie on its own never counts.
-  A `401`/`407` stays `auth` and a `429` stays `rateLimit`.
+  normal pages, redirects and real not-found pages, so a cookie on its own, or
+  on a `3xx`, never counts. A `401`/`407` stays `auth` and a `429` stays
+  `rateLimit`: the cookie only turns an `http` failure into `blocked`.
 
 On every tier, a `200` whose page is empty or near-empty is also `blocked`:
 - a body that is empty or only whitespace, whatever its content type;
 - an HTML body with fewer than 50 visible characters. Visible means outside
-  `script`, `style`, `noscript`, `template` and `title`, not counting whitespace.
-  A body is HTML when its `Content-Type` says `text/html` or
-  `application/xhtml+xml`; with no `Content-Type` (always the case on
-  `provider`, which never sees the target's headers), the body is sniffed.
+  `script`, `style`, `noscript`, `template` and `title`, not counting whitespace
+  or a byte order mark. A body is HTML when any of its `Content-Type` headers
+  says `text/html` or `application/xhtml+xml` (a malformed parameter, such as
+  `charset=` with no value, doesn't hide the type). With no `Content-Type`
+  (always the case on `provider`, which never sees the target's headers), the
+  body is sniffed: after skipping a byte order mark and any leading whitespace,
+  it is HTML if it starts with a tag (`<` and a letter, e.g. `<meta`,
+  `<noscript`, `<div`), a doctype or a comment. `<?xml …` is not HTML.
 
 Other bodies (JSON, plain text, binary) are never counted, so a short API
 response such as `{}` is still a success. Only `200` is checked: `204`, and a
@@ -210,7 +216,7 @@ the most specific wins, in this order:
 |---|---|
 | `challenge-header:<vendor>` | a challenge header, e.g. `challenge-header:cloudflare` |
 | `block-page:<vendor>` | a vendor block-page marker in a `2xx` body |
-| `vendor-cookie:<vendor>` | a vendor cookie together with a near-empty page or a non-2xx status other than `404`/`410` |
+| `vendor-cookie:<vendor>` | a vendor cookie together with a near-empty page or a `4xx`/`5xx` status other than `404`/`410` (`401`/`407` stay `auth`, `429` stays `rateLimit`) |
 | `empty-page` | a near-empty `200` page with no vendor signal |
 | `status-<code>` | any other non-2xx status, e.g. `status-403`, `status-429`, `status-404` |
 | the fault kind | no response to classify: `timeout`, `network`, `provider`, `providerCap` (§5), … |
@@ -288,7 +294,7 @@ HTTP request to the provider counts, whether it's a page's first try or a
 retry, whether `fetch.use` is `provider` or the provider is the top rung of a
 `ladder`. Once the cap is reached, no further request goes to the provider: a
 page that needs one (a retry that would go over the cap included) fails at
-once, without retries, with the fault kind `providerCap` (§4; stderr shows
+once, without retries and without waiting for a `rps` slot, with the fault kind `providerCap` (§4; stderr shows
 `[providerCap]`), and the run exits `3` (`CLI_REFERENCE.md`, "Exit codes, at a
 glance") even if other pages succeeded. Rungs below the provider keep running,
 and a request that fails before it's sent (an unknown manifest, a missing

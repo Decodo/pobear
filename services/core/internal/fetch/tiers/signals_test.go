@@ -92,6 +92,7 @@ func TestVisibleChars(t *testing.T) {
 		{name: "unclosed noscript", body: "<noscript>text", limit: 50, want: 0},
 		{name: "whitespace between words", body: "<p>a b\n c</p>", limit: 50, want: 3},
 		{name: "entities", body: "<p>a&nbsp;b&amp;c</p>", limit: 50, want: 4},
+		{name: "byte order mark", body: "\xEF\xBB\xBF<p>ab</p>", limit: 50, want: 2},
 		{name: "runes not bytes", body: "<p>日本語のテキスト</p>", limit: 50, want: 8},
 		{name: "stops at limit", body: "<p>" + strings.Repeat("a", 1000) + "</p>", limit: 50, want: 50},
 	}
@@ -100,6 +101,46 @@ func TestVisibleChars(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			if got := visibleChars([]byte(c.body), c.limit); got != c.want {
 				t.Errorf("visibleChars = %d, want %d", got, c.want)
+			}
+		})
+	}
+}
+
+func TestIsHTML(t *testing.T) {
+	const shell = `<div id="root"></div><script>app()</script>`
+	cases := []struct {
+		name         string
+		contentTypes []string
+		body         string
+		want         bool
+	}{
+		{name: "no type, plain shell", body: shell, want: true},
+		{name: "no type, BOM first", body: "\xEF\xBB\xBF" + shell, want: true},
+		{name: "no type, meta first", body: `<meta charset="utf-8">` + shell, want: true},
+		{name: "no type, noscript first", body: `<noscript>Enable JavaScript</noscript>` + shell, want: true},
+		{name: "no type, 600 newlines first", body: strings.Repeat("\n", 600) + shell, want: true},
+		{name: "no type, doctype", body: "<!DOCTYPE html>" + shell, want: true},
+		{name: "no type, comment", body: "<!-- nothing here -->", want: true},
+		{name: "no type, json", body: `{"ok":true}`, want: false},
+		{name: "no type, xml prolog", body: `<?xml version="1.0"?><r/>`, want: false},
+		{name: "no type, plain text", body: "ok", want: false},
+		{name: "no type, text starting with <", body: "< 5 apples", want: false},
+		{name: "blank type is sniffed", contentTypes: []string{" "}, body: shell, want: true},
+		{name: "text/html", contentTypes: []string{"text/html"}, body: "", want: true},
+		{name: "upper case with charset", contentTypes: []string{"TEXT/HTML; Charset=UTF-8"}, body: "", want: true},
+		{name: "xhtml", contentTypes: []string{"application/xhtml+xml"}, body: "", want: true},
+		{name: "charset with no value", contentTypes: []string{"text/html; charset="}, body: "", want: true},
+		{name: "charset with no semicolon", contentTypes: []string{"text/html charset=utf-8"}, body: "", want: true},
+		{name: "repeated charset", contentTypes: []string{"text/html; charset=utf-8; charset=utf-8"}, body: "", want: true},
+		{name: "doubled header, html second", contentTypes: []string{"text/plain", "text/html"}, body: shell, want: true},
+		{name: "declared text/plain wins over an html body", contentTypes: []string{"text/plain"}, body: shell, want: false},
+		{name: "json", contentTypes: []string{"application/json"}, body: "{}", want: false},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := isHTML(c.contentTypes, []byte(c.body)); got != c.want {
+				t.Errorf("isHTML(%q, %q) = %v, want %v", c.contentTypes, c.body, got, c.want)
 			}
 		})
 	}

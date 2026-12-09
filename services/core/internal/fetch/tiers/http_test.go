@@ -139,13 +139,17 @@ func TestClassifyResponseHeaderAndCookieSignals(t *testing.T) {
 	const normalPage = "<html><body><p>A normal article page, with a few sentences of visible text. Long enough to pass.</p></body></html>"
 
 	cases := []struct {
-		name       string
-		status     int
-		header     http.Header
-		body       string
-		wantKind   fault.Kind
-		wantReason string
+		name        string
+		status      int
+		noRedirects bool
+		header      http.Header
+		body        string
+		wantKind    fault.Kind
+		wantReason  string
 	}{
+		{name: "cf-mitigated on a 302 under no-redirects", status: 302, noRedirects: true, header: http.Header{"Cf-Mitigated": {"challenge"}}, wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
+		{name: "_abck on a 302 under no-redirects stays a success", status: 302, noRedirects: true, header: http.Header{"Set-Cookie": {"_abck=abc; Path=/"}}, wantKind: "", wantReason: ""},
+		{name: "_abck on a 300 with redirects on stays http", status: 300, header: http.Header{"Set-Cookie": {"_abck=abc"}}, wantKind: fault.HTTP, wantReason: "status-300"},
 		{name: "cf-mitigated on a 403", status: 403, header: http.Header{"Cf-Mitigated": {"challenge"}}, body: "Just a moment...", wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
 		{name: "cf-mitigated on a normal 200", status: 200, header: http.Header{"Cf-Mitigated": {"challenge"}}, body: normalPage, wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
 		{name: "cf-mitigated value is case-insensitive", status: 403, header: http.Header{"Cf-Mitigated": {" Challenge "}}, wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
@@ -167,7 +171,7 @@ func TestClassifyResponseHeaderAndCookieSignals(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			kind, reason, err := classifyResponse(c.status, c.header, false, []byte(c.body))
+			kind, reason, err := classifyResponse(c.status, c.header, c.noRedirects, []byte(c.body))
 			if kind != c.wantKind {
 				t.Errorf("kind = %q, want %q", kind, c.wantKind)
 			}
@@ -401,5 +405,17 @@ func TestDoHTTPFetchStillDecodesGzip(t *testing.T) {
 	}
 	if got := string(res.Body); got != "hello, decoded" {
 		t.Errorf("Body = %q, want the decoded text", got)
+	}
+}
+
+func TestClassifyResponseDoubledContentType(t *testing.T) {
+	header := http.Header{}
+	header.Add("Content-Type", "text/plain")
+	header.Add("Content-Type", "text/html")
+	body := []byte(`<div id="root"></div><script>app()</script>`)
+
+	kind, reason, err := classifyResponse(200, header, false, body)
+	if kind != fault.Blocked || reason != "empty-page" || err == nil {
+		t.Fatalf("classifyResponse = %q, %q, %v, want blocked, empty-page and an error", kind, reason, err)
 	}
 }

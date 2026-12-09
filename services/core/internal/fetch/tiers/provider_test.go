@@ -487,6 +487,7 @@ func TestProviderFetchEmptyPage(t *testing.T) {
 	}{
 		{name: "empty html page is blocked", content: `<html><body><div id=\"root\"></div></body></html>`, wantKind: fault.Blocked, wantReason: "empty-page"},
 		{name: "empty string is blocked", content: ``, wantKind: fault.Blocked, wantReason: "empty-page"},
+		{name: "shell starting with a meta tag is blocked", content: `<meta charset=\"utf-8\"><div id=\"root\"></div>`, wantKind: fault.Blocked, wantReason: "empty-page"},
 		{name: "short non-html content passes", content: `ok`, wantKind: ""},
 	}
 
@@ -572,5 +573,75 @@ func TestProviderFetchMissingCredentialDoesNotSpendBudget(t *testing.T) {
 	}
 	if !budget.Take() {
 		t.Fatal("budget was spent by a request that was never sent")
+	}
+}
+
+type fakeWaiter struct {
+	calls int
+	err   error
+}
+
+func (f *fakeWaiter) Wait(_ context.Context) error {
+	f.calls++
+	return f.err
+}
+
+func TestProviderFetchWaitsOnThrottleOnlyForRequestsItSends(t *testing.T) {
+	var hits atomic.Int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		_, _ = w.Write([]byte(`{"content":"<p>A provider page with enough visible text to pass the near-empty check.</p>"}`))
+	}))
+	defer srv.Close()
+	manifests := fakeManifestLookup{byName: map[string]*provider.Manifest{"acme": testManifest(srv.URL)}}
+	cfg := jobspec.Fetch{Use: "provider", Name: "acme"}
+
+	cases := []struct {
+		name        string
+		credentials fakeCredentialLoader
+		budget      *tiers.RequestBudget
+		spend       int
+		waitErr     error
+		wantKind    fault.Kind
+		wantErr     bool
+		wantWaits   int
+		wantHits    int64
+	}{
+		{name: "sent request waits once", credentials: fakeCredentialLoader{secret: "s", ok: true}, wantWaits: 1, wantHits: 1},
+		{name: "capped request does not wait", credentials: fakeCredentialLoader{secret: "s", ok: true}, budget: tiers.NewRequestBudget(1), spend: 1, wantKind: fault.ProviderCap, wantErr: true},
+		{name: "missing credential does not wait", credentials: fakeCredentialLoader{ok: false}, wantKind: fault.Auth, wantErr: true},
+		{name: "cancelled wait sends nothing", credentials: fakeCredentialLoader{secret: "s", ok: true}, waitErr: context.Canceled, wantErr: true, wantWaits: 1},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			hits.Store(0)
+			for range c.spend {
+				c.budget.Take()
+			}
+			waiter := &fakeWaiter{err: c.waitErr}
+			p := &tiers.Provider{Client: srv.Client(), Manifests: manifests, Credentials: c.credentials, Budget: c.budget, Throttle: waiter}
+
+			_, kind, err := p.Fetch(context.Background(), cfg, "https://target.example/page")
+
+			if kind != c.wantKind || (err != nil) != c.wantErr {
+				t.Fatalf("Fetch: kind = %q, err = %v, want kind %q, error %v", kind, err, c.wantKind, c.wantErr)
+			}
+			if waiter.calls != c.wantWaits {
+				t.Errorf("throttle waits = %d, want %d", waiter.calls, c.wantWaits)
+			}
+			if got := hits.Load(); got != c.wantHits {
+				t.Errorf("provider saw %d requests, want %d", got, c.wantHits)
+			}
+		})
+	}
+}
+
+func TestProviderThrottlesItselfOnlyWithAThrottle(t *testing.T) {
+	if (&tiers.Provider{}).ThrottlesItself() {
+		t.Error("ThrottlesItself() = true without a Throttle, want false -- the fetcher must keep throttling it")
+	}
+	if !(&tiers.Provider{Throttle: &fakeWaiter{}}).ThrottlesItself() {
+		t.Error("ThrottlesItself() = false with a Throttle, want true")
 	}
 }

@@ -3,9 +3,11 @@ package tiers
 import (
 	"bytes"
 	_ "embed"
+	"errors"
 	"fmt"
 	"mime"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -115,30 +117,59 @@ func (s blockSignals) vendorCookie(header http.Header) (vendor string, ok bool) 
 	return "", false
 }
 
-// contentType "" means unknown: the body is sniffed instead.
-func (s blockSignals) emptyPage(status int, contentType string, body []byte) (visible int, empty bool) {
+// No non-blank contentTypes means unknown: the body is sniffed instead.
+func (s blockSignals) emptyPage(status int, contentTypes []string, body []byte) (visible int, empty bool) {
 	if status != http.StatusOK {
 		return 0, false
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
 		return 0, true
 	}
-	if !isHTML(contentType, body) {
+	if !isHTML(contentTypes, body) {
 		return 0, false
 	}
 	visible = visibleChars(body, s.MinVisibleChars)
 	return visible, visible < s.MinVisibleChars
 }
 
-func isHTML(contentType string, body []byte) bool {
-	if contentType == "" {
-		contentType = http.DetectContentType(body)
+func isHTML(contentTypes []string, body []byte) bool {
+	declared := slices.DeleteFunc(slices.Clone(contentTypes), func(ct string) bool {
+		return strings.TrimSpace(ct) == ""
+	})
+	if len(declared) == 0 {
+		return sniffsAsHTML(body)
 	}
-	mediaType, _, err := mime.ParseMediaType(contentType)
-	if err != nil {
-		return false
+	return slices.ContainsFunc(declared, func(ct string) bool {
+		mt := mediaType(ct)
+		return mt == "text/html" || mt == "application/xhtml+xml"
+	})
+}
+
+func mediaType(contentType string) string {
+	mt, _, err := mime.ParseMediaType(contentType)
+	if err == nil || errors.Is(err, mime.ErrInvalidMediaParameter) {
+		return mt
 	}
-	return mediaType == "text/html" || mediaType == "application/xhtml+xml"
+	before, _, _ := strings.Cut(contentType, ";")
+	fields := strings.Fields(before)
+	if len(fields) == 0 {
+		return ""
+	}
+	return strings.ToLower(fields[0])
+}
+
+var utf8BOM = []byte("\xEF\xBB\xBF")
+
+func sniffsAsHTML(body []byte) bool {
+	rest := bytes.TrimLeftFunc(bytes.TrimPrefix(body, utf8BOM), unicode.IsSpace)
+	if strings.HasPrefix(http.DetectContentType(rest), "text/html") {
+		return true
+	}
+	return len(rest) >= 2 && rest[0] == '<' && isASCIILetter(rest[1])
+}
+
+func isASCIILetter(b byte) bool {
+	return ('a' <= b && b <= 'z') || ('A' <= b && b <= 'Z')
 }
 
 var hiddenTags = map[string]bool{
@@ -170,7 +201,7 @@ func visibleChars(body []byte, limit int) int {
 				continue
 			}
 			for _, r := range string(z.Text()) {
-				if unicode.IsSpace(r) {
+				if unicode.IsSpace(r) || r == '\uFEFF' {
 					continue
 				}
 				n++

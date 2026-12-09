@@ -132,6 +132,7 @@ func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobsp
 		return nil, err
 	}
 
+	throttle := fetch.NewThrottle(spec.Limits.RPS)
 	tierMap := map[string]fetch.Tier{
 		"local": &tiers.Local{Client: localClient},
 		"proxy": &tiers.Proxy{Client: proxyClient},
@@ -141,9 +142,9 @@ func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobsp
 			Credentials:     credentialsLoader{},
 			CredentialsPath: e.credentialsPath,
 			Budget:          tiers.NewRequestBudget(spec.Limits.MaxProviderRequests),
+			Throttle:        throttle,
 		},
 	}
-	throttle := fetch.NewThrottle(spec.Limits.RPS)
 	fetcher := fetch.NewFetcher(tierMap, spec.Limits.Concurrency, spec.Limits.Retries, fetch.Backoff, throttle)
 	return fetcher, nil
 }

@@ -15,6 +15,10 @@ type Tier interface {
 	Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*tiers.Result, fault.Kind, error)
 }
 
+type selfThrottler interface {
+	ThrottlesItself() bool
+}
+
 type Throttler interface {
 	Wait(ctx context.Context) error
 }
@@ -84,7 +88,7 @@ func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tie
 	retries := max(f.retries, 1)
 
 	for attempt := 1; attempt <= retries; attempt++ {
-		if f.throttle != nil {
+		if f.throttle != nil && !throttlesItself(tier) {
 			if err := f.throttle.Wait(ctx); err != nil {
 				return nil, "", attempts, err
 			}
@@ -106,6 +110,11 @@ func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tie
 	}
 
 	return result, kind, attempts, err
+}
+
+func throttlesItself(tier Tier) bool {
+	t, ok := tier.(selfThrottler)
+	return ok && t.ThrottlesItself()
 }
 
 func newAttempt(tierName string, result *tiers.Result, kind fault.Kind, d time.Duration) tiers.Attempt {

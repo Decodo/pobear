@@ -99,11 +99,11 @@ func applyHeaders(req *http.Request, headers map[string]string) {
 }
 
 func classifyResponse(status int, header http.Header, noRedirects bool, body []byte) (fault.Kind, string, error) {
-	if noRedirects && status >= 300 && status < 400 {
-		return "", "", nil
-	}
 	if vendor, ok := signals.challengeHeader(header); ok {
 		return fault.Blocked, "challenge-header:" + vendor, fmt.Errorf("tiers: http status %d: challenge header (%s)", status, vendor)
+	}
+	if noRedirects && status >= 300 && status < 400 {
+		return "", "", nil
 	}
 
 	kind := classifyDefaultStatus(status)
@@ -114,7 +114,7 @@ func classifyResponse(status int, header http.Header, noRedirects bool, body []b
 		if vendor, ok := signals.blockPage(body); ok {
 			return fault.Blocked, "block-page:" + vendor, fmt.Errorf("tiers: http status %d: block page detected (%s)", status, vendor)
 		}
-		visible, empty := signals.emptyPage(status, header.Get("Content-Type"), body)
+		visible, empty := signals.emptyPage(status, header.Values("Content-Type"), body)
 		if !empty {
 			return "", "", nil
 		}
@@ -140,7 +140,7 @@ func classifyResponse(status int, header http.Header, noRedirects bool, body []b
 }
 
 func vendorCookieApplies(kind fault.Kind, status int) bool {
-	if status == http.StatusNotFound || status == http.StatusGone {
+	if status < 400 || status == http.StatusNotFound || status == http.StatusGone {
 		return false
 	}
 	return kind == fault.Blocked || kind == fault.HTTP

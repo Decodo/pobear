@@ -24,12 +24,17 @@ type CredentialLoader interface {
 	Load(path, providerName, credential string) (secret string, ok bool, err error)
 }
 
+type Waiter interface {
+	Wait(ctx context.Context) error
+}
+
 type Provider struct {
 	Client          *http.Client
 	Manifests       ManifestLookup
 	Credentials     CredentialLoader
 	CredentialsPath string
 	Budget          *RequestBudget
+	Throttle        Waiter
 }
 
 func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL string) (*Result, fault.Kind, error) {
@@ -61,6 +66,11 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 
 	if !p.Budget.Take() {
 		return nil, fault.ProviderCap, fmt.Errorf("tiers: provider request cap reached (%d)", p.Budget.Max())
+	}
+	if p.Throttle != nil {
+		if err := p.Throttle.Wait(ctx); err != nil {
+			return nil, "", err
+		}
 	}
 
 	resp, err := p.Client.Do(req)
@@ -98,7 +108,7 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 		}
 		return result, fault.Provider, fmt.Errorf("tiers: provider response.body %q matched nothing", manifest.Response.Body)
 	}
-	if visible, empty := signals.emptyPage(status, "", extractedBody); empty {
+	if visible, empty := signals.emptyPage(status, nil, extractedBody); empty {
 		result.Reason = "empty-page"
 		return result, fault.Blocked, fmt.Errorf("tiers: provider status %d: near-empty page (%d visible characters)", status, visible)
 	}
@@ -114,6 +124,10 @@ func redactSecret(err error, secret string) error {
 		return err
 	}
 	return errors.New(msg)
+}
+
+func (p *Provider) ThrottlesItself() bool {
+	return p.Throttle != nil
 }
 
 func (p *Provider) lookupManifest(name string) (*provider.Manifest, error) {

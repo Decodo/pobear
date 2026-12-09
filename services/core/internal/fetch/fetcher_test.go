@@ -452,6 +452,32 @@ func TestFetchDoesNotRetryOnProviderCap(t *testing.T) {
 	}
 }
 
+type selfThrottledTier struct {
+	fakeTier
+	self bool
+}
+
+func (s *selfThrottledTier) ThrottlesItself() bool { return s.self }
+
+func TestFetchLeavesThrottlingToASelfThrottledTier(t *testing.T) {
+	for _, self := range []bool{true, false} {
+		tier := &selfThrottledTier{fakeTier: fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}, self: self}
+		throttle := &fakeThrottle{}
+		f := fetch.NewFetcher(map[string]fetch.Tier{"provider": tier}, 0, 3, noBackoff, throttle)
+
+		if _, kind, err := f.Fetch(context.Background(), jobspec.Fetch{Use: "provider", Name: "acme"}, "https://a.test"); err != nil || kind != "" {
+			t.Fatalf("self=%v: Fetch() kind = %q, err = %v, want success", self, kind, err)
+		}
+		want := 1
+		if self {
+			want = 0
+		}
+		if throttle.calls != want {
+			t.Errorf("self=%v: fetcher throttle calls = %d, want %d", self, throttle.calls, want)
+		}
+	}
+}
+
 func TestFetchOnlyTheLastRungGetsTheFullRetryBudget(t *testing.T) {
 	local := &fakeTier{results: []fakeTierResult{{fault: fault.Blocked, err: errors.New("local blocked")}}}
 	proxy := &fakeTier{results: []fakeTierResult{{fault: fault.Blocked, err: errors.New("proxy blocked")}}}
