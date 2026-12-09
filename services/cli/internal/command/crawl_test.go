@@ -107,6 +107,41 @@ func TestCrawlUnknownProviderOptionErrors(t *testing.T) {
 	}
 }
 
+func TestCrawlWarnsOnUnsetProviderOptions(t *testing.T) {
+	args := cliArgs("crawl https://example.com --depth 0 --provider decodo")
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "decodo.yaml"), []byte(`
+name: decodo
+endpoint: https://data.decodo.com/v1/scrape
+auth: {type: bearer, credential: token}
+options:
+  - {name: geo, type: string, default: us, warnIfUnset: true}
+request: {body: {url: "{{ .URL }}", geo: "{{ .Options.geo }}"}}
+response: {body: "$.html"}
+`), 0o600); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	credPath := filepath.Join(t.TempDir(), "credentials")
+	if err := os.WriteFile(credPath, []byte("POBEAR_PROVIDER_DECODO_TOKEN=secret\n"), 0o600); err != nil {
+		t.Fatalf("write credentials: %v", err)
+	}
+
+	runner := &fakeRunner{result: command.RunResult{Succeeded: 1}}
+	cmd := &command.Crawl{Runner: runner, Providers: providerator.New(dir), CredentialsPath: credPath}
+
+	var stdout, stderr bytes.Buffer
+	got := cmd.Run(context.Background(), args, bytes.NewReader(nil), &stdout, &stderr)
+
+	if got != 0 {
+		t.Fatalf("Run() = %d, want 0; stderr=%s", got, stderr.String())
+	}
+	want := "pobear: warning: no geo set for decodo, using \"us\"; pass --opt geo=<value> to choose\nfetched 1, errors 0, skipped 0\n"
+	if stderr.String() != want {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
 func TestCrawlProviderTierOmitsProfile(t *testing.T) {
 	args := cliArgs("crawl https://example.com --depth 0 --provider decodo")
 

@@ -15,6 +15,7 @@ const testIR = `{
       "url": {"type": "string"},
       "headless": {"type": "string", "enum": ["html", "png"]},
       "proxy_pool": {"type": "string", "enum": ["standard", "premium"]},
+      "geo": {"type": "string"},
       "markdown": {"type": "boolean"},
       "cookies": {"type": "object"},
       "successful_status_codes": {"type": "array", "items": {"type": "number"}}
@@ -62,7 +63,7 @@ func TestGenerateProducesValidManifest(t *testing.T) {
 	}
 
 	universal := optionNames(m.Templates[0].Options)
-	if want := []string{"render", "headless", "proxy_pool"}; !slices.Equal(universal, want) {
+	if want := []string{"render", "headless", "proxy_pool", "geo"}; !slices.Equal(universal, want) {
 		t.Errorf("universal options = %v, want %v", universal, want)
 	}
 	if d := m.Templates[0].Options[1].Default; d != nil {
@@ -112,6 +113,32 @@ func TestGenerateMapsRenderToHeadless(t *testing.T) {
 				t.Error("render must not be sent to the API")
 			}
 		})
+	}
+}
+
+func TestGenerateDefaultsGeoAndWarnsWhenUnset(t *testing.T) {
+	out, err := generate([]byte(testIR))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := provider.Parse(out)
+	if err != nil {
+		t.Fatalf("generated manifest invalid: %v\n%s", err, out)
+	}
+	if !slices.Contains(optionNames(m.Templates[0].Options), "geo") {
+		t.Fatal("universal has no geo option")
+	}
+
+	for _, tmpl := range m.Templates {
+		for _, opt := range tmpl.Options {
+			wantWarn := opt.Name == "geo"
+			if opt.WarnIfUnset != wantWarn {
+				t.Errorf("%s.%s warnIfUnset = %v, want %v", tmpl.Name, opt.Name, opt.WarnIfUnset, wantWarn)
+			}
+			if opt.Name == "geo" && opt.Default != "us" {
+				t.Errorf("%s.geo default = %v, want us", tmpl.Name, opt.Default)
+			}
+		}
 	}
 }
 

@@ -20,13 +20,14 @@ type Auth struct {
 }
 
 type Option struct {
-	Name    string   `yaml:"name"`
-	Type    string   `yaml:"type"`
-	Default any      `yaml:"default,omitempty"`
-	Pattern string   `yaml:"pattern,omitempty"`
-	Min     *int     `yaml:"min,omitempty"`
-	Max     *int     `yaml:"max,omitempty"`
-	Values  []string `yaml:"values,omitempty"`
+	Name        string   `yaml:"name"`
+	Type        string   `yaml:"type"`
+	Default     any      `yaml:"default,omitempty"`
+	Pattern     string   `yaml:"pattern,omitempty"`
+	Min         *int     `yaml:"min,omitempty"`
+	Max         *int     `yaml:"max,omitempty"`
+	Values      []string `yaml:"values,omitempty"`
+	WarnIfUnset bool     `yaml:"warnIfUnset,omitempty"`
 }
 
 type Request struct {

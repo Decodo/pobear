@@ -1,0 +1,25 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  options:
+    - {name: geo, type: string, default: us, warnIfUnset: true}
+    - {name: render, type: bool}
+  request: {body: {target: "{{ .URL }}"}}
+  response: {body: "$.html"}
+wantErr: false
+wantManifest:
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  method: POST
+  auth:
+    type: bearer
+    credential: token
+  options:
+    - {name: geo, type: string, default: us, warnIfUnset: true}
+    - {name: render, type: bool}
+  request:
+    body: {target: "{{ .URL }}"}
+  response:
+    body: "$.html"
+  errors: []

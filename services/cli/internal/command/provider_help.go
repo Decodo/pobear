@@ -124,45 +124,72 @@ func findUnknownOption(declared []provider.Option, opts map[string]string) (stri
 	return "", false
 }
 
-func resolveProviderOptions(providers *providerator.Providerator, credentialsPath, providerName, templateName string, opts map[string]string, requireCredential bool) (map[string]any, *cliError) {
+func resolveProviderOptions(providers *providerator.Providerator, credentialsPath, providerName, templateName string, opts map[string]string, requireCredential bool) (map[string]any, []string, *cliError) {
 	manifests, err := providers.Load()
 	if err != nil {
-		return nil, newCLIError(exitcode.Fatal, "%v", err)
+		return nil, nil, newCLIError(exitcode.Fatal, "%v", err)
 	}
 	m, ok := providerator.Lookup(manifests, providerName)
 	if !ok {
-		return nil, newCLIError(exitcode.UsageError, "unknown provider %q", providerName)
+		return nil, nil, newCLIError(exitcode.UsageError, "unknown provider %q", providerName)
 	}
 
 	declared, rerr := providerator.ResolveTemplate(m, templateName)
 	if rerr != nil {
-		return nil, newCLIError(exitcode.UsageError, "%v", rerr)
+		return nil, nil, newCLIError(exitcode.UsageError, "%v", rerr)
 	}
 
 	if badName, isBad := findUnknownOption(declared, opts); isBad {
 		resolvedName, hasTemplates := resolvedTemplateName(m, templateName)
 		if hasTemplates {
 			if suggestion, found := suggestTemplateFor(m, badName, resolvedName); found {
-				return nil, newCLIError(exitcode.UsageError, "%s template %q has no option %q (did you mean --template %s?)", m.Name, resolvedName, badName, suggestion)
+				return nil, nil, newCLIError(exitcode.UsageError, "%s template %q has no option %q (did you mean --template %s?)", m.Name, resolvedName, badName, suggestion)
 			}
 		}
-		return nil, newCLIError(exitcode.UsageError, "%s has no option %q", m.Name, badName)
+		return nil, nil, newCLIError(exitcode.UsageError, "%s has no option %q", m.Name, badName)
 	}
 
 	validated, verr := providerator.ValidateOptions(declared, opts)
 	if verr != nil {
-		return nil, newCLIError(exitcode.UsageError, "%v", verr)
+		return nil, nil, newCLIError(exitcode.UsageError, "%v", verr)
 	}
 
 	if requireCredential {
 		hasCred, cerr := providerator.CheckCredential(m, credentialsPath)
 		if cerr != nil {
-			return nil, newCLIError(exitcode.Fatal, "%v", cerr)
+			return nil, nil, newCLIError(exitcode.Fatal, "%v", cerr)
 		}
 		if !hasCred {
-			return nil, newCLIError(exitcode.AuthFailure, "missing credential for provider %q (run: pobear auth %s)", m.Name, m.Name)
+			return nil, nil, newCLIError(exitcode.AuthFailure, "missing credential for provider %q (run: pobear auth %s)", m.Name, m.Name)
 		}
 	}
 
-	return validated, nil
+	unset := provider.UnsetWarnedOptions(declared, validated)
+	return validated, unsetOptionWarnings(m, templateName, unset, optFlagHint), nil
+}
+
+func optFlagHint(name string) string {
+	return "pass --opt " + name + "=<value>"
+}
+
+func unsetOptionWarnings(m *provider.Manifest, templateName string, unset []provider.Option, hint func(name string) string) []string {
+	where := m.Name
+	if name, _ := resolvedTemplateName(m, templateName); name != "" {
+		where = fmt.Sprintf("%s (template %s)", m.Name, name)
+	}
+	var warnings []string
+	for _, opt := range unset {
+		msg := fmt.Sprintf("pobear: warning: no %s set for %s", opt.Name, where)
+		if opt.Default != nil {
+			msg += fmt.Sprintf(", using %q", fmt.Sprint(opt.Default))
+		}
+		warnings = append(warnings, msg+"; "+hint(opt.Name)+" to choose")
+	}
+	return warnings
+}
+
+func printWarnings(w io.Writer, warnings []string) {
+	for _, s := range warnings {
+		fmt.Fprintln(w, s)
+	}
 }

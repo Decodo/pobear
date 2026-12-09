@@ -1,6 +1,7 @@
 package provider_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/Decodo/pobear/pkg/provider"
@@ -272,6 +273,55 @@ func TestApplyOptionDefaultsLeavesSuppliedMapUnmodified(t *testing.T) {
 
 	if _, ok := supplied["headless"]; ok {
 		t.Error("expected the supplied map to be left unmodified")
+	}
+}
+
+func TestUnsetWarnedOptions(t *testing.T) {
+	declared := []provider.Option{
+		{Name: "locale", Type: "string", WarnIfUnset: true},
+		{Name: "render", Type: "bool", Default: false},
+		{Name: "geo", Type: "string", Default: "us", WarnIfUnset: true},
+	}
+
+	tests := []struct {
+		name     string
+		supplied map[string]any
+		want     []string
+	}{
+		{name: "nil options", supplied: nil, want: []string{"locale", "geo"}},
+		{name: "unflagged option set", supplied: map[string]any{"render": true}, want: []string{"locale", "geo"}},
+		{name: "one flagged option set", supplied: map[string]any{"geo": "kr"}, want: []string{"locale"}},
+		{name: "empty string counts as set", supplied: map[string]any{"geo": ""}, want: []string{"locale"}},
+		{name: "all flagged options set", supplied: map[string]any{"geo": "kr", "locale": "ko-kr"}, want: nil},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got := provider.UnsetWarnedOptions(declared, tc.supplied)
+
+			var names []string
+			for _, opt := range got {
+				names = append(names, opt.Name)
+			}
+			if !slices.Equal(names, tc.want) {
+				t.Fatalf("expected %v, got %v", tc.want, names)
+			}
+
+			filled := provider.ApplyOptionDefaults(declared, tc.supplied)
+			for _, opt := range got {
+				if opt.Default != nil && filled[opt.Name] != opt.Default {
+					t.Errorf("%q reported unset, but ApplyOptionDefaults gave %v, not its default %v", opt.Name, filled[opt.Name], opt.Default)
+				}
+			}
+			for _, opt := range declared {
+				if !opt.WarnIfUnset || slices.Contains(names, opt.Name) {
+					continue
+				}
+				if filled[opt.Name] != tc.supplied[opt.Name] {
+					t.Errorf("%q not reported, but ApplyOptionDefaults gave %v, not the supplied %v", opt.Name, filled[opt.Name], tc.supplied[opt.Name])
+				}
+			}
+		})
 	}
 }
 

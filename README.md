@@ -142,7 +142,7 @@ pobear scrape https://books.toscrape.com/ \
 
 Enter your Decodo authentication token at the prompt. pobear saves it and uses the configured provider settings to authenticate subsequent requests.
 
-The Decodo configuration defaults to the `universal` target, no JavaScript rendering, and the Premium proxy pool (`proxy_pool=premium`). `--render` turns rendering on (`headless=html`). To inspect the available settings:
+The Decodo configuration defaults to the `universal` target, no JavaScript rendering, the Premium proxy pool (`proxy_pool=premium`), and US results (`geo=us`) on the targets that take a `geo`. pobear prints a warning when it falls back to that country; `--geo <code>` picks another one. `--render` turns rendering on (`headless=html`). To inspect the available settings:
 
 ```sh
 pobear scrape --provider decodo --help
@@ -180,7 +180,7 @@ pobear scrape https://books.toscrape.com/ --css 'price=.price_color' \
 ```
 
 - **Discover provider settings**. Use `pobear providers decodo --json` to read the provider's supported options.
-- **Process results**. Read NDJSON from stdout and run summaries and failure details from stderr. A record has a `body` field (the raw page) only when nothing was extracted, or with `--keep-body`. When a page needed retries or a step up the ladder, its record also lists `attempts` and the `blockReason` it got past; a failed URL's stderr line shows the reason as `[blocked: status-403]`.
+- **Process results**. Read NDJSON from stdout and run summaries, failure details and warnings (such as a provider option left unset) from stderr. A record has a `body` field (the raw page) only when nothing was extracted, or with `--keep-body`. When a page needed retries or a step up the ladder, its record also lists `attempts` and the `blockReason` it got past; a failed URL's stderr line shows the reason as `[blocked: status-403]`.
 - **Handle failures**. Check the exit code before processing a run's results.
 - **Catch missing data**. Add `--fail-on-empty` when an all-empty extraction should fail the job.
 

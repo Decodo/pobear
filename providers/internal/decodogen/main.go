@@ -43,6 +43,11 @@ var skipParams = map[string]bool{
 
 var optionDefaults = map[string]string{
 	"proxy_pool": "premium",
+	"geo":        "us",
+}
+
+var warnIfUnset = map[string]bool{
+	"geo": true,
 }
 
 const renderHeadless = `{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}`
@@ -73,6 +78,7 @@ type option struct {
 	name, typ, def string
 	values         []string
 	min, max       *float64
+	warn           bool
 }
 
 type template struct {
@@ -214,7 +220,7 @@ func options(props map[string]property) []option {
 		if skipParams[name] {
 			continue
 		}
-		o := option{name: name, def: optionDefaults[name]}
+		o := option{name: name, def: optionDefaults[name], warn: warnIfUnset[name]}
 		switch {
 		case len(p.Enum) > 0:
 			o.typ = "enum"
@@ -272,6 +278,9 @@ func writeTemplate(sb *strings.Builder, t template) {
 			}
 			if o.max != nil {
 				fields = append(fields, "max: "+strconv.FormatFloat(*o.max, 'f', -1, 64))
+			}
+			if o.warn {
+				fields = append(fields, "warnIfUnset: true")
 			}
 			fmt.Fprintf(sb, "      - { %s }\n", strings.Join(fields, ", "))
 		}
