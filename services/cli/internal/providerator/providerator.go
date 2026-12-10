@@ -113,13 +113,14 @@ func coerceOption(opt provider.Option, raw string) (any, error) {
 }
 
 type SchemaOption struct {
-	Name    string   `json:"name"`
-	Type    string   `json:"type"`
-	Pattern string   `json:"pattern,omitempty"`
-	Min     *int     `json:"min,omitempty"`
-	Max     *int     `json:"max,omitempty"`
-	Values  []string `json:"values,omitempty"`
-	Default any      `json:"default,omitempty"`
+	Name        string   `json:"name"`
+	Type        string   `json:"type"`
+	Pattern     string   `json:"pattern,omitempty"`
+	Min         *int     `json:"min,omitempty"`
+	Max         *int     `json:"max,omitempty"`
+	Values      []string `json:"values,omitempty"`
+	Default     any      `json:"default,omitempty"`
+	WarnIfUnset bool     `json:"warnIfUnset,omitempty"`
 }
 
 type SchemaTemplate struct {
@@ -151,13 +152,14 @@ func buildSchemaOptions(opts []provider.Option) []SchemaOption {
 	out := make([]SchemaOption, len(opts))
 	for i, o := range opts {
 		out[i] = SchemaOption{
-			Name:    o.Name,
-			Type:    o.Type,
-			Default: o.Default,
-			Pattern: o.Pattern,
-			Min:     o.Min,
-			Max:     o.Max,
-			Values:  o.Values,
+			Name:        o.Name,
+			Type:        o.Type,
+			Default:     o.Default,
+			Pattern:     o.Pattern,
+			Min:         o.Min,
+			Max:         o.Max,
+			Values:      o.Values,
+			WarnIfUnset: o.WarnIfUnset,
 		}
 	}
 	return out

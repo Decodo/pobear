@@ -535,7 +535,7 @@ $ pobear providers decodo --json
 {"name":"decodo","templates":[
   {"name":"universal","default":true,"options":[
     {"name":"render","type":"bool","default":false},
-    {"name":"geo","type":"string","pattern":"^[a-z]{2}$"}]},
+    {"name":"geo","type":"string","pattern":"^[a-z]{2}$","warnIfUnset":true}]},
   {"name":"amazon_product","options":[
     {"name":"domain","type":"enum","values":["com","co.uk","de"],"default":"com"}]}
 ]}
