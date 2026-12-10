@@ -24,7 +24,9 @@ The positional argument is either a single URL, or a path to a file listing many
 Whichever it is is detected by trying to parse the argument itself as an absolute
 `http`/`https` URL first; anything else is treated as a file path. A listing file
 is plain text, one URL per line: blank lines and lines starting with `#` are
-skipped, every other line must be an absolute `http`/`https` URL. Every URL found
+skipped, every other line must be an absolute `http`/`https` URL. A UTF-8 byte
+order mark at the start of the file (some Windows editors save one) is ignored.
+The same rules apply to a `--query-file`, minus the URL check. Every URL found
 (one, or every line of the file) becomes an entry in the resulting `source.urls`.
 With `--query`/`--query-file` the positional argument is left out, and the items
 are search terms or product IDs for a provider template, not URLs — see
@@ -53,7 +55,7 @@ $ pobear scrape urls.txt --print-spec
 | `--expect <selector>` | — | sets `fetch.expect` (`JOB_SPEC_REFERENCE.md` §4): a page succeeds only if this CSS selector matches it; otherwise it fails as `[blocked: expect]`, or climbs with `--ladder` — see below |
 | `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below |
 | `--query <text>` | — | repeatable; in place of the URL/file argument, send this search term or product ID to a `--provider` template that takes a query (`source.queries`) — see below |
-| `--query-file <path>` | — | like `--query`, one per line; blank lines and lines starting with `#` skipped. Combines with `--query` (flag values first) |
+| `--query-file <path>` | — | like `--query`, one per line; blank lines and lines starting with `#` skipped, and a leading byte order mark ignored. Combines with `--query` (flag values first) |
 | `--profile chrome\|firefox\|safari` | `chrome` | local/proxy browser profile: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` |
 | `--render` | off | sugar for `--opt render=true` |
 | `--geo <code>` | — | sugar for `--opt geo=<code>`; `--geo ''` is the same as leaving it out — see "Defaults and unset-option warnings" below |

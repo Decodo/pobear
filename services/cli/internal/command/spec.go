@@ -136,6 +136,18 @@ func validateBareCrawlDepth(bare, dirOut bool, depth int) *cliError {
 	return newCLIError(exitcode.UsageError, "--bare requires --depth 0 -- crawling deeper can discover more than one page, and --bare only ever prints a single value (use --out <dir> to write one file per page instead)")
 }
 
+func fileLines(data []byte) []string {
+	var lines []string
+	for line := range strings.SplitSeq(strings.TrimPrefix(string(data), "\ufeff"), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		lines = append(lines, line)
+	}
+	return lines
+}
+
 func resolveScrapeURLs(arg string) ([]string, *cliError) {
 	if utils.IsAbsoluteHTTPURL(arg) {
 		return []string{arg}, nil
@@ -145,11 +157,7 @@ func resolveScrapeURLs(arg string) ([]string, *cliError) {
 		return nil, newCLIError(exitcode.UsageError, "%v", err)
 	}
 	var urls []string
-	for line := range strings.SplitSeq(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
+	for _, line := range fileLines(data) {
 		if !utils.IsAbsoluteHTTPURL(line) {
 			return nil, newCLIError(exitcode.UsageError, "%s: not an absolute http/https URL: %q", arg, line)
 		}
@@ -177,19 +185,11 @@ func resolveQueries(flagValues []string, file string) ([]string, *cliError) {
 	if err != nil {
 		return nil, newCLIError(exitcode.UsageError, "%v", err)
 	}
-	fromFile := 0
-	for line := range strings.SplitSeq(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		queries = append(queries, line)
-		fromFile++
-	}
-	if fromFile == 0 {
+	lines := fileLines(data)
+	if len(lines) == 0 {
 		return nil, newCLIError(exitcode.UsageError, "%s: no queries found", file)
 	}
-	return queries, nil
+	return append(queries, lines...), nil
 }
 
 func validateQueryFlags(f *commonFlags) *cliError {
