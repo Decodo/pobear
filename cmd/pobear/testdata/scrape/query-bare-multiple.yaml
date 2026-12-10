@@ -1,0 +1,5 @@
+args: scrape --query a --query b --provider decodo --template google_search --bare
+stdout: ""
+stderr: |
+    pobear: --bare requires exactly one query to be targeted, got 2
+exit: 3

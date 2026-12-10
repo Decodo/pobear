@@ -22,6 +22,7 @@ type CrawlInput struct {
 
 type Input struct {
 	URLs                []string
+	Queries             []string
 	Crawl               *CrawlInput
 	FetchUse            string
 	Ladder              bool
@@ -68,6 +69,9 @@ func Build(in Input) (*jobspec.Spec, error) {
 }
 
 func buildSourceDoc(in Input) map[string]any {
+	if len(in.Queries) > 0 {
+		return map[string]any{"queries": in.Queries}
+	}
 	if in.Crawl == nil {
 		return map[string]any{"urls": in.URLs}
 	}
@@ -192,8 +196,9 @@ type minimalSpec struct {
 }
 
 type minimalSource struct {
-	URLs  []string            `json:"urls,omitempty"`
-	Crawl *minimalCrawlSource `json:"crawl,omitempty"`
+	URLs    []string            `json:"urls,omitempty"`
+	Queries []string            `json:"queries,omitempty"`
+	Crawl   *minimalCrawlSource `json:"crawl,omitempty"`
 }
 
 type minimalCrawlSource struct {
@@ -256,7 +261,7 @@ func minimalSourceFrom(r, d jobspec.Source) minimalSource {
 	if r.Crawl != nil {
 		return minimalSource{Crawl: minimalCrawlFrom(r.Crawl, d.Crawl)}
 	}
-	return minimalSource{URLs: r.URLs}
+	return minimalSource{URLs: r.URLs, Queries: r.Queries}
 }
 
 func minimalCrawlFrom(r, d *jobspec.CrawlSource) *minimalCrawlSource {

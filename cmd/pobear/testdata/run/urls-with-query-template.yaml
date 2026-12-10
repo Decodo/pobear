@@ -1,0 +1,22 @@
+args: run -
+stdin: |
+    version: 1
+    source: {urls: [https://example.com]}
+    fetch: {use: provider, name: acme, template: search}
+stdout: ""
+stderr: |
+    pobear: spec: `source.urls` needs a provider template whose `input` is `url`; acme template `search` takes `query`
+exit: 3
+providers:
+    acme.yaml: |
+        name: acme
+        endpoint: https://api.acme.test/scrape
+        auth: {type: bearer, credential: token}
+        templates:
+          - name: page
+            default: true
+            request: {body: {url: "{{ .URL }}"}}
+          - name: search
+            input: query
+            request: {body: {q: "{{ .Query }}"}}
+        response: {body: "$.html"}

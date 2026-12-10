@@ -4,4 +4,4 @@ input: |
   fetch: {use: local}
 wantErr: true
 wantField: source
-wantMessage: "`source` must set exactly one of `urls` or `crawl`, but both are set"
+wantMessage: "`source` must set exactly one of `urls`, `queries` or `crawl`, got `urls` and `crawl`"

@@ -1,0 +1,22 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  response: {body: "$.html"}
+  input: query
+  request: {body: {q: "{{ .Query }}"}}
+wantErr: false
+wantManifest:
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  method: POST
+  input: query
+  auth:
+    type: bearer
+    credential: token
+  response:
+    body: "$.html"
+  errors: []
+  options: []
+  request:
+    body: {q: "{{ .Query }}"}

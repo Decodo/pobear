@@ -126,11 +126,13 @@ type SchemaOption struct {
 type SchemaTemplate struct {
 	Name    string         `json:"name"`
 	Default bool           `json:"default,omitempty"`
+	Input   string         `json:"input"`
 	Options []SchemaOption `json:"options"`
 }
 
 type Schema struct {
 	Name      string           `json:"name"`
+	Input     string           `json:"input,omitempty"`
 	Templates []SchemaTemplate `json:"templates,omitempty"`
 	Options   []SchemaOption   `json:"options,omitempty"`
 }
@@ -140,10 +142,11 @@ func BuildSchema(m *provider.Manifest) Schema {
 	if len(m.Templates) > 0 {
 		s.Templates = make([]SchemaTemplate, len(m.Templates))
 		for i, t := range m.Templates {
-			s.Templates[i] = SchemaTemplate{Name: t.Name, Default: t.Default, Options: buildSchemaOptions(t.Options)}
+			s.Templates[i] = SchemaTemplate{Name: t.Name, Default: t.Default, Input: provider.ResolvedInput(t.Input), Options: buildSchemaOptions(t.Options)}
 		}
 		return s
 	}
+	s.Input = provider.ResolvedInput(m.Input)
 	s.Options = buildSchemaOptions(m.Options)
 	return s
 }

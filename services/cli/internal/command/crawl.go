@@ -89,7 +89,7 @@ func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Pro
 	var warnings []string
 	if f.provider != "" {
 		var perr *cliError
-		fetchOptions, warnings, perr = resolveProviderOptions(providers, credentialsPath, f.provider, f.template, opts, !f.printSpec && !f.printSpecVerbose)
+		fetchOptions, warnings, perr = resolveProviderOptions(providers, credentialsPath, f.provider, f.template, crawlSeeds, opts, !f.printSpec && !f.printSpecVerbose)
 		if perr != nil {
 			return 0, perr
 		}

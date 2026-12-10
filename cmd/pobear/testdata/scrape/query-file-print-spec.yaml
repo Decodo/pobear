@@ -1,0 +1,25 @@
+args: scrape --provider decodo --template google_search --query first --query-file queries.txt --print-spec
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "queries": [
+          "first",
+          "iphone 15",
+          "best headphones"
+        ]
+      },
+      "fetch": {
+        "use": "provider",
+        "name": "decodo",
+        "template": "google_search"
+      }
+    }
+stderr: ""
+exit: 0
+files:
+    queries.txt: |
+        # one search per line
+        iphone 15
+
+          best headphones  

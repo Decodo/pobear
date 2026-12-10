@@ -466,3 +466,23 @@ func TestScrapeFailureCarriesReason(t *testing.T) {
 		})
 	}
 }
+
+func TestScrapeQueryItemCarriesQueryNotURL(t *testing.T) {
+	fetcher := &fakeFetcher{result: &tiers.Result{Status: 200, Body: []byte("<p>results</p>"), Tier: "provider"}}
+	sinker := &fakeSinker{}
+
+	s := workers.NewScrape(fetcher, &fakeStager{}, sinker, &fakeLinkExtractor{})
+	spec := &jobspec.Spec{Source: jobspec.Source{Queries: []string{"iphone 15"}}, Fetch: jobspec.Fetch{Use: "provider", Name: "acme"}}
+	_, _, kind, err := s.Run(context.Background(), spec, "iphone 15", "", 0, nil)
+
+	if err != nil || kind != "" {
+		t.Fatalf("Run = kind %q, err %v; want success", kind, err)
+	}
+	if fetcher.gotURL != "iphone 15" {
+		t.Errorf("fetcher got %q, want the query", fetcher.gotURL)
+	}
+	got := sinker.gotItem
+	if got.Query != "iphone 15" || got.URL != "" || got.FinalURL != "" {
+		t.Errorf("Query/URL/FinalURL = %q/%q/%q, want %q/empty/empty", got.Query, got.URL, got.FinalURL, "iphone 15")
+	}
+}

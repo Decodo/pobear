@@ -1,0 +1,32 @@
+width=100 height=30 cursor=0 localConfigured=1 proxyURL=http://p.test providerName=decodo templateName=google_search queryInput=1 extract=bare cssFields=
+---
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                            __         __                                           
+                                           (  \_______/  )                                          
+                                           /   •     •   \                                          
+                                          |      (ᴥ)      |                                         
+                                           \   <°)))><   /                                          
+                                            \____/_\____/                                           
+                                                                                                    
+       ┌─ Scrape ─────────────────────────────────────────────────────── esc: back to menu ─┐       
+       │                                                                                    │       
+       │› Query          (one per line)                                                     │       
+       │  Provider       ✓ decodo / google_search (enter to configure)                      │       
+       │  Extract        bare           (the fetched body, no envelope)                     │       
+       │  Concurrency    8                                                                  │       
+       │  Retries        3                                                                  │       
+       │  [ Save as job.yaml ]                                                              │       
+       │  [ Run ]                                                                           │       
+       │                                                                                    │       
+       └────────────────────────────────────────────────────────────────────────────────────┘       
+       ↑/↓ move   enter edit   esc back                                                             
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    
+                                                                                                    

@@ -11,7 +11,7 @@ import (
 )
 
 type Fetcher interface {
-	Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*tiers.Result, fault.Kind, error)
+	Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (*tiers.Result, fault.Kind, error)
 }
 
 type Stager interface {
@@ -39,8 +39,8 @@ func NewScrape(f Fetcher, st Stager, sk Sinker, le LinkExtractor) *Scrape {
 	return &Scrape{fetcher: f, stager: st, sinker: sk, links: le}
 }
 
-func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, url, parentURL string, depth int, gate EmitGate) (links []string, blockedReason string, kind fault.Kind, err error) {
-	result, fetchKind, fetchErr := s.fetcher.Fetch(ctx, spec.Fetch, url)
+func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, target, parentURL string, depth int, gate EmitGate) (links []string, blockedReason string, kind fault.Kind, err error) {
+	result, fetchKind, fetchErr := s.fetcher.Fetch(ctx, spec.Fetch, target)
 	if errors.Is(fetchErr, tiers.ErrRedirectBlocked) {
 		return nil, tiers.ErrRedirectBlocked.Error(), "", nil
 	}
@@ -51,7 +51,7 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, url, parentURL str
 		return nil, "", fetchKind, fetchErr
 	}
 
-	if gate != nil && result.FinalURL != url {
+	if gate != nil && result.FinalURL != target {
 		if reason, blocked := gate(result.FinalURL); blocked {
 			return nil, reason, "", nil
 		}
@@ -63,13 +63,17 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, url, parentURL str
 	}
 
 	item := sinks.Item{
-		URL:       url,
 		FinalURL:  result.FinalURL,
 		ParentURL: parentURL,
 		Status:    result.Status,
 		Depth:     depth,
 		Data:      data,
 		Tier:      result.Tier,
+	}
+	if len(spec.Source.Queries) > 0 {
+		item.Query = target
+	} else {
+		item.URL = target
 	}
 	item.BlockReason, item.Attempts = attemptsOutput(result.Attempts)
 	if len(spec.Stages) == 0 || spec.Sink.Body {

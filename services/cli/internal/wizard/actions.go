@@ -18,10 +18,13 @@ import (
 
 const savedJobFilename = "job.yaml"
 
-func resolveProviderOptions(fc fetchConfig, providersDir string) (templateName string, options map[string]any, err error) {
+func resolveProviderOptions(fc fetchConfig, providersDir string, urlTemplatesOnly bool) (templateName string, options map[string]any, err error) {
 	manifests, err := providerator.New(providersDir).Load()
 	if err != nil {
 		return "", nil, err
+	}
+	if urlTemplatesOnly {
+		manifests = urlInputManifests(manifests)
 	}
 	m, ok := providerator.Lookup(manifests, fc.providerName)
 	if !ok {
@@ -33,7 +36,17 @@ func resolveProviderOptions(fc fetchConfig, providersDir string) (templateName s
 	if err != nil {
 		return "", nil, err
 	}
-	options, err = providerator.ValidateOptions(declared, fc.providerOptions)
+	hasDefault := make(map[string]bool, len(declared))
+	for _, o := range declared {
+		hasDefault[o.Name] = o.Default != nil
+	}
+	set := make(map[string]string, len(fc.providerOptions))
+	for name, value := range fc.providerOptions {
+		if value != "" || hasDefault[name] {
+			set[name] = value
+		}
+	}
+	options, err = providerator.ValidateOptions(declared, set)
 	if err != nil {
 		return "", nil, err
 	}
@@ -81,7 +94,7 @@ func buildStages(c extractConfig) []jobspec.Stage {
 }
 
 type resultRow struct {
-	url    string
+	target string
 	status string
 	detail string
 	raw    map[string]any
@@ -92,6 +105,7 @@ type resultRow struct {
 
 type sinkItem struct {
 	URL      string         `json:"url"`
+	Query    string         `json:"query"`
 	FinalURL string         `json:"finalUrl"`
 	Status   int            `json:"status"`
 	Body     *string        `json:"body"`
@@ -108,7 +122,7 @@ func parseSinkItems(buf []byte) map[string]sinkItem {
 		if err := dec.Decode(&item); err != nil {
 			break
 		}
-		items[item.URL] = item
+		items[item.URL+item.Query] = item
 	}
 	return items
 }
@@ -144,13 +158,17 @@ func bodyPreview(body string) string {
 func buildResultRows(items []jobresult.Item, sinkItems map[string]sinkItem, bare bool) []resultRow {
 	rows := make([]resultRow, len(items))
 	for i, item := range items {
-		row := resultRow{url: item.URL, bare: bare}
-		raw := map[string]any{"url": item.URL}
+		target, subjectKey := item.URL, "url"
+		if item.Query != "" {
+			target, subjectKey = item.Query, "query"
+		}
+		row := resultRow{target: target, bare: bare}
+		raw := map[string]any{subjectKey: target}
 		switch item.Outcome {
 		case jobresult.Succeeded:
 			row.status = "✓"
 			raw["outcome"] = "succeeded"
-			if si, ok := sinkItems[item.URL]; ok {
+			if si, ok := sinkItems[target]; ok {
 				row.status = fmt.Sprintf("✓ %d", si.Status)
 				row.detail = summarizeData(si.Data)
 				if row.detail == "" && si.Body != nil {
@@ -159,7 +177,9 @@ func buildResultRows(items []jobresult.Item, sinkItems map[string]sinkItem, bare
 				if si.Tier != "" && row.detail != "" {
 					row.detail = "(" + si.Tier + ") " + row.detail
 				}
-				raw["finalUrl"] = si.FinalURL
+				if si.FinalURL != "" {
+					raw["finalUrl"] = si.FinalURL
+				}
 				raw["status"] = si.Status
 				raw["depth"] = si.Depth
 				if si.Body != nil {
@@ -226,7 +246,7 @@ func doWriteItem(row resultRow) string {
 	if err != nil {
 		return "✗ " + err.Error()
 	}
-	name := sanitizeFilename(row.url) + ".json"
+	name := sanitizeFilename(row.target) + ".json"
 	if err := os.WriteFile(name, data, 0o600); err != nil {
 		return "✗ " + err.Error()
 	}
@@ -242,7 +262,7 @@ func doWriteAllItems(rows []resultRow) string {
 		if err != nil {
 			return "✗ " + err.Error()
 		}
-		name := fmt.Sprintf("%03d-%s.json", i+1, sanitizeFilename(row.url))
+		name := fmt.Sprintf("%03d-%s.json", i+1, sanitizeFilename(row.target))
 		if err := os.WriteFile(filepath.Join(resultsDirName, name), data, 0o600); err != nil {
 			return "✗ " + err.Error()
 		}

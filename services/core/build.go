@@ -43,6 +43,9 @@ func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (job.Result,
 	if err != nil {
 		return job.Result{}, err
 	}
+	if verr := checkTemplateInput(manifestLookup(manifests), spec); verr != nil {
+		return job.Result{}, verr
+	}
 
 	fetcher, err := e.createFetcher(manifests, spec)
 	if err != nil {

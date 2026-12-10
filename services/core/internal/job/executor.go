@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"strconv"
 	"sync"
 
 	"github.com/Decodo/pobear/pkg/fault"
@@ -12,7 +13,7 @@ import (
 )
 
 type ScrapeWorker interface {
-	Run(ctx context.Context, spec *jobspec.Spec, url, parentURL string, depth int, gate workers.EmitGate) (links []string, blockedReason string, kind fault.Kind, err error)
+	Run(ctx context.Context, spec *jobspec.Spec, target, parentURL string, depth int, gate workers.EmitGate) (links []string, blockedReason string, kind fault.Kind, err error)
 }
 
 type CrawlWorker interface {
@@ -50,15 +51,28 @@ func (e *Executor) Run(ctx context.Context, spec *jobspec.Spec) (result Result, 
 	p := pool.New(spec.Limits.Concurrency)
 	var mu sync.Mutex
 
-	for _, url := range spec.Source.URLs {
+	targets, isQuery := spec.Source.URLs, false
+	if len(spec.Source.Queries) > 0 {
+		targets, isQuery = spec.Source.Queries, true
+	}
+
+	for _, target := range targets {
 		p.Submit(func() {
-			_, _, kind, scrapeErr := e.scrape.Run(ctx, spec, url, "", 0, nil)
+			_, _, kind, scrapeErr := e.scrape.Run(ctx, spec, target, "", 0, nil)
+
+			item := jobresult.Item{URL: target}
+			subject := target
+			if isQuery {
+				item = jobresult.Item{Query: target}
+				subject = strconv.Quote(target)
+			}
 
 			mu.Lock()
 			defer mu.Unlock()
 			if scrapeErr == nil && kind == "" {
 				result.Succeeded++
-				result.Items = append(result.Items, jobresult.Item{URL: url, Outcome: jobresult.Succeeded})
+				item.Outcome = jobresult.Succeeded
+				result.Items = append(result.Items, item)
 				return
 			}
 			result.Failed++
@@ -68,9 +82,10 @@ func (e *Executor) Run(ctx context.Context, spec *jobspec.Spec) (result Result, 
 			}
 			if scrapeErr != nil {
 				errMsg = scrapeErr.Error()
-				result.Errors = append(result.Errors, fault.FormatFailure(url, kind, scrapeErr))
+				result.Errors = append(result.Errors, fault.FormatFailure(subject, kind, scrapeErr))
 			}
-			result.Items = append(result.Items, jobresult.Item{URL: url, Outcome: jobresult.Failed, Kind: kind, Err: errMsg})
+			item.Outcome, item.Kind, item.Err = jobresult.Failed, kind, errMsg
+			result.Items = append(result.Items, item)
 		})
 	}
 	p.Wait()

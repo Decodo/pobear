@@ -49,6 +49,9 @@ func printProviderHelp(w io.Writer, providers *providerator.Providerator, provid
 		if t.Default {
 			name += " (default)"
 		}
+		if t.Input == provider.InputQuery {
+			name += " (input: query, use --query)"
+		}
 		fmt.Fprintf(w, "  %s\n", name)
 		for _, o := range t.Options {
 			fmt.Fprintf(w, "    --opt %s\n", formatOptFlagLine(o))
@@ -93,9 +96,9 @@ func resolvedTemplateName(m *provider.Manifest, templateName string) (name strin
 	return "", true
 }
 
-func suggestTemplateFor(m *provider.Manifest, optName, excludeName string) (string, bool) {
+func suggestTemplateFor(m *provider.Manifest, optName, excludeName string, source itemSource) (string, bool) {
 	for _, t := range m.Templates {
-		if t.Name == excludeName {
+		if t.Name == excludeName || (t.Input == provider.InputQuery) != (source == scrapeQueries) {
 			continue
 		}
 		for _, opt := range t.Options {
@@ -124,7 +127,15 @@ func findUnknownOption(declared []provider.Option, opts map[string]string) (stri
 	return "", false
 }
 
-func resolveProviderOptions(providers *providerator.Providerator, credentialsPath, providerName, templateName string, opts map[string]string, requireCredential bool) (map[string]any, []string, *cliError) {
+type itemSource string
+
+const (
+	scrapeURLs    itemSource = "scrape-urls"
+	scrapeQueries itemSource = "scrape-queries"
+	crawlSeeds    itemSource = "crawl"
+)
+
+func resolveProviderOptions(providers *providerator.Providerator, credentialsPath, providerName, templateName string, source itemSource, opts map[string]string, requireCredential bool) (map[string]any, []string, *cliError) {
 	manifests, err := providers.Load()
 	if err != nil {
 		return nil, nil, newCLIError(exitcode.Fatal, "%v", err)
@@ -138,11 +149,14 @@ func resolveProviderOptions(providers *providerator.Providerator, credentialsPat
 	if rerr != nil {
 		return nil, nil, newCLIError(exitcode.UsageError, "%v", rerr)
 	}
+	if cerr := checkTemplateInput(m, templateName, source); cerr != nil {
+		return nil, nil, cerr
+	}
 
 	if badName, isBad := findUnknownOption(declared, opts); isBad {
 		resolvedName, hasTemplates := resolvedTemplateName(m, templateName)
 		if hasTemplates {
-			if suggestion, found := suggestTemplateFor(m, badName, resolvedName); found {
+			if suggestion, found := suggestTemplateFor(m, badName, resolvedName, source); found {
 				return nil, nil, newCLIError(exitcode.UsageError, "%s template %q has no option %q (did you mean --template %s?)", m.Name, resolvedName, badName, suggestion)
 			}
 		}
@@ -166,6 +180,44 @@ func resolveProviderOptions(providers *providerator.Providerator, credentialsPat
 
 	unset := provider.UnsetWarnedOptions(declared, validated)
 	return validated, unsetOptionWarnings(m, templateName, unset, optFlagHint), nil
+}
+
+func checkTemplateInput(m *provider.Manifest, templateName string, source itemSource) *cliError {
+	rt, err := provider.ResolveTemplate(m, templateName)
+	if err != nil {
+		return nil
+	}
+	takesQuery := rt.Input == provider.InputQuery
+	if takesQuery == (source == scrapeQueries) {
+		return nil
+	}
+
+	what := m.Name
+	if rt.Name != "" {
+		what = fmt.Sprintf("%s template %q", m.Name, rt.Name)
+	}
+	switch source {
+	case scrapeQueries:
+		msg := fmt.Sprintf("%s takes a URL, not --query", what)
+		if names := queryTemplateNames(m); len(names) > 0 {
+			msg += "; templates that take a query: " + strings.Join(names, ", ")
+		}
+		return newCLIError(exitcode.UsageError, "%s", msg)
+	case crawlSeeds:
+		return newCLIError(exitcode.UsageError, "%s takes a query; crawl only follows URLs", what)
+	default:
+		return newCLIError(exitcode.UsageError, "%s takes a query: pass --query instead of a URL", what)
+	}
+}
+
+func queryTemplateNames(m *provider.Manifest) []string {
+	var names []string
+	for _, t := range m.Templates {
+		if t.Input == provider.InputQuery {
+			names = append(names, t.Name)
+		}
+	}
+	return names
 }
 
 func optFlagHint(name string) string {

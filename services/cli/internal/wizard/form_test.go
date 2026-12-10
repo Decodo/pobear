@@ -2,6 +2,7 @@ package wizard
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
@@ -915,5 +916,112 @@ func TestNumberFieldIsHandEditable(t *testing.T) {
 
 	if got := updated.value(); got != "16" {
 		t.Fatalf("value after backspace + typing = %q, want \"16\"", got)
+	}
+}
+
+func TestComputeFieldsQueryInputShowsOnlyTheProviderTier(t *testing.T) {
+	s := newFormState()
+	s.queryInput = true
+	s.localConfigured = true
+	s.proxyURL = "http://p.test"
+
+	fields := computeFields(s)
+
+	want := []string{"url", "providerTier", "extract", "concurrency", "retries", "saveAction", "runAction"}
+	if got := fieldNames(fields); !slices.Equal(got, want) {
+		t.Fatalf("fields = %v, want %v", got, want)
+	}
+	if fields[0].label != "Query" {
+		t.Errorf("text area label = %q, want Query", fields[0].label)
+	}
+}
+
+func TestTemplateTakesQuery(t *testing.T) {
+	manifests := loadTestManifests(t, "acme", queryTemplatesManifest)
+
+	tests := []struct {
+		name string
+		fc   fetchConfig
+		want bool
+	}{
+		{name: "no provider", fc: fetchConfig{}, want: false},
+		{name: "unknown provider", fc: fetchConfig{providerName: "bogus"}, want: false},
+		{name: "default template takes a URL", fc: fetchConfig{providerName: "acme"}, want: false},
+		{name: "query template", fc: fetchConfig{providerName: "acme", templateName: "search"}, want: true},
+		{name: "unknown template", fc: fetchConfig{providerName: "acme", templateName: "bogus"}, want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := templateTakesQuery(manifests, tt.fc); got != tt.want {
+				t.Errorf("templateTakesQuery(%+v) = %v, want %v", tt.fc, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestScrapeFormRebuildFollowsTheTemplatesInput(t *testing.T) {
+	f := newScrapeForm(loadTestManifests(t, "acme", queryTemplatesManifest), t.Context(), "", "")
+	f.state.providerName = "acme"
+	f.state.templateName = "search"
+	f.rebuild()
+	if !f.state.queryInput || f.fields[0].label != "Query" {
+		t.Fatalf("after picking the query template: queryInput = %v, label = %q, want true, Query", f.state.queryInput, f.fields[0].label)
+	}
+
+	f.state.templateName = "page"
+	f.rebuild()
+	if f.state.queryInput || f.fields[0].label != "URL" {
+		t.Fatalf("after switching back: queryInput = %v, label = %q, want false, URL", f.state.queryInput, f.fields[0].label)
+	}
+}
+
+func TestURLInputManifests(t *testing.T) {
+	urlOnly := &provider.Manifest{Name: "flat-url"}
+	queryOnly := &provider.Manifest{Name: "flat-query", Input: provider.InputQuery}
+	allURL := &provider.Manifest{Name: "all-url", Templates: []provider.Template{{Name: "a"}, {Name: "b"}}}
+	allQuery := &provider.Manifest{Name: "all-query", Templates: []provider.Template{{Name: "q", Input: provider.InputQuery}}}
+	mixed := &provider.Manifest{Name: "mixed", Templates: []provider.Template{
+		{Name: "search", Default: true, Input: provider.InputQuery},
+		{Name: "page"},
+		{Name: "product", Input: provider.InputQuery},
+		{Name: "google"},
+	}}
+
+	got := urlInputManifests([]*provider.Manifest{urlOnly, queryOnly, allURL, allQuery, mixed})
+
+	if names := manifestNames(got); !slices.Equal(names, []string{"flat-url", "all-url", "mixed"}) {
+		t.Fatalf("manifests = %v, want [flat-url all-url mixed]", names)
+	}
+	if got[0] != urlOnly || got[1] != allURL {
+		t.Errorf("manifests with nothing to drop should be passed through as they are")
+	}
+	var kept []string
+	for _, tmpl := range got[2].Templates {
+		kept = append(kept, tmpl.Name)
+	}
+	if !slices.Equal(kept, []string{"page", "google"}) {
+		t.Errorf("mixed templates = %v, want [page google]", kept)
+	}
+	if len(mixed.Templates) != 4 || mixed.Templates[0].Name != "search" {
+		t.Errorf("the original manifest was modified: %+v", mixed.Templates)
+	}
+	if effectiveTemplateName(got[2], "") != "page" {
+		t.Errorf("default after dropping the query default = %q, want page", effectiveTemplateName(got[2], ""))
+	}
+}
+
+func TestCrawlFormProviderScreenListsOnlyURLTemplates(t *testing.T) {
+	f := newCrawlForm(loadTestManifests(t, "acme", queryTemplatesManifest), t.Context(), "", "")
+	f.state.providerName = "acme"
+
+	fields := tierScreenFields("provider", f.state.fetchConfig, f.providerManifests)
+
+	for _, fld := range fields {
+		if fld.name == "template" {
+			t.Fatalf("got a Template field with options %v, want none: acme has only one template that takes a URL", fld.options)
+		}
+	}
+	if _, ok := findField(fields, "opt.geo"); !ok {
+		t.Errorf("fields = %v, want the page template's geo option", fieldNames(fields))
 	}
 }

@@ -41,7 +41,7 @@ func newCrawlFormState() crawlFormState {
 
 func computeCrawlFields(s crawlFormState) []field {
 	fields := []field{textField("startingURL", "Starting URL", "", s.startingURL)}
-	fields = append(fields, fetchTierRows(s.fetchConfig)...)
+	fields = append(fields, fetchTierRows(s.fetchConfig, false)...)
 	fields = append(fields,
 		numberField("depth", "Depth", "(0 = seeds only)", s.depth, 0, nil),
 		numberField("maxPages", "Max pages", "(stop after this many pages)", s.maxPages, 1, nil),
@@ -76,7 +76,7 @@ type crawlForm struct {
 func newCrawlForm(providerManifests []*provider.Manifest, ctx context.Context, providersDir, credentialsPath string) *crawlForm {
 	f := &crawlForm{
 		state:             newCrawlFormState(),
-		providerManifests: providerManifests,
+		providerManifests: urlInputManifests(providerManifests),
 		ctx:               ctx,
 		providersDir:      providersDir,
 		credentialsPath:   credentialsPath,

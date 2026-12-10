@@ -155,3 +155,36 @@ func TestDoCrawlRunAgainstLocalServer(t *testing.T) {
 		t.Fatalf("doCrawlRun rows = %v, want exactly 1 row", rows)
 	}
 }
+
+const queryDefaultManifest = `
+name: acme
+endpoint: https://api.acme.test/scrape
+auth: {type: bearer, credential: token}
+templates:
+  - name: search
+    default: true
+    input: query
+    options: []
+    request: {body: {query: "{{ .Query }}"}}
+  - name: page
+    options: []
+    request: {body: {url: "{{ .URL }}"}}
+  - name: google
+    options: []
+    request: {body: {url: "{{ .URL }}"}}
+response: {body: "$.html"}
+`
+
+func TestBuildCrawlJobSpecSkipsAQueryDefaultTemplate(t *testing.T) {
+	s := newCrawlFormState()
+	s.startingURL = "https://example.com"
+	s.providerName = "acme"
+
+	spec, err := buildCrawlJobSpec(s, writeManifest(t, "acme", queryDefaultManifest))
+	if err != nil {
+		t.Fatalf("buildCrawlJobSpec: %v", err)
+	}
+	if spec.Fetch.Template != "page" {
+		t.Errorf("Fetch.Template = %q, want page (the first template that takes a URL, as the crawl form shows)", spec.Fetch.Template)
+	}
+}

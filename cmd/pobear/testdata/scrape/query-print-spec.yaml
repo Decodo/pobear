@@ -1,0 +1,18 @@
+args: scrape --provider decodo --template walmart_product --query 5253396052 --query 00123 --print-spec
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "queries": [
+          "5253396052",
+          "00123"
+        ]
+      },
+      "fetch": {
+        "use": "provider",
+        "name": "decodo",
+        "template": "walmart_product"
+      }
+    }
+stderr: ""
+exit: 0

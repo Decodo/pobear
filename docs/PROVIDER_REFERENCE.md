@@ -27,6 +27,7 @@ errors: []
 | `name` | yes | §2 |
 | `endpoint` | yes | §3 |
 | `method` | no (default `POST`) | §4 |
+| `input` | no (default `url`); like `options`/`request`, never set together with `templates` | §8 |
 | `auth` | yes | §5 |
 | `headers` | no | §5a |
 | `options` | no (default `[]`) | §6 |
@@ -163,9 +164,12 @@ since an empty value is dropped from the request (§7), the provider receives no
 value at all.
 
 `render` and `geo` are not special-cased by the engine — Decodo's manifest declares
-them exactly like `device` above. Its `geo` has `default: us` and `warnIfUnset: true`
+them exactly like `device` above. Its `geo` has a US `default` and `warnIfUnset: true`
 on every template that takes one, set by the generator (`decodogen`), so a job
-without a `geo` asks for US results and says so. `--render`/`--geo` on the CLI are sugar for the
+without a `geo` asks for US results and says so. The value follows the format each
+target family accepts: `us` for most, the ZIP code `"10001"` for Amazon targets
+(Amazon wants a ZIP code when the country matches the `.com` domain, and rejects
+`us`), and `"United States"` for Bing. `--render`/`--geo` on the CLI are sugar for the
 generic `--opt render=true --opt geo=us`; a manifest that omits an option simply
 doesn't support it, and asking for it anyway is rejected the same way an
 out-of-range value is (§12). A provider whose API names the param differently can
@@ -198,18 +202,35 @@ of `templates` (§11).
 ## 8. Template variables
 
 Exactly two things are available inside a `request.body`/`request.query` string
-template — nothing else about the job (no headers, no credentials, no other item
-fields):
+template — the item itself, and the options — nothing else about the job (no
+headers, no credentials, no other item fields):
 
 | Variable | Type | Meaning |
 |---|---|---|
-| `.URL` | string | the item's URL |
-| `.Options.<name>` | per that option's declared `type` | one entry per option this manifest declared (§6); a `bool` renders as `true`/`false`, an `int` as its decimal value |
+| `.URL` | string | the item's URL; only in a request whose `input` is `url` |
+| `.Query` | string | the item's query (a search term, a product ID, whatever the API takes); only in a request whose `input` is `query` |
+| `.Options.<name>` | per that option's declared `type` | one entry per option this manifest declared (§6); a `bool` renders as `true`/`false`, an `int` as its decimal value. For a name that isn't a Go identifier (`360`), write `index .Options "360"` |
+
+**`input`** says which kind of item the request takes: `url` (the default) or
+`query`. It's declared on the manifest (single implicit mode) or on each entry of
+`templates` (§11). A `url` request runs for `source.urls`/`source.crawl` items, a
+`query` request for `source.queries` items (`JOB_SPEC_REFERENCE.md` §3). Which API
+field the value goes into is the manifest's business: a product-ID endpoint is a
+`query` request that sends `product_id: "{{ .Query }}"`. A template that uses the
+other request kind's variable (`.URL` in a `query` request, `.Query` in a `url`
+one) is rejected when the manifest loads (§12), since it would always render
+empty.
 
 ```gotemplate
 js: "{{ if .Options.render }}true{{ end }}"
 device: "{{ .Options.device }}"
 ```
+
+A `request.body` value that is nothing but one option reference —
+`"{{ .Options.page_count }}"`, or `'{{ index .Options "360" }}'` — is sent with that
+option's own type, so an `int` goes out as a JSON number and a `bool` as a JSON
+bool. Any other template (text around the reference, a conditional, `.URL`,
+`.Query`) renders to a string.
 
 ---
 
@@ -292,7 +313,7 @@ you send it — Oxylabs/Decodo's `source: universal` vs. `source: amazon_product
 or SerpApi's `engine: google` vs. `engine: amazon`. Others expose a genuinely
 different endpoint per site or data type instead (ScraperAPI's dedicated Amazon,
 Google, and Walmart paths). `templates` covers both shapes: a named list of modes,
-each with its own `options` (§6) and `request` (§7), and each free to override
+each with its own `options` (§6), `request` (§7) and `input` (§8), and each free to override
 this manifest's `endpoint`/`method` or inherit them unchanged.
 
 ```yaml
@@ -315,6 +336,7 @@ templates:
 
   - name: amazon_product
     endpoint: https://api.acme.test/v1/amazon   # overrides this manifest's endpoint
+    input: query                                # takes a product ID, not a URL (§8)
     options:
       - name: domain
         type: enum
@@ -322,7 +344,7 @@ templates:
         default: com
     request:
       body:
-        query: "{{ .URL }}"
+        query: "{{ .Query }}"
         domain: "{{ .Options.domain }}"
 ```
 
@@ -332,6 +354,7 @@ templates:
 | `default` | `bool` | no | at most one template may set this `true` |
 | `endpoint` | string | no | overrides this manifest's `endpoint` (§3) for this template only; same absolute-URL rule |
 | `method` | string | no | overrides this manifest's `method` (§4) for this template only |
+| `input` | `url` \| `query` | no (default `url`) | which kind of item this template takes (§8) |
 | `options` | list | no | same shape and rules as §6, scoped to this template |
 | `request` | object | yes | same shape and rules as §7, scoped to this template |
 
@@ -364,13 +387,16 @@ and already trusts:
   `enum` has a non-empty `values` and an in-range `default` if set; `string.pattern`
   compiles as a regex; `int.min <= int.max`; `warnIfUnset` is a bool.
 - `request.body`/`request.query` template syntax is valid Go template syntax.
+- `input` (top-level or per template) is `url` or `query`; a request template
+  never uses the other kind's variable (`.URL` when `input` is `query`, `.Query`
+  when it's `url`) (§8).
 - `request.body`/`request.query` values are JSON-encodable and non-null.
 - `request.query` values are scalars (no lists/maps).
 - `response.status`/`response.body`/`response.finalUrl` are valid JSONPath syntax.
 - `response.body` is present.
 - `errors[].kind` is one of the seven fetch-outcome kinds (§10); `errors[].status`
   is a real HTTP status.
-- `templates` and top-level `options`/`request` are never both set.
+- `templates` and top-level `options`/`request`/`input` are never both set.
 - `templates` (if set): at least one entry; names unique; at most one
   `default: true`; each entry's `endpoint` (if set) is an absolute `http`/`https`
   URL; each entry's `options`/`request` follow the same rules as §6/§7.
@@ -386,9 +412,15 @@ manifest and the field — it never partially loads.
 Decodo ships embedded in the `pobear` binary itself — it's available with no
 setup beyond `pobear auth decodo`. Its manifest is generated, not hand-written:
 `go generate ./providers` fetches the latest Decodo target schema and emits one template per target
-that takes a `url`. Targets keyed on a query, prompt or product ID are omitted,
-since every pobear item is a URL, as are targets pobear deliberately doesn't offer
-(currently Reddit's). Parameters that are async-only (`callback_url`),
+that takes a `url`, a `query` or a `product_id`. A `query` or `product_id` target
+gets `input: query` (§8) and sends the item as that param, so a search term and a
+product ID are both passed as a query (`--query` on the CLI). Targets keyed on a
+prompt are omitted (they only work asynchronously), as are targets pobear
+deliberately doesn't offer (currently Reddit's). An option whose name isn't a Go
+identifier (`youtube_search`'s `360`, `3d`, `4k`) is referenced as
+`{{ index .Options "360" }}`, which keeps its type the same way `{{ .Options.x }}`
+does (§8). A `geo` default comes from the target's `group` in the schema (§6).
+Parameters that are async-only (`callback_url`),
 change the response shape (`markdown`, `xhr`), or aren't scalars (`cookies`,
 `headers`, …) are not exposed as options. It targets the Web Data API
 (`data.decodo.com`, `bearer` auth with an API key).

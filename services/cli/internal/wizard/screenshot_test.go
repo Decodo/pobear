@@ -146,6 +146,12 @@ func readFormScreenshot(t *testing.T, path string) (width, height, cursor int, s
 	if v, ok := tokens["providerName"]; ok {
 		state.providerName = v
 	}
+	if v, ok := tokens["templateName"]; ok {
+		state.templateName = v
+	}
+	if tokens["queryInput"] == "1" {
+		state.queryInput = true
+	}
 	if v, ok := tokens["extract"]; ok {
 		state.extract = strings.ReplaceAll(v, "_", " ")
 	}
@@ -182,8 +188,12 @@ func writeFormScreenshot(t *testing.T, path string, width, height, cursor int, s
 	if state.localConfigured {
 		localConfigured = "1"
 	}
-	header := fmt.Sprintf("width=%d height=%d cursor=%d localConfigured=%s proxyURL=%s providerName=%s extract=%s cssFields=%s",
-		width, height, cursor, localConfigured, state.proxyURL, state.providerName, strings.ReplaceAll(state.extract, " ", "_"), encodeCSSFields(state.cssFields))
+	queryInput := "0"
+	if state.queryInput {
+		queryInput = "1"
+	}
+	header := fmt.Sprintf("width=%d height=%d cursor=%d localConfigured=%s proxyURL=%s providerName=%s templateName=%s queryInput=%s extract=%s cssFields=%s",
+		width, height, cursor, localConfigured, state.proxyURL, state.providerName, state.templateName, queryInput, strings.ReplaceAll(state.extract, " ", "_"), encodeCSSFields(state.cssFields))
 	writeScreenshotFile(t, path, header, view)
 }
 
@@ -293,7 +303,7 @@ func sampleResultRows(n int) []resultRow {
 	rows := make([]resultRow, n)
 	for i := range rows {
 		rows[i] = resultRow{
-			url:    fmt.Sprintf("https://a.test/page%d", i),
+			target: fmt.Sprintf("https://a.test/page%d", i),
 			status: "✓ 200",
 			detail: "markdown: # hello",
 		}
@@ -304,7 +314,7 @@ func sampleResultRows(n int) []resultRow {
 func sampleEscalatableResultRows(n int) []resultRow {
 	rows := sampleResultRows(n)
 	rows[0] = resultRow{
-		url:    rows[0].url,
+		target: rows[0].target,
 		status: "✗",
 		detail: "blocked by target site",
 		kind:   fault.Blocked,
@@ -383,7 +393,7 @@ func sampleItemRow(kind string) resultRow {
 	switch kind {
 	case "long":
 		return resultRow{
-			url: "https://a.test",
+			target: "https://a.test",
 			raw: map[string]any{
 				"url":    "https://a.test",
 				"status": 200,
@@ -395,10 +405,10 @@ func sampleItemRow(kind string) resultRow {
 		for i := range 30 {
 			data[fmt.Sprintf("field%02d", i)] = i
 		}
-		return resultRow{url: "https://a.test", raw: data}
+		return resultRow{target: "https://a.test", raw: data}
 	}
 	return resultRow{
-		url: "https://a.test",
+		target: "https://a.test",
 		raw: map[string]any{
 			"url":    "https://a.test",
 			"status": 200,

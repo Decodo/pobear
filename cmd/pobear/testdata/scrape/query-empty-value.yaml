@@ -1,0 +1,5 @@
+args: scrape --query= --provider decodo --template google_search
+stdout: ""
+stderr: |
+    pobear: --query needs a non-empty value
+exit: 3

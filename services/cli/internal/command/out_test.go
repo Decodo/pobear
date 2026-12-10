@@ -65,16 +65,84 @@ func TestExtractRawValue(t *testing.T) {
 	}
 }
 
-func TestURLFromFailureLine(t *testing.T) {
-	cases := map[string]string{
-		"https://a.test [http]: tiers: http status 404": "https://a.test",
-		"https://a.test: connection refused":            "https://a.test",
-		"https://a.test":                                "https://a.test",
+func TestSubjectFromFailureLine(t *testing.T) {
+	tests := []struct {
+		line      string
+		wantURL   string
+		wantQuery string
+	}{
+		{line: "https://a.test [http]: tiers: http status 404", wantURL: "https://a.test"},
+		{line: "https://a.test: connection refused", wantURL: "https://a.test"},
+		{line: "https://a.test", wantURL: "https://a.test"},
+		{line: `"iphone 15" [http: status-500]: tiers: provider status 500`, wantQuery: "iphone 15"},
+		{line: `"say \"hi\" now": tiers: timeout`, wantQuery: `say "hi" now`},
+		{line: `"5253396052"`, wantQuery: "5253396052"},
+		{line: `"unterminated [provider]: boom`, wantURL: `"unterminated`},
 	}
-	for line, want := range cases {
-		if got := urlFromFailureLine(line); got != want {
-			t.Errorf("urlFromFailureLine(%q) = %q, want %q", line, got, want)
+	for _, tt := range tests {
+		url, query := subjectFromFailureLine(tt.line)
+		if url != tt.wantURL || query != tt.wantQuery {
+			t.Errorf("subjectFromFailureLine(%q) = (%q, %q), want (%q, %q)", tt.line, url, query, tt.wantURL, tt.wantQuery)
 		}
+	}
+}
+
+func TestWriteDirOutputsQueryItems(t *testing.T) {
+	tmpPath := filepath.Join(t.TempDir(), "out.ndjson")
+	content := `{"query":"iphone 15","status":200,"body":"<p>results</p>"}
+`
+	if err := os.WriteFile(tmpPath, []byte(content), 0o600); err != nil {
+		t.Fatalf("writing fixture: %v", err)
+	}
+	outDir := t.TempDir()
+	failureLine := `"best headphones" [http: status-500]: tiers: provider status 500`
+
+	entries, err := writeDirOutputs(tmpPath, outDir, false, "", []string{failureLine}, nil)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if err := writeDirIndex(outDir, entries); err != nil {
+		t.Fatalf("writeDirIndex: %v", err)
+	}
+
+	got, err := os.ReadFile(filepath.Join(outDir, "index.json")) //nolint:gosec // outDir is t.TempDir(), not user-controlled input
+	if err != nil {
+		t.Fatalf("reading index.json: %v", err)
+	}
+	want := `[
+  {
+    "query": "iphone 15",
+    "file": "0001.json",
+    "succeeded": true,
+    "status": 200
+  },
+  {
+    "query": "best headphones",
+    "succeeded": false,
+    "error": "\"best headphones\" [http: status-500]: tiers: provider status 500"
+  }
+]
+`
+	if string(got) != want {
+		t.Errorf("index.json =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestWriteDirOutputsBareQueryFieldErrorNamesTheQuery(t *testing.T) {
+	tmpPath := filepath.Join(t.TempDir(), "out.ndjson")
+	if err := os.WriteFile(tmpPath, []byte(`{"query":"iphone 15","status":200,"data":{}}`+"\n"), 0o600); err != nil {
+		t.Fatalf("writing fixture: %v", err)
+	}
+
+	entries, err := writeDirOutputs(tmpPath, t.TempDir(), true, "price", nil, nil)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if len(entries) != 1 || entries[0].Query != "iphone 15" || entries[0].URL != "" {
+		t.Fatalf("entries = %+v, want one entry with query iphone 15 and no url", entries)
+	}
+	if want := `"iphone 15": --bare: field "price" was not produced`; entries[0].Error != want {
+		t.Errorf("Error = %q, want %q", entries[0].Error, want)
 	}
 }
 

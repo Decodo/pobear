@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -31,6 +32,8 @@ var skipTargets = map[string]bool{
 var skipParams = map[string]bool{
 	"target":                  true,
 	"url":                     true,
+	"query":                   true,
+	"product_id":              true,
 	"callback_url":            true,
 	"markdown":                true,
 	"xhr":                     true,
@@ -46,6 +49,11 @@ var optionDefaults = map[string]string{
 	"geo":        "us",
 }
 
+var groupOptionDefaults = map[string]map[string]string{
+	"Amazon": {"geo": "10001"},
+	"Bing":   {"geo": "United States"},
+}
+
 var warnIfUnset = map[string]bool{
 	"geo": true,
 }
@@ -59,6 +67,7 @@ type ir struct {
 	APIs    struct {
 		WebScrapingAPI struct {
 			Targets map[string]struct {
+				Group           string `json:"group"`
 				ParameterSchema struct {
 					Properties map[string]property `json:"properties"`
 				} `json:"parameter_schema"`
@@ -82,9 +91,13 @@ type option struct {
 }
 
 type template struct {
-	name    string
-	options []option
+	name, inputParam string
+	options          []option
 }
+
+var inputParams = []string{"url", "query", "product_id"}
+
+var identifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 func main() {
 	irPath := flag.String("ir", "", "read the IR from this file instead of fetching the latest")
@@ -180,10 +193,11 @@ func generate(data []byte) ([]byte, error) {
 			continue
 		}
 		props := t.ParameterSchema.Properties
-		if _, ok := props["url"]; !ok {
+		i := slices.IndexFunc(inputParams, func(p string) bool { _, ok := props[p]; return ok })
+		if i < 0 {
 			continue
 		}
-		templates = append(templates, template{name: name, options: options(props)})
+		templates = append(templates, template{name: name, inputParam: inputParams[i], options: options(props, t.Group)})
 	}
 	sort.Slice(templates, func(i, j int) bool {
 		a, b := templates[i].name, templates[j].name
@@ -214,13 +228,17 @@ func generate(data []byte) ([]byte, error) {
 	return []byte(sb.String()), nil
 }
 
-func options(props map[string]property) []option {
+func options(props map[string]property, group string) []option {
 	var opts []option
 	for name, p := range props {
 		if skipParams[name] {
 			continue
 		}
-		o := option{name: name, def: optionDefaults[name], warn: warnIfUnset[name]}
+		def := optionDefaults[name]
+		if d, ok := groupOptionDefaults[group][name]; ok {
+			def = d
+		}
+		o := option{name: name, def: def, warn: warnIfUnset[name]}
 		switch {
 		case len(p.Enum) > 0:
 			o.typ = "enum"
@@ -263,15 +281,18 @@ func writeTemplate(sb *strings.Builder, t template) {
 	if t.name == defaultTemplate {
 		sb.WriteString("    default: true\n")
 	}
+	if t.inputParam != "url" {
+		sb.WriteString("    input: query\n")
+	}
 	if len(t.options) > 0 {
 		sb.WriteString("    options:\n")
 		for _, o := range t.options {
-			fields := []string{"name: " + o.name, "type: " + o.typ}
+			fields := []string{"name: " + yamlKey(o.name), "type: " + o.typ}
 			if o.typ == "enum" {
 				fields = append(fields, "values: ["+strings.Join(o.values, ", ")+"]")
 			}
 			if o.def != "" {
-				fields = append(fields, "default: "+o.def)
+				fields = append(fields, "default: "+yamlKey(o.def))
 			}
 			if o.min != nil {
 				fields = append(fields, "min: "+strconv.FormatFloat(*o.min, 'f', -1, 64))
@@ -287,14 +308,32 @@ func writeTemplate(sb *strings.Builder, t template) {
 	}
 	sb.WriteString("    request:\n      body:\n")
 	fmt.Fprintf(sb, "        target: %s\n", t.name)
-	sb.WriteString("        url: \"{{ .URL }}\"\n")
+	if t.inputParam == "url" {
+		sb.WriteString("        url: \"{{ .URL }}\"\n")
+	} else {
+		fmt.Fprintf(sb, "        %s: \"{{ .Query }}\"\n", t.inputParam)
+	}
 	for _, o := range t.options {
 		switch o.name {
 		case "render":
 		case "headless":
 			fmt.Fprintf(sb, "        headless: \"%s\"\n", renderHeadless)
 		default:
-			fmt.Fprintf(sb, "        %s: \"{{ .Options.%s }}\"\n", o.name, o.name)
+			fmt.Fprintf(sb, "        %s: %s\n", yamlKey(o.name), optionRef(o.name))
 		}
 	}
+}
+
+func optionRef(name string) string {
+	if identifier.MatchString(name) {
+		return fmt.Sprintf("\"{{ .Options.%s }}\"", name)
+	}
+	return fmt.Sprintf("'{{ index .Options \"%s\" }}'", name)
+}
+
+func yamlKey(name string) string {
+	if identifier.MatchString(name) {
+		return name
+	}
+	return strconv.Quote(name)
 }

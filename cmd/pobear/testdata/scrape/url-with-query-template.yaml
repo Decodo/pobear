@@ -1,0 +1,5 @@
+args: scrape https://example.com --provider decodo --template google_search --print-spec
+stdout: ""
+stderr: |
+    pobear: decodo template "google_search" takes a query: pass --query instead of a URL
+exit: 3

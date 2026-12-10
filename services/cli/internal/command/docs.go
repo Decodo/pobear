@@ -102,8 +102,8 @@ func (d *Docs) payload() docPayload {
 		},
 		Output: docOutput{
 			Stdout: "one NDJSON object per fetched item",
-			Stderr: "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
-			Item:   []string{"url", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"},
+			Stderr: "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL or query (a query in double quotes)",
+			Item:   []string{"url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"},
 		},
 		Contracts: []docContract{
 			{
@@ -117,6 +117,10 @@ func (d *Docs) payload() docPayload {
 			{
 				ID:      "bare-output",
 				Summary: "`--bare` prints only the extracted value with no envelope, and requires at most one extracted field",
+			},
+			{
+				ID:      "item-subject",
+				Summary: "an item carries `url` and `finalUrl` when the job fetched URLs (`source.urls`, a crawl), or `query` when it sent queries to a provider template (`source.queries`, `scrape --query`), never both; a failed query's stderr line starts with the query in double quotes",
 			},
 			{
 				ID:      "item-body",

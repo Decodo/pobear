@@ -14,7 +14,7 @@ func TestRenderBodyAndQuery(t *testing.T) {
 	}
 	options := map[string]any{"render": true, "device": "mobile"}
 
-	body, query, err := provider.Render(req, "https://a.test/page", options)
+	body, query, err := provider.Render(req, provider.Vars{URL: "https://a.test/page"}, options)
 
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -42,11 +42,13 @@ func TestRenderBareOptionsRefPreservesNativeType(t *testing.T) {
 			"page_count": "{{ .Options.page_count }}",
 			"parse":      "{{ .Options.parse }}",
 			"geo":        "{{ .Options.geo }}",
+			"360":        `{{ index .Options "360" }}`,
+			"3d":         `{{index .Options "3d"}}`,
 		},
 	}
-	options := map[string]any{"page_count": 3, "parse": false, "geo": "us"}
+	options := map[string]any{"page_count": 3, "parse": false, "geo": "us", "360": true}
 
-	body, _, err := provider.Render(req, "https://a.test", options)
+	body, _, err := provider.Render(req, provider.Vars{URL: "https://a.test"}, options)
 
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -60,13 +62,19 @@ func TestRenderBareOptionsRefPreservesNativeType(t *testing.T) {
 	if body["geo"] != "us" {
 		t.Errorf(`body["geo"] = %v, want %q`, body["geo"], "us")
 	}
+	if body["360"] != true {
+		t.Errorf(`body["360"] = %v (%T), want the real bool true from an index reference`, body["360"], body["360"])
+	}
+	if _, ok := body["3d"]; ok {
+		t.Errorf(`body["3d"] = %v, want it dropped (option not set)`, body["3d"])
+	}
 }
 
 func TestRenderComposedTemplateStillStringifies(t *testing.T) {
 	req := provider.Request{Body: map[string]any{"ua": "device-{{ .Options.device }}"}}
 	options := map[string]any{"device": "mobile"}
 
-	body, _, err := provider.Render(req, "https://a.test", options)
+	body, _, err := provider.Render(req, provider.Vars{URL: "https://a.test"}, options)
 
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -82,7 +90,7 @@ func TestRenderEmptyTemplateResultIsDropped(t *testing.T) {
 		Query: map[string]any{"q": "{{ .Options.missing }}"},
 	}
 
-	body, query, err := provider.Render(req, "https://a.test", map[string]any{})
+	body, query, err := provider.Render(req, provider.Vars{URL: "https://a.test"}, map[string]any{})
 
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -98,7 +106,7 @@ func TestRenderEmptyTemplateResultIsDropped(t *testing.T) {
 func TestRenderInvalidTemplateSyntaxErrors(t *testing.T) {
 	req := provider.Request{Body: map[string]any{"bad": "{{ .URL"}}
 
-	_, _, err := provider.Render(req, "https://a.test", nil)
+	_, _, err := provider.Render(req, provider.Vars{URL: "https://a.test"}, nil)
 
 	if err == nil {
 		t.Fatal("expected an error for invalid template syntax, got nil")
@@ -333,7 +341,7 @@ func TestRenderDropsKeyWhenUnsetOptionIsInterpolated(t *testing.T) {
 		},
 	}
 
-	body, _, err := provider.Render(req, "https://a.test/page", map[string]any{})
+	body, _, err := provider.Render(req, provider.Vars{URL: "https://a.test/page"}, map[string]any{})
 
 	if err != nil {
 		t.Fatalf("expected no error, got %v", err)
@@ -343,5 +351,53 @@ func TestRenderDropsKeyWhenUnsetOptionIsInterpolated(t *testing.T) {
 	}
 	if body["url"] != "https://a.test/page" {
 		t.Errorf("expected url to survive, got %v", body["url"])
+	}
+}
+
+func TestRenderQuery(t *testing.T) {
+	req := provider.Request{
+		Body:  map[string]any{"query": "{{ .Query }}"},
+		Query: map[string]any{"q": "{{ .Query }}"},
+	}
+
+	body, query, err := provider.Render(req, provider.Vars{Query: "iphone 15"}, nil)
+
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if body["query"] != "iphone 15" {
+		t.Errorf(`body["query"] = %v, want %q`, body["query"], "iphone 15")
+	}
+	if query["q"] != "iphone 15" {
+		t.Errorf(`query["q"] = %q, want %q`, query["q"], "iphone 15")
+	}
+}
+
+func TestResolveTemplateInput(t *testing.T) {
+	cases := []struct {
+		name     string
+		manifest provider.Manifest
+		template string
+		want     string
+	}{
+		{"no templates, no input", provider.Manifest{}, "", provider.InputURL},
+		{"no templates, query input", provider.Manifest{Input: provider.InputQuery}, "", provider.InputQuery},
+		{"template without input", provider.Manifest{Templates: []provider.Template{{Name: "page"}}}, "page", provider.InputURL},
+		{"template with url input", provider.Manifest{Templates: []provider.Template{{Name: "page", Input: provider.InputURL}}}, "page", provider.InputURL},
+		{"template with query input", provider.Manifest{Templates: []provider.Template{
+			{Name: "page", Default: true},
+			{Name: "search", Input: provider.InputQuery},
+		}}, "search", provider.InputQuery},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			rt, err := provider.ResolveTemplate(&c.manifest, c.template)
+			if err != nil {
+				t.Fatalf("ResolveTemplate: %v", err)
+			}
+			if rt.Input != c.want {
+				t.Errorf("Input = %q, want %q", rt.Input, c.want)
+			}
+		})
 	}
 }

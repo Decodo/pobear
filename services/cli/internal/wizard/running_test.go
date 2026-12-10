@@ -82,7 +82,7 @@ func TestRunningScreenTransitionsToResultsOnFinishWithRows(t *testing.T) {
 	form := &scrapeForm{}
 	s := newRunningScreen(form, newRunProgress(1))
 
-	rows := []resultRow{{url: "https://a.test", status: "✓ 200"}}
+	rows := []resultRow{{target: "https://a.test", status: "✓ 200"}}
 	_, cmd := s.Update(runFinishedMsg{status: "✓ fetched 1, errors 0, skipped 0", rows: rows})
 	if form.status != "✓ fetched 1, errors 0, skipped 0" {
 		t.Fatalf("form.status = %q, want the finished status to be set on the underlying form", form.status)

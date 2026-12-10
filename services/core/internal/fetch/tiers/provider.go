@@ -38,7 +38,7 @@ type Provider struct {
 	Throttle        Waiter
 }
 
-func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL string) (*Result, fault.Kind, error) {
+func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (*Result, fault.Kind, error) {
 	manifest, err := p.lookupManifest(cfg.Name)
 	if err != nil {
 		return nil, fault.Provider, err
@@ -55,7 +55,11 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 	}
 
 	options := provider.ApplyOptionDefaults(rt.Options, cfg.Options)
-	body, query, err := provider.Render(rt.Request, targetURL, options)
+	vars := provider.Vars{URL: target}
+	if rt.Input == provider.InputQuery {
+		vars = provider.Vars{Query: target}
+	}
+	body, query, err := provider.Render(rt.Request, vars, options)
 	if err != nil {
 		return nil, fault.Provider, err
 	}
@@ -91,7 +95,7 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 		return nil, fault.Network, err
 	}
 
-	status, extractedBody, finalURL, bodyMatched, err := provider.Extract(manifest.Response, resp.StatusCode, respBody, targetURL)
+	status, extractedBody, finalURL, bodyMatched, err := provider.Extract(manifest.Response, resp.StatusCode, respBody, vars.URL)
 	if err != nil {
 		return nil, fault.Provider, err
 	}

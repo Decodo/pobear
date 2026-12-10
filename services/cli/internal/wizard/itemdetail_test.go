@@ -10,7 +10,7 @@ import (
 )
 
 func TestItemDetailScreenShowsPrettifiedJSON(t *testing.T) {
-	row := resultRow{url: "https://a.test", raw: map[string]any{"url": "https://a.test", "status": 200}}
+	row := resultRow{target: "https://a.test", raw: map[string]any{"url": "https://a.test", "status": 200}}
 	s := newItemDetailScreen(row)
 	s.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
@@ -22,10 +22,10 @@ func TestItemDetailScreenShowsPrettifiedJSON(t *testing.T) {
 
 func TestItemDetailScreenShowsPlainBodyWhenBare(t *testing.T) {
 	row := resultRow{
-		url:  "https://a.test",
-		bare: true,
-		body: "<html><body>hello</body></html>",
-		raw:  map[string]any{"url": "https://a.test", "status": 200, "body": "<html><body>hello</body></html>"},
+		target: "https://a.test",
+		bare:   true,
+		body:   "<html><body>hello</body></html>",
+		raw:    map[string]any{"url": "https://a.test", "status": 200, "body": "<html><body>hello</body></html>"},
 	}
 	s := newItemDetailScreen(row)
 	s.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
@@ -41,10 +41,10 @@ func TestItemDetailScreenShowsPlainBodyWhenBare(t *testing.T) {
 
 func TestItemDetailScreenShowsEnvelopeWhenNotBare(t *testing.T) {
 	row := resultRow{
-		url:  "https://a.test",
-		bare: false,
-		body: "hello",
-		raw:  map[string]any{"url": "https://a.test", "status": 200, "body": "hello"},
+		target: "https://a.test",
+		bare:   false,
+		body:   "hello",
+		raw:    map[string]any{"url": "https://a.test", "status": 200, "body": "hello"},
 	}
 	s := newItemDetailScreen(row)
 	s.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
@@ -55,7 +55,7 @@ func TestItemDetailScreenShowsEnvelopeWhenNotBare(t *testing.T) {
 }
 
 func TestItemDetailScreenEscPopsBackToResults(t *testing.T) {
-	s := newItemDetailScreen(resultRow{url: "https://a.test", raw: map[string]any{"url": "https://a.test"}})
+	s := newItemDetailScreen(resultRow{target: "https://a.test", raw: map[string]any{"url": "https://a.test"}})
 	_, cmd := s.Update(tea.KeyMsg{Type: tea.KeyEscape})
 	if cmd == nil {
 		t.Fatal("expected esc to return a pop command, got nil")
@@ -65,7 +65,7 @@ func TestItemDetailScreenEscPopsBackToResults(t *testing.T) {
 func TestItemDetailScreenWritesItemToFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 
-	row := resultRow{url: "https://a.test/page", raw: map[string]any{"url": "https://a.test/page"}}
+	row := resultRow{target: "https://a.test/page", raw: map[string]any{"url": "https://a.test/page"}}
 	s := newItemDetailScreen(row)
 	s.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
@@ -75,7 +75,7 @@ func TestItemDetailScreenWritesItemToFile(t *testing.T) {
 		t.Fatalf("status after 'w' = %q, want success", s.status)
 	}
 
-	name := sanitizeFilename(row.url) + ".json"
+	name := sanitizeFilename(row.target) + ".json"
 	if _, err := os.Stat(name); err != nil {
 		t.Fatalf("expected %s to be written: %v", name, err)
 	}
@@ -86,7 +86,7 @@ func TestItemDetailScreenNeverExceedsRequestedSize(t *testing.T) {
 	for i := 0; i < 60; i++ {
 		data[string(rune('a'+i%26))+string(rune('0'+i/26))] = strings.Repeat("x", 5)
 	}
-	row := resultRow{url: "https://a.test", raw: data}
+	row := resultRow{target: "https://a.test", raw: data}
 
 	assertNeverExceedsSize(t, 10, 40, 3, unsupportedMinW, 15, func(w, h int) string {
 		s := newItemDetailScreen(row)
@@ -96,7 +96,7 @@ func TestItemDetailScreenNeverExceedsRequestedSize(t *testing.T) {
 }
 
 func TestItemDetailScreenLongLinesAreTruncatedNotWrapped(t *testing.T) {
-	row := resultRow{url: "https://a.test", raw: map[string]any{"body": strings.Repeat("x", 500)}}
+	row := resultRow{target: "https://a.test", raw: map[string]any{"body": strings.Repeat("x", 500)}}
 	s := newItemDetailScreen(row)
 	s.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
 
@@ -108,7 +108,7 @@ func TestItemDetailScreenLongLinesAreTruncatedNotWrapped(t *testing.T) {
 }
 
 func TestItemDetailScreenTKeyTogglesWrap(t *testing.T) {
-	s := newItemDetailScreen(resultRow{url: "https://a.test", raw: map[string]any{"url": "https://a.test"}})
+	s := newItemDetailScreen(resultRow{target: "https://a.test", raw: map[string]any{"url": "https://a.test"}})
 	s.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
 	if s.wrap {
@@ -128,7 +128,7 @@ func TestItemDetailScreenTKeyTogglesWrap(t *testing.T) {
 
 func TestItemDetailScreenWrapShowsFullContentInsteadOfTruncating(t *testing.T) {
 	longWord := strings.Repeat("x", 500)
-	row := resultRow{url: "https://a.test", raw: map[string]any{"body": longWord}}
+	row := resultRow{target: "https://a.test", raw: map[string]any{"body": longWord}}
 	s := newItemDetailScreen(row)
 	s.Update(tea.WindowSizeMsg{Width: 60, Height: 40})
 	s.wrap = true
@@ -144,7 +144,7 @@ func TestItemDetailScreenWrapShowsFullContentInsteadOfTruncating(t *testing.T) {
 }
 
 func TestItemDetailScreenWrapNeverExceedsRequestedSize(t *testing.T) {
-	row := resultRow{url: "https://a.test", raw: map[string]any{"body": strings.Repeat("hello world ", 40)}}
+	row := resultRow{target: "https://a.test", raw: map[string]any{"body": strings.Repeat("hello world ", 40)}}
 	s := newItemDetailScreen(row)
 	s.wrap = true
 
@@ -159,7 +159,7 @@ func TestItemDetailScreenScrollsLongJSON(t *testing.T) {
 	for i := 0; i < 50; i++ {
 		data[strings.Repeat("k", 1)+string(rune('a'+i))] = i
 	}
-	row := resultRow{url: "https://a.test", raw: data}
+	row := resultRow{target: "https://a.test", raw: data}
 	s := newItemDetailScreen(row)
 	s.Update(tea.WindowSizeMsg{Width: 100, Height: 12})
 

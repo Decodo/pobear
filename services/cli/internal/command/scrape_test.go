@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -494,9 +495,10 @@ templates:
       - {name: render, type: bool, default: false}
     request: {body: {url: "{{ .URL }}"}}
   - name: amazon_product
+    input: query
     options:
       - {name: domain, type: enum, values: [com, co.uk, de], default: com}
-    request: {body: {query: "{{ .URL }}"}}
+    request: {body: {query: "{{ .Query }}"}}
 response: {body: "$.html"}
 `), 0o600); err != nil {
 		t.Fatalf("write manifest: %v", err)
@@ -512,7 +514,56 @@ response: {body: "$.html"}
 	if want := `Provider "decodo"`; !strings.Contains(stdout.String(), want) {
 		t.Fatalf("stdout = %q, want it to contain %q", stdout.String(), want)
 	}
-	if !strings.Contains(stdout.String(), "amazon_product") {
-		t.Fatalf("stdout = %q, want it to list the amazon_product template", stdout.String())
+	if want := "amazon_product (input: query, use --query)"; !strings.Contains(stdout.String(), want) {
+		t.Fatalf("stdout = %q, want it to list %q", stdout.String(), want)
+	}
+	if strings.Contains(stdout.String(), "universal (default) (input") {
+		t.Fatalf("stdout = %q, want the URL template unmarked", stdout.String())
+	}
+}
+
+func TestQueriesReachTheRunner(t *testing.T) {
+	credPath := filepath.Join(t.TempDir(), "credentials")
+	if err := os.WriteFile(credPath, []byte("POBEAR_PROVIDER_DECODO_TOKEN=secret\n"), 0o600); err != nil {
+		t.Fatalf("write credentials: %v", err)
+	}
+	base := []string{"--provider", "decodo", "--template", "google_search", "--geo", "us"}
+
+	tests := []struct {
+		name        string
+		args        []string
+		outDir      bool
+		wantQueries []string
+	}{
+		{name: "scrape", args: []string{"--query", "iphone 15", "--query", "5253396052"}, wantQueries: []string{"iphone 15", "5253396052"}},
+		{name: "scrape bare", args: []string{"--query", "iphone 15", "--bare"}, wantQueries: []string{"iphone 15"}},
+		{name: "scrape out dir", args: []string{"--query", "iphone 15", "--query", "a, b"}, outDir: true, wantQueries: []string{"iphone 15", "a, b"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append(slices.Clone(base), tt.args...)
+			if tt.outDir {
+				args = append(args, "--out", t.TempDir()+"/")
+			}
+
+			runner := &fakeRunner{}
+			cmd := &command.Scrape{Runner: runner, Providers: providerator.New(t.TempDir()), CredentialsPath: credPath}
+			var stderr bytes.Buffer
+			cmd.Run(t.Context(), args, bytes.NewReader(nil), &bytes.Buffer{}, &stderr)
+
+			if runner.gotData == nil {
+				t.Fatalf("runner was never called; stderr=%s", stderr.String())
+			}
+			spec, err := jobspec.Parse(runner.gotData, jobspec.ModePlain)
+			if err != nil {
+				t.Fatalf("parsing the spec the runner got: %v\n%s", err, runner.gotData)
+			}
+			if !slices.Equal(spec.Source.Queries, tt.wantQueries) || len(spec.Source.URLs) != 0 {
+				t.Errorf("source = %+v, want queries %q and no URLs", spec.Source, tt.wantQueries)
+			}
+			if spec.Fetch.Use != "provider" || spec.Fetch.Template != "google_search" {
+				t.Errorf("fetch = %+v, want use provider, template google_search", spec.Fetch)
+			}
+		})
 	}
 }

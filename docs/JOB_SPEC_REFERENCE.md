@@ -17,7 +17,8 @@ against the schema the selected provider itself declares.
 version: 1
 
 source:
-  urls: [https://a.test]         # exactly one of urls / crawl
+  urls: [https://a.test]         # exactly one of urls / queries / crawl
+  queries: ["iphone 15"]
   crawl: { seeds: [https://a.test] }
 
 fetch:
@@ -56,8 +57,8 @@ a validation error (§8), not a silently-ignored typo.
 
 ## 3. `source`
 
-**Rule:** exactly one of `urls` or `crawl` must be set. Both set, or neither set, is
-rejected at validation time.
+**Rule:** exactly one of `urls`, `queries` or `crawl` must be set. More than one
+set, or none, is rejected at validation time.
 
 ### 3.1 `source.urls`
 
@@ -127,6 +128,22 @@ under that origin is treated as disallowed for the rest of the crawl, not
 allowed through. `sitemap.xml` follows one level of `<sitemapindex>` recursion
 (an index pointing to per-section sitemaps); gzip-compressed sitemaps aren't
 supported.
+
+### 3.3 `source.queries`
+
+| Type | Rule |
+|---|---|
+| list of strings | non-empty; every entry a non-blank string; requires `fetch.use: provider` |
+
+Items that aren't URLs: a search term, a product ID, whatever a provider template
+with `input: query` takes (`PROVIDER_REFERENCE.md` §8). Each entry is one item,
+sent to the provider as-is: there's no page to fetch directly, so `local` and
+`proxy` never see it, and `ladder` has nothing to climb (§4 already rejects
+`ladder: true` at `use: provider`).
+
+Entries must be strings. YAML reads an unquoted `5253396052` as a number and
+drops the leading zeros of `00123`, so a number is rejected rather than turned
+back into text that may no longer be the ID you wrote: quote it.
 
 ---
 
@@ -408,6 +425,18 @@ fields (`css`, `markdown`) in the same `data` map.
 | `path` | string | — | **required** when `use` is `ndjson`/`json`/`yaml`; **rejected** when `use` is `stdout`/`stream` |
 | `body` | bool | `false` | keep the raw response `body` on items of a job with stages (see below) |
 
+An item names what was fetched with `url` (and `finalUrl`, where it ended up
+after redirects) when the job's source is `urls` or `crawl`, or with `query` when
+it's `queries` (§3.3). A query item has no `url`, and no `finalUrl` unless the
+provider manifest's `response.finalUrl` path (`PROVIDER_REFERENCE.md` §9) found
+one. A failed item's stderr line starts with that same subject; a query is
+quoted (`"iphone 15" [blocked: empty-page]: …`), so a query with spaces or one
+that looks like a URL can't be mistaken for one.
+
+```json
+{"query":"iphone 15","parentUrl":"","status":200,"depth":0,"data":{"markdown":"…"},"tier":"provider"}
+```
+
 An item's `body` field holds the raw response body. It's present only when the
 job has no stages, or when `sink.body` is `true`. With stages, the extracted
 values in `data` are the item's content, so `body` is left out unless
@@ -466,8 +495,11 @@ a crawl:
 - Unknown keys anywhere in the document (strict decoding).
 - A multi-document YAML file.
 - `version` missing or not `1`.
-- `source`: neither or both of `urls`/`crawl` set; empty `urls`/`seeds`; a
-  non-absolute or non-`http(s)` URL anywhere in either.
+- `source`: none, or more than one, of `urls`/`queries`/`crawl` set; empty
+  `urls`/`queries`/`seeds`; a non-absolute or non-`http(s)` URL anywhere in
+  `urls`/`seeds`.
+- `source.queries`: not a list; an entry that isn't a string (an unquoted number)
+  or is blank; set without `fetch.use: provider`.
 - `source.crawl`: negative `depth`/`maxPages`; `maxDuration` not a valid duration;
   `scope`/`robots` outside their enums; malformed `include`/`exclude` globs.
 - `fetch`: a field set for a tier that doesn't support it (§4); `profile`/`use`
@@ -480,6 +512,11 @@ a crawl:
 - `fetch.template`: set without `use: provider`; names a template `name`'s
   manifest doesn't declare; omitted when the manifest has 2+ templates and none
   is marked `default`.
+- The provider template's `input` (`PROVIDER_REFERENCE.md` §8) doesn't match the
+  source: `source.queries` needs a template with `input: query`, and
+  `source.urls`/`source.crawl` one with `input: url`, including when the provider
+  is only a `ladder` rung. Checked once the manifests are loaded, before any
+  request is sent.
 - `fetch.options`: set without `use: provider`; a key the selected template (or
   the manifest's top-level options, if it has no templates) doesn't declare; a
   value of the wrong type; an `enum` value outside `values`; a `string` value

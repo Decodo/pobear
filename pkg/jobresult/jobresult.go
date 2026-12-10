@@ -14,6 +14,7 @@ const (
 
 type Item struct {
 	URL     string
+	Query   string
 	Outcome Outcome
 	Kind    fault.Kind
 	Err     string

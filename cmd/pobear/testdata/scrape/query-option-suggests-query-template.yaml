@@ -1,0 +1,5 @@
+args: scrape --query iphone --provider decodo --template google_lens --opt page_count=2 --print-spec
+stdout: ""
+stderr: |
+    pobear: decodo template "google_lens" has no option "page_count" (did you mean --template bing_search?)
+exit: 3

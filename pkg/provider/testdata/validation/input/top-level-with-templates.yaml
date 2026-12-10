@@ -1,0 +1,13 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  response: {body: "$.html"}
+  input: query
+  templates:
+    - name: search
+      input: query
+      request: {body: {q: "{{ .Query }}"}}
+wantErr: true
+wantField: templates
+wantMessage: "`templates` must not be set together with top-level `options`/`request`/`input`"

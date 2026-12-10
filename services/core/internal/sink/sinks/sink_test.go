@@ -47,13 +47,25 @@ func TestItemJSON(t *testing.T) {
 				Status: 200,
 			},
 			wantKeys: map[string]bool{
-				"url": true, "finalUrl": true, "parentUrl": true, "status": true,
-				"depth":   true,
-				"headers": false, "data": false, "body": false,
+				"url": true, "parentUrl": true, "status": true,
+				"depth":    true,
+				"finalUrl": false, "query": false, "headers": false, "data": false, "body": false,
 			},
 			wantValues: map[string]any{
 				"url":       "https://example.com",
 				"parentUrl": "",
+			},
+		},
+		{
+			name: "query item",
+			item: sinks.Item{
+				Query:  "iphone 15",
+				Status: 200,
+				Tier:   "provider",
+			},
+			wantKeys: map[string]bool{"query": true, "url": false, "finalUrl": false},
+			wantValues: map[string]any{
+				"query": "iphone 15",
 			},
 		},
 		{
@@ -126,7 +138,7 @@ func TestItemBodyIsLiteralStringNotBase64(t *testing.T) {
 }
 
 func TestItemJSONFieldsAreStable(t *testing.T) {
-	encoded, err := json.Marshal(sinks.Item{Body: new(""), Data: map[string]any{"x": 1}})
+	encoded, err := json.Marshal(sinks.Item{URL: "https://a.test", FinalURL: "https://a.test/", Body: new(""), Data: map[string]any{"x": 1}})
 	if err != nil {
 		t.Fatalf("marshalling an item: %v", err)
 	}

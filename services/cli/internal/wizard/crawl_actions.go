@@ -40,7 +40,7 @@ func buildCrawlJobSpec(state crawlFormState, providersDir string) (*jobspec.Spec
 	if state.providerName != "" {
 		providerName = state.providerName
 		var err error
-		templateName, options, err = resolveProviderOptions(state.fetchConfig, providersDir)
+		templateName, options, err = resolveProviderOptions(state.fetchConfig, providersDir, true)
 		if err != nil {
 			return nil, err
 		}

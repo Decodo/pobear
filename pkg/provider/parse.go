@@ -22,7 +22,7 @@ func Parse(data []byte) (*Manifest, error) {
 		return nil, &ValidationError{Field: "$document", Message: "manifest document must be a mapping"}
 	}
 
-	if err := utils.CheckUnknownKeys(root, "", "name", "endpoint", "method", "auth", "headers", "options", "request", "response", "errors", "templates"); err != nil {
+	if err := utils.CheckUnknownKeys(root, "", "name", "endpoint", "method", "input", "auth", "headers", "options", "request", "response", "errors", "templates"); err != nil {
 		return nil, err
 	}
 
@@ -56,8 +56,9 @@ func Parse(data []byte) (*Manifest, error) {
 	_, hasTemplates := root["templates"]
 	_, hasTopOptions := root["options"]
 	_, hasTopRequest := root["request"]
-	if hasTemplates && (hasTopOptions || hasTopRequest) {
-		return nil, utils.Errorf("templates", "`templates` must not be set together with top-level `options`/`request`")
+	_, hasTopInput := root["input"]
+	if hasTemplates && (hasTopOptions || hasTopRequest || hasTopInput) {
+		return nil, utils.Errorf("templates", "`templates` must not be set together with top-level `options`/`request`/`input`")
 	}
 
 	response, err := parseResponse(root)
@@ -93,7 +94,13 @@ func Parse(data []byte) (*Manifest, error) {
 		}
 		manifest.Options = options
 
-		request, err := parseRequest(root, "", true)
+		input, err := parseInput(root, "input")
+		if err != nil {
+			return nil, err
+		}
+		manifest.Input = input
+
+		request, err := parseRequest(root, "", input, true)
 		if err != nil {
 			return nil, err
 		}

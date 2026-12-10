@@ -60,9 +60,10 @@ stdout: |
       ],
       "output": {
         "stdout": "one NDJSON object per fetched item",
-        "stderr": "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
+        "stderr": "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL or query (a query in double quotes)",
         "itemFields": [
           "url",
+          "query",
           "finalUrl",
           "parentUrl",
           "status",
@@ -86,6 +87,10 @@ stdout: |
         {
           "id": "bare-output",
           "summary": "`--bare` prints only the extracted value with no envelope, and requires at most one extracted field"
+        },
+        {
+          "id": "item-subject",
+          "summary": "an item carries `url` and `finalUrl` when the job fetched URLs (`source.urls`, a crawl), or `query` when it sent queries to a provider template (`source.queries`, `scrape --query`), never both; a failed query's stderr line starts with the query in double quotes"
         },
         {
           "id": "item-body",

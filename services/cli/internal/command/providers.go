@@ -101,6 +101,9 @@ func printProviderDetail(m *provider.Manifest, stdout io.Writer) {
 	fmt.Fprintf(stdout, "%s — %s\n", m.Name, m.Endpoint)
 	if len(m.Templates) == 0 {
 		fmt.Fprintln(stdout)
+		if m.Input == provider.InputQuery {
+			fmt.Fprintln(stdout, "  (input: query)")
+		}
 		for _, o := range m.Options {
 			fmt.Fprintf(stdout, "    %s\n", formatOptionLine(o))
 		}
@@ -111,6 +114,9 @@ func printProviderDetail(m *provider.Manifest, stdout io.Writer) {
 		name := t.Name
 		if t.Default {
 			name += " (default)"
+		}
+		if t.Input == provider.InputQuery {
+			name += " (input: query)"
 		}
 		fmt.Fprintf(stdout, "  %s\n", name)
 		for _, o := range t.Options {

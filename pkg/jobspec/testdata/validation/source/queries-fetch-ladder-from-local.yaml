@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {queries: ["iphone 15"]}
+  fetch: {use: local, ladder: true, name: acme}
+wantErr: true
+wantField: fetch.use
+wantMessage: "`source.queries` needs `fetch.use: provider`, got `local`"

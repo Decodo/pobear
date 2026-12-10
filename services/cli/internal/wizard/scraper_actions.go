@@ -15,12 +15,23 @@ import (
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/cli/internal/command"
 	"github.com/Decodo/pobear/services/cli/internal/jobgen"
+	"github.com/Decodo/pobear/services/cli/internal/providerator"
 	"github.com/Decodo/pobear/services/core"
 )
 
 func buildJobSpec(state formState, providersDir string) (*jobspec.Spec, error) {
 	concurrency, _ := strconv.Atoi(state.concurrency)
 	retries, _ := strconv.Atoi(state.retries)
+
+	if state.providerName != "" {
+		manifests, err := providerator.New(providersDir).Load()
+		if err != nil {
+			return nil, err
+		}
+		if templateTakesQuery(manifests, state.fetchConfig) {
+			return buildQueryJobSpec(state, providersDir, concurrency, retries)
+		}
+	}
 
 	fetchUse, ladder := resolveFetchUseAndLadder(state.fetchConfig)
 	if fetchUse == "" {
@@ -38,7 +49,7 @@ func buildJobSpec(state formState, providersDir string) (*jobspec.Spec, error) {
 	if state.providerName != "" {
 		providerName = state.providerName
 		var err error
-		templateName, options, err = resolveProviderOptions(state.fetchConfig, providersDir)
+		templateName, options, err = resolveProviderOptions(state.fetchConfig, providersDir, false)
 		if err != nil {
 			return nil, err
 		}
@@ -60,6 +71,25 @@ func buildJobSpec(state formState, providersDir string) (*jobspec.Spec, error) {
 		SinkUse:     "stdout",
 	}
 	return jobgen.Build(in)
+}
+
+func buildQueryJobSpec(state formState, providersDir string, concurrency, retries int) (*jobspec.Spec, error) {
+	templateName, options, err := resolveProviderOptions(state.fetchConfig, providersDir, false)
+	if err != nil {
+		return nil, err
+	}
+	return jobgen.Build(jobgen.Input{
+		Queries:     urlList(state),
+		FetchUse:    "provider",
+		Provider:    state.providerName,
+		Template:    templateName,
+		Options:     options,
+		Timeout:     "30s",
+		Stages:      buildStages(state.extractConfig),
+		Concurrency: &concurrency,
+		Retries:     &retries,
+		SinkUse:     "stdout",
+	})
 }
 
 func urlList(state formState) []string {

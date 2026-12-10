@@ -9,4 +9,4 @@ input: |
       request: {body: {target: "{{ .URL }}"}}
 wantErr: true
 wantField: templates
-wantMessage: "`templates` must not be set together with top-level `options`/`request`"
+wantMessage: "`templates` must not be set together with top-level `options`/`request`/`input`"

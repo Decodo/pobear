@@ -1,0 +1,9 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  response: {body: "$.html"}
+  request: {query: {q: "{{ $.Query }}"}}
+wantErr: true
+wantField: request.query.q
+wantMessage: "`request.query.q` uses `.Query`, but this request's `input` is `url`"

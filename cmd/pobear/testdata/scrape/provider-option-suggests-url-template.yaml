@@ -1,0 +1,5 @@
+args: scrape https://example.com --provider decodo --opt page_count=2 --print-spec
+stdout: ""
+stderr: |
+    pobear: decodo template "universal" has no option "page_count" (did you mean --template google?)
+exit: 3

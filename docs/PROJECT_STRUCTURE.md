@@ -29,7 +29,7 @@
     /internal
       /job
         parser.go                 // job-parser: load-time validation of a spec (§8) before anything runs
-        executor.go                // job-executor: run loop — for a plain URL list, submits each URL to a pool.Pool sized by limits.concurrency and collects results under a mutex; a crawl source delegates wholesale to the crawl worker instead
+        executor.go                // job-executor: run loop — for a plain URL or query list, submits each item to a pool.Pool sized by limits.concurrency and collects results under a mutex; a crawl source delegates wholesale to the crawl worker instead
         /pool
           pool.go                   // pool.Pool: runs units of work with bounded concurrency, where a unit may itself Submit more work while running (the recursive-WaitGroup pattern) — what crawl.Crawl's frontier needs (dynamic, growing work) and job.Executor's fixed URL list uses as the degenerate case (nothing ever self-submits)
         /workers                   // the different things job-executor can dispatch a unit of work to
@@ -52,7 +52,7 @@
           proxy.go                   // proxy tier: fetch routed through a user-supplied proxy URL
           budget.go                  // RequestBudget: the job's limits.maxProviderRequests cap, one atomic counter shared by every worker (nil = no cap); created per job in services/core/build.go
           wait.go                    // WithWaitRecorder/RecordWait: a per-call context value through which a self-throttling tier reports its rate wait, subtracted from the attempt duration by fetch.go
-          provider.go                // provider tier: fetch via a named manifest — auth (via pkg/credentials), request templating (via pkg/provider), response JSONPath extraction, error-kind mapping (via pkg/fault); takes one request from its RequestBudget right before each HTTP call and fails with providerCap, sending nothing, once it's spent; only then waits on the job's Throttle, so a capped page never waits for a rate slot, and records that wait (tiers.RecordWait) so the attempt's ms stays the request's own time
+          provider.go                // provider tier: fetch via a named manifest — auth (via pkg/credentials), request templating (via pkg/provider; the item goes in as .URL or .Query, by the template's input), response JSONPath extraction, error-kind mapping (via pkg/fault); takes one request from its RequestBudget right before each HTTP call and fails with providerCap, sending nothing, once it's spent; only then waits on the job's Throttle, so a capped page never waits for a rate slot, and records that wait (tiers.RecordWait) so the attempt's ms stays the request's own time
       /stage
         stager.go                  // stager: runs the `stages` pipeline over a fetched item, in declared order, dispatching each configured stage to the Extractor its `use` selects and merging their results into one `data` map — never has to arbitrate a key collision between two stages, since `pkg/jobspec` rejects any spec where that's possible before this ever runs
         /extractors                 // the different extraction methods a stage's `use` can select — this is the "Extractor" interface stager dispatches to (raw/markdown/css/plugin are extraction methods, not stages themselves; a "stage" is the configured {use, ...config} pipeline slot they get plugged into)
@@ -74,7 +74,7 @@
     /internal
       /command
         version.go                  // `pobear version` — no deps, just prints the binary version
-        scrape.go                  // `pobear scrape <url|file>` — flags -> jobgen
+        scrape.go                  // `pobear scrape <url|file>` / `--query` — flags -> jobgen
         crawl.go                   // `pobear crawl <url>` — everything scrape has, plus crawl-only flags -> jobgen
         run.go                     // `pobear run <job.yaml|->` — parses an already-complete spec directly, skips jobgen; loads manifests only to warn about unset provider options
         providers.go                // `pobear providers [name]` — reads providerator
