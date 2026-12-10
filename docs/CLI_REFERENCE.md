@@ -908,22 +908,26 @@ Pressing `enter` on `Local`, `Proxy`, or `Provider` pushes a dedicated screen fo
 that tier, instead of expanding fields inline the way the old single `Fetch via`
 choice did — each tier's own fields live there and nowhere else: `Profile` for
 `Local`; `Proxy URL` and `Profile` for `Proxy`; `Provider`, `Template`, and that
-provider's declared options for `Provider`. `esc` on a tier screen saves whatever
-was entered and returns to the main form — opening `Local` and immediately
-pressing `esc` is enough to configure it, since it takes no required field of its
-own:
+provider's declared options for `Provider`. `enter` on a tier screen saves its
+fields and returns to the main form; `esc` returns without saving, so the tier
+keeps its previous values — including its provider, template and options after
+changing the provider or template. Since `enter` saves, a choice field such as
+`Profile` changes with `←`/`→` on these screens. Opening `Local` and pressing
+`enter` straight away is enough to configure it, since it takes no required
+field of its own:
 
 ```
-┌─ Local ────────────────────────────────────────────────────────────────── esc: back ─┐
+┌─ Local ────────────────────────────────────────────────── enter: save   esc: cancel ─┐
 │                                                                                      │
 │   › Profile       chrome      (TLS fingerprint + headers)                            │
 │                                                                                      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
+  ↑/↓ move   ←/→ change   enter save   esc cancel
 ```
 
 Back on the main form, the row shows a `✓` and a short summary of that tier's own
-configuration once it's been visited — `Local` now reads `✓ chrome`, and stays
-`— not set` for any tier never opened:
+configuration once it's been saved — `Local` now reads `✓ chrome`, and stays
+`— not set` for any tier never saved:
 
 ```
 │   › Local          ✓ chrome        (enter to configure)                              │
@@ -946,7 +950,7 @@ real Decodo manifest declares many templates, so `Provider` here is immediately
 followed by a `Template` field:
 
 ```
-┌─ Provider ─────────────────────────────────────────────────────────────── esc: back ─┐
+┌─ Provider ─────────────────────────────────────────────── enter: save   esc: cancel ─┐
 │                                                                                      │
 │      Provider      decodo       (type to search)                                    │
 │   › Template      universal    (type to search)                                      │

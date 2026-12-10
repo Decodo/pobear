@@ -252,5 +252,5 @@ func (f *scrapeForm) setStatus(s string) {
 }
 
 func (f *scrapeForm) View() string {
-	return renderForm(f.width, f.height, "Scrape", f.fields, f.cursor, f.status, formBackHint)
+	return renderForm(f.width, f.height, "Scrape", f.fields, f.cursor, f.status, formBackHint, formFooterHint)
 }

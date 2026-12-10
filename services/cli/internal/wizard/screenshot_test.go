@@ -115,7 +115,7 @@ func TestFormScreenshotScenarios(t *testing.T) {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			width, height, cursor, state, want := readFormScreenshot(t, path)
 			fields := computeFields(state)
-			got := ansi.Strip(renderForm(width, height, "Scrape", fields, cursor, "", formBackHint))
+			got := ansi.Strip(renderForm(width, height, "Scrape", fields, cursor, "", formBackHint, formFooterHint))
 
 			if *updateScreenshots {
 				writeFormScreenshot(t, path, width, height, cursor, state, got)
@@ -210,7 +210,7 @@ func TestCrawlFormScreenshotScenarios(t *testing.T) {
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			width, height, cursor, state, want := readCrawlFormScreenshot(t, path)
 			fields := computeCrawlFields(state)
-			got := ansi.Strip(renderForm(width, height, "Crawl", fields, cursor, "", formBackHint))
+			got := ansi.Strip(renderForm(width, height, "Crawl", fields, cursor, "", formBackHint, formFooterHint))
 
 			if *updateScreenshots {
 				writeCrawlFormScreenshot(t, path, width, height, cursor, state, got)
