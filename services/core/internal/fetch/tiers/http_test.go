@@ -66,7 +66,7 @@ func TestClassifyResponseBlockPages(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			kind, reason, err := classifyResponse(c.status, nil, false, []byte(c.body))
+			kind, reason, err := classifyResponse(c.status, nil, false, "", []byte(c.body))
 			if kind != c.wantKind {
 				t.Errorf("kind = %q, want %q", kind, c.wantKind)
 			}
@@ -115,7 +115,7 @@ func TestClassifyResponseNearEmpty(t *testing.T) {
 			if c.contentType != "" {
 				header.Set("Content-Type", c.contentType)
 			}
-			kind, reason, err := classifyResponse(c.status, header, c.noRedirects, []byte(c.body))
+			kind, reason, err := classifyResponse(c.status, header, c.noRedirects, "", []byte(c.body))
 			if kind != c.wantKind {
 				t.Errorf("kind = %q, want %q", kind, c.wantKind)
 			}
@@ -171,7 +171,7 @@ func TestClassifyResponseHeaderAndCookieSignals(t *testing.T) {
 
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			kind, reason, err := classifyResponse(c.status, c.header, c.noRedirects, []byte(c.body))
+			kind, reason, err := classifyResponse(c.status, c.header, c.noRedirects, "", []byte(c.body))
 			if kind != c.wantKind {
 				t.Errorf("kind = %q, want %q", kind, c.wantKind)
 			}
@@ -182,6 +182,72 @@ func TestClassifyResponseHeaderAndCookieSignals(t *testing.T) {
 				t.Errorf("err = %v, want an error only when kind is set", err)
 			}
 		})
+	}
+}
+
+func TestClassifyResponseExpect(t *testing.T) {
+	const product = `<html><body><h1 id="title">Blue kettle</h1><p>A long enough product description for the near-empty check to pass.</p></body></html>`
+	const noTitle = `<html><body><p>Please verify you are human. This page has plenty of visible text but no product title on it.</p></body></html>`
+
+	cases := []struct {
+		name        string
+		status      int
+		header      http.Header
+		noRedirects bool
+		expect      string
+		body        string
+		wantKind    fault.Kind
+		wantReason  string
+		wantErr     string
+	}{
+		{name: "selector matches", status: 200, expect: "#title", body: product},
+		{name: "selector missing", status: 200, expect: "#title", body: noTitle, wantKind: fault.Blocked, wantReason: "expect", wantErr: `tiers: http status 200: no element matches expect selector "#title"`},
+		{name: "short page that matches is not near-empty", status: 200, expect: ".price", body: `<span class="price">9.99</span>`},
+		{name: "empty page that misses is expect, not empty-page", status: 200, expect: ".price", body: "", wantKind: fault.Blocked, wantReason: "expect"},
+		{name: "vendor cookie on a short miss is still expect", status: 200, header: http.Header{"Set-Cookie": {"_abck=abc"}}, expect: ".price", body: "<p>hi</p>", wantKind: fault.Blocked, wantReason: "expect"},
+		{name: "group matches when any part does", status: 200, expect: ".price, #title", body: product},
+		{name: "other 2xx is checked", status: 203, expect: ".price", body: product, wantKind: fault.Blocked, wantReason: "expect", wantErr: "http status 203"},
+		{name: "json body never matches", status: 200, header: http.Header{"Content-Type": {"application/json"}}, expect: "#title", body: `{"title":"Blue kettle"}`, wantKind: fault.Blocked, wantReason: "expect"},
+		{name: "204 is not checked", status: 204, expect: "#title"},
+		{name: "redirect under noRedirects is not checked", status: 302, noRedirects: true, expect: "#title"},
+		{name: "block page wins over a match", status: 200, expect: "#title", body: product + "<script>window._cf_chl_opt={}</script>", wantKind: fault.Blocked, wantReason: "block-page:cloudflare"},
+		{name: "challenge header wins over a match", status: 200, header: http.Header{"Cf-Mitigated": {"challenge"}}, expect: "#title", body: product, wantKind: fault.Blocked, wantReason: "challenge-header:cloudflare"},
+		{name: "403 with a match stays status-403", status: 403, expect: "#title", body: product, wantKind: fault.Blocked, wantReason: "status-403"},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			kind, reason, err := classifyResponse(c.status, c.header, c.noRedirects, c.expect, []byte(c.body))
+			if kind != c.wantKind {
+				t.Errorf("kind = %q, want %q", kind, c.wantKind)
+			}
+			if reason != c.wantReason {
+				t.Errorf("reason = %q, want %q", reason, c.wantReason)
+			}
+			if (c.wantKind == "") != (err == nil) {
+				t.Errorf("err = %v, want an error only when kind is set", err)
+			}
+			if c.wantErr != "" && (err == nil || !strings.Contains(err.Error(), c.wantErr)) {
+				t.Errorf("error = %v, want it to contain %q", err, c.wantErr)
+			}
+		})
+	}
+}
+
+func TestDoHTTPFetchExpectMissIsBlocked(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html><body><p>A normal-looking page with enough visible text to pass the near-empty check.</p></body></html>"))
+	}))
+	defer srv.Close()
+
+	l := &Local{Client: srv.Client()}
+	res, kind, err := l.Fetch(t.Context(), jobspec.Fetch{Profile: "chrome", Expect: ".price"}, srv.URL)
+	if kind != fault.Blocked {
+		t.Errorf("kind = %q, want %q (err: %v)", kind, fault.Blocked, err)
+	}
+	if res == nil || res.Status != 200 || res.Reason != "expect" {
+		t.Errorf("result = %+v, want the 200 result with reason \"expect\"", res)
 	}
 }
 
@@ -414,7 +480,7 @@ func TestClassifyResponseDoubledContentType(t *testing.T) {
 	header.Add("Content-Type", "text/html")
 	body := []byte(`<div id="root"></div><script>app()</script>`)
 
-	kind, reason, err := classifyResponse(200, header, false, body)
+	kind, reason, err := classifyResponse(200, header, false, "", body)
 	if kind != fault.Blocked || reason != "empty-page" || err == nil {
 		t.Fatalf("classifyResponse = %q, %q, %v, want blocked, empty-page and an error", kind, reason, err)
 	}

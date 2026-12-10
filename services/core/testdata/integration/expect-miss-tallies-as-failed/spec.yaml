@@ -1,0 +1,11 @@
+version: 1
+source:
+  urls: ["{{base}}/challenge.html"]
+fetch:
+  use: local
+  expect: ".price"
+stages:
+  - use: raw
+sink:
+  use: ndjson
+  path: /dev/null

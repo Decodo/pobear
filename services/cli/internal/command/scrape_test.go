@@ -82,6 +82,73 @@ func TestScrapeOutDirPassesBodySettingToRunner(t *testing.T) {
 	}
 }
 
+func TestExpectReachesTheRunner(t *testing.T) {
+	tests := []struct {
+		name       string
+		invocation string
+		outDir     bool
+	}{
+		{name: "scrape", invocation: "scrape https://example.com --expect .price"},
+		{name: "scrape bare", invocation: "scrape https://example.com --expect .price --bare"},
+		{name: "scrape out dir", invocation: "scrape https://example.com --expect .price", outDir: true},
+		{name: "crawl", invocation: "crawl https://example.com --expect .price"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := cliArgs(tt.invocation)
+			if tt.outDir {
+				args = append(args, "--out", t.TempDir()+"/")
+			}
+
+			runner := &fakeRunner{}
+			providers := providerator.New(t.TempDir())
+			if strings.HasPrefix(tt.invocation, "crawl") {
+				(&command.Crawl{Runner: runner, Providers: providers}).Run(t.Context(), args, bytes.NewReader(nil), &bytes.Buffer{}, &bytes.Buffer{})
+			} else {
+				(&command.Scrape{Runner: runner, Providers: providers}).Run(t.Context(), args, bytes.NewReader(nil), &bytes.Buffer{}, &bytes.Buffer{})
+			}
+
+			if runner.gotData == nil {
+				t.Fatal("runner was never called")
+			}
+			spec, err := jobspec.Parse(runner.gotData, jobspec.ModePlain)
+			if err != nil {
+				t.Fatalf("parsing the spec the runner got: %v\n%s", err, runner.gotData)
+			}
+			if spec.Fetch.Expect != ".price" {
+				t.Errorf("fetch.expect = %q, want %q\n%s", spec.Fetch.Expect, ".price", runner.gotData)
+			}
+		})
+	}
+}
+
+func TestEmptyExpectIsAUsageError(t *testing.T) {
+	for _, invocation := range []string{"scrape https://example.com --expect=", "crawl https://example.com --expect="} {
+		t.Run(invocation, func(t *testing.T) {
+			runner := &fakeRunner{}
+			providers := providerator.New(t.TempDir())
+			var stderr bytes.Buffer
+			var got int
+			if strings.HasPrefix(invocation, "crawl") {
+				got = (&command.Crawl{Runner: runner, Providers: providers}).Run(t.Context(), cliArgs(invocation), bytes.NewReader(nil), &bytes.Buffer{}, &stderr)
+			} else {
+				got = (&command.Scrape{Runner: runner, Providers: providers}).Run(t.Context(), cliArgs(invocation), bytes.NewReader(nil), &bytes.Buffer{}, &stderr)
+			}
+
+			if got != 3 {
+				t.Fatalf("Run() = %d, want 3", got)
+			}
+			if want := "pobear: --expect needs a CSS selector\n"; stderr.String() != want {
+				t.Fatalf("stderr = %q, want %q", stderr.String(), want)
+			}
+			if runner.gotData != nil {
+				t.Fatal("runner was called, want the usage error before any run")
+			}
+		})
+	}
+}
+
 func TestScrapeRunsJobAndMapsSuccessExitCode(t *testing.T) {
 	args := cliArgs("scrape https://example.com")
 

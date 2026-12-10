@@ -1,0 +1,8 @@
+args: scrape {{base}}/challenge.html --expect .price -r 1
+stdout: ""
+stderr: |
+    {{base}}/challenge.html [blocked: expect]: tiers: http status 200: no element matches expect selector ".price"
+    fetched 0, errors 1, skipped 0
+exit: 5
+fixtures:
+    challenge.html: <h1>Checking your browser</h1><p>Enough visible text on this test page to pass the near-empty page check.</p>

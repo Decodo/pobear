@@ -210,6 +210,7 @@ type verboseFetch struct {
 	Timeout     string            `json:"timeout,omitempty"`
 	NoRedirects bool              `json:"noRedirects"`
 	Headers     map[string]string `json:"headers,omitempty"`
+	Expect      string            `json:"expect,omitempty"`
 }
 
 type verboseSink struct {
@@ -234,7 +235,7 @@ func printJSON(spec *jobspec.Spec, stdout io.Writer) (int, *cliError) {
 		Fetch: verboseFetch{
 			Use: spec.Fetch.Use, Ladder: spec.Fetch.Ladder, Name: spec.Fetch.Name, Template: spec.Fetch.Template,
 			Proxy: spec.Fetch.Proxy, Profile: spec.Fetch.Profile, Options: spec.Fetch.Options,
-			Timeout: spec.Fetch.Timeout, NoRedirects: spec.Fetch.NoRedirects, Headers: spec.Fetch.Headers,
+			Timeout: spec.Fetch.Timeout, NoRedirects: spec.Fetch.NoRedirects, Headers: spec.Fetch.Headers, Expect: spec.Fetch.Expect,
 		},
 		Limits: spec.Limits,
 		Stages: spec.Stages,

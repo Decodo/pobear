@@ -77,6 +77,7 @@ type commonFlags struct {
 	bare                bool
 	keepBody            bool
 	ladder              bool
+	expect              string
 	printSpec           bool
 	printSpecVerbose    bool
 	failOnEmpty         bool
@@ -107,6 +108,7 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaultRPS int) {
 	_ = flags.MarkHidden("bear")
 	flags.BoolVar(&f.keepBody, "keep-body", false, "keep the raw response body in output records when --extract/--css is set (it's always kept without them)")
 	flags.BoolVar(&f.ladder, "ladder", false, "escalate through configured tiers (local, then proxy, then provider) on the first block, rate limit or timeout")
+	flags.StringVar(&f.expect, "expect", "", "succeed only if this CSS selector matches the page; otherwise it counts as blocked (and escalates with --ladder)")
 	flags.BoolVar(&f.printSpec, "print-spec", false, "print the job spec, don't run it")
 	flags.BoolVar(&f.printSpecVerbose, "print-spec-verbose", false, "like --print-spec, but every field is shown fully resolved")
 	flags.BoolVar(&f.failOnEmpty, "fail-on-empty", false, "exit non-zero when every fetched item extracted nothing")
@@ -132,6 +134,13 @@ func resolveFetchUse(f *commonFlags) (string, *cliError) {
 		fetchUse = "provider"
 	}
 	return fetchUse, nil
+}
+
+func validateExpect(f *commonFlags) *cliError {
+	if f.expect == "" && f.wasSet != nil && f.wasSet("expect") {
+		return newCLIError(exitcode.UsageError, "--expect needs a CSS selector")
+	}
+	return nil
 }
 
 func resolveProfile(f *commonFlags, fetchUse string) (string, *cliError) {

@@ -79,7 +79,7 @@ func doHTTPFetch(ctx context.Context, client *http.Client, cfg jobspec.Fetch, ur
 	}
 
 	result := &Result{Status: resp.StatusCode, Body: body, FinalURL: resp.Request.URL.String()}
-	kind, reason, classifyErr := classifyResponse(resp.StatusCode, resp.Header, cfg.NoRedirects, body)
+	kind, reason, classifyErr := classifyResponse(resp.StatusCode, resp.Header, cfg.NoRedirects, cfg.Expect, body)
 	result.Reason = reason
 	return result, kind, classifyErr
 }
@@ -98,7 +98,7 @@ func applyHeaders(req *http.Request, headers map[string]string) {
 	}
 }
 
-func classifyResponse(status int, header http.Header, noRedirects bool, body []byte) (fault.Kind, string, error) {
+func classifyResponse(status int, header http.Header, noRedirects bool, expect string, body []byte) (fault.Kind, string, error) {
 	if vendor, ok := signals.challengeHeader(header); ok {
 		return fault.Blocked, "challenge-header:" + vendor, fmt.Errorf("tiers: http status %d: challenge header (%s)", status, vendor)
 	}
@@ -113,6 +113,9 @@ func classifyResponse(status int, header http.Header, noRedirects bool, body []b
 	if kind == "" {
 		if vendor, ok := signals.blockPage(body); ok {
 			return fault.Blocked, "block-page:" + vendor, fmt.Errorf("tiers: http status %d: block page detected (%s)", status, vendor)
+		}
+		if expect != "" {
+			return checkExpect("http", status, expect, body)
 		}
 		visible, empty := signals.emptyPage(status, header.Values("Content-Type"), body)
 		if !empty {

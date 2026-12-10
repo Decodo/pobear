@@ -1,0 +1,13 @@
+version: 1
+source:
+  urls: ["{{base}}/product.html"]
+fetch:
+  use: local
+  expect: ".price"
+stages:
+  - use: css
+    fields:
+      price: ".price"
+sink:
+  use: ndjson
+  path: /dev/null

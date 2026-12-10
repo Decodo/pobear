@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -680,5 +683,81 @@ func TestFetchRecordsAttempts(t *testing.T) {
 				t.Errorf("attempts =\n  %+v\nwant\n  %+v", got.Attempts, c.wantAttempts)
 			}
 		})
+	}
+}
+
+func pageServer(t *testing.T, body string) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &hits
+}
+
+const (
+	pageWithPrice    = `<html><body><h1>Blue kettle</h1><span class="price">9.99</span><p>Enough visible text for the near-empty check.</p></body></html>`
+	pageWithoutPrice = `<html><body><h1>Checking your browser</h1><p>Enough visible text for the near-empty check, but no price.</p></body></html>`
+)
+
+func TestFetchLadderEscalatesOnExpectMiss(t *testing.T) {
+	srv, hits := pageServer(t, pageWithoutPrice)
+	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
+	f := fetch.NewFetcher(map[string]fetch.Tier{"local": &tiers.Local{Client: srv.Client()}, "proxy": proxy}, 0, 3, noBackoff, nil)
+
+	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test", Profile: "chrome", Expect: ".price"}
+	result, kind, err := f.Fetch(context.Background(), cfg, srv.URL)
+
+	if err != nil || kind != "" {
+		t.Fatalf("Fetch() = %v, %q, %v, want success after climbing to proxy", result, kind, err)
+	}
+	if hits.Load() != 1 || proxy.calls != 1 {
+		t.Fatalf("local hits = %d, proxy calls = %d, want 1 and 1 -- an expect miss must escalate at once", hits.Load(), proxy.calls)
+	}
+	if result.Tier != "proxy" {
+		t.Errorf("result.Tier = %q, want %q", result.Tier, "proxy")
+	}
+	if len(result.Attempts) != 2 || result.Attempts[0].Reason != "expect" || result.Attempts[0].Kind != fault.Blocked {
+		t.Errorf("attempts = %+v, want 2, the first blocked with reason \"expect\"", result.Attempts)
+	}
+}
+
+func TestFetchExpectMatchSucceedsOnFirstTier(t *testing.T) {
+	srv, hits := pageServer(t, pageWithPrice)
+	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
+	f := fetch.NewFetcher(map[string]fetch.Tier{"local": &tiers.Local{Client: srv.Client()}, "proxy": proxy}, 0, 3, noBackoff, nil)
+
+	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test", Profile: "chrome", Expect: ".price"}
+	result, kind, err := f.Fetch(context.Background(), cfg, srv.URL)
+
+	if err != nil || kind != "" {
+		t.Fatalf("Fetch() = %v, %q, %v, want success on local", result, kind, err)
+	}
+	if hits.Load() != 1 || proxy.calls != 0 {
+		t.Fatalf("local hits = %d, proxy calls = %d, want 1 and 0", hits.Load(), proxy.calls)
+	}
+	if result.Tier != "local" || len(result.Attempts) != 1 {
+		t.Errorf("tier = %q, attempts = %+v, want local with a single attempt", result.Tier, result.Attempts)
+	}
+}
+
+func TestFetchExpectMissWithoutLadderRetriesThenFails(t *testing.T) {
+	srv, hits := pageServer(t, pageWithoutPrice)
+	f := fetch.NewFetcher(map[string]fetch.Tier{"local": &tiers.Local{Client: srv.Client()}}, 0, 3, noBackoff, nil)
+
+	cfg := jobspec.Fetch{Use: "local", Profile: "chrome", Expect: ".price"}
+	result, kind, err := f.Fetch(context.Background(), cfg, srv.URL)
+
+	if kind != fault.Blocked || err == nil {
+		t.Fatalf("Fetch() = %q, %v, want blocked with an error", kind, err)
+	}
+	if hits.Load() != 3 {
+		t.Errorf("hits = %d, want 3 -- the last tier retries an expect miss like any blocked", hits.Load())
+	}
+	if result == nil || result.Reason != "expect" {
+		t.Errorf("result = %+v, want reason \"expect\"", result)
 	}
 }

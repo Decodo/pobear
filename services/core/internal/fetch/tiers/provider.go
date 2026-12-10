@@ -112,6 +112,11 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, targetURL strin
 		}
 		return result, fault.Provider, fmt.Errorf("tiers: provider response.body %q matched nothing", manifest.Response.Body)
 	}
+	if cfg.Expect != "" {
+		expectKind, reason, err := checkExpect("provider", status, cfg.Expect, extractedBody)
+		result.Reason = reason
+		return result, expectKind, err
+	}
 	if visible, empty := signals.emptyPage(status, nil, extractedBody); empty {
 		result.Reason = "empty-page"
 		return result, fault.Blocked, fmt.Errorf("tiers: provider status %d: near-empty page (%d visible characters)", status, visible)

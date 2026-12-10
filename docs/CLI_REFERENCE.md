@@ -47,6 +47,7 @@ $ pobear scrape urls.txt --print-spec
 | `--proxy <url>` | — | tier 1 |
 | `--provider <name>` | — | tier 2 |
 | `--ladder` | off | escalate from local through whichever of proxy/provider are configured, on the first block, rate limit or timeout — a no-op with neither set |
+| `--expect <selector>` | — | sets `fetch.expect` (`JOB_SPEC_REFERENCE.md` §4): a page succeeds only if this CSS selector matches it; otherwise it fails as `[blocked: expect]`, or climbs with `--ladder` — see below |
 | `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below |
 | `--profile chrome\|firefox\|safari` | `chrome` | local/proxy browser profile: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` |
 | `--render` | off | sugar for `--opt render=true` |
@@ -75,7 +76,7 @@ picking a winner; `--render` is itself sugar for `--opt`, so it doesn't need its
 shortcut; `--print-spec`/`--print-spec-verbose`/`--rps` are debugging/advanced knobs
 left fully explicit on purpose. `--css` keeps its full name too — its value
 (`name=selector[@attr]`) is already the verbose part, so a shorter flag name saves
-little. `--header` is the one repeatable, verbose-valued flag that does claim a
+little. `--expect` has no letter either: `-e` is `--extract`'s. `--header` is the one repeatable, verbose-valued flag that does claim a
 letter (`-H`): it's the one place pobear intentionally matches a convention from
 outside its own flag set (curl's `-H`) rather than picking freely, since anyone
 reaching for a header flag already expects that letter.
@@ -120,6 +121,39 @@ $ pobear scrape https://example.com --ladder --print-spec
   "fetch": { "use": "local", "ladder": true }
 }
 ```
+
+### `--expect <selector>` — what a successful page must contain
+
+pobear recognizes some challenge pages (§4 of `JOB_SPEC_REFERENCE.md`), but not
+every one: an interstitial with real text on it answers with a normal `200`, and
+the fetch succeeds. `--expect` lets you say what a good page looks like instead.
+Name an element every real page has, and a page without it fails as
+`[blocked: expect]`:
+
+```
+$ pobear scrape https://example.com/product --css 'price=.price' --expect '.price'
+https://example.com/product [blocked: expect]: tiers: http status 200: no element matches expect selector ".price"
+fetched 0, errors 1, skipped 0
+$ echo $?
+5
+```
+
+Like any block, it's retried up to `--retries` on the last tier, and with
+`--ladder` it climbs to the next configured tier at once. A page that needed the
+climb carries the reason on its record:
+`"blockReason":"expect","attempts":[{"tier":"local","status":200,"reason":"expect",…},…]`.
+
+- A page that matches succeeds even when it's short: `--expect` replaces the
+  near-empty check. Known vendors' challenge pages, challenge headers and error
+  statuses are still blocked first.
+- Any `2xx` except `204` is checked, whatever its content type, so a JSON or
+  plain-text response never matches. `html`, `head` and `body` match every page.
+- A comma means "any of": `--expect 'h1.title, .price'`. The `@attr` suffix
+  `--css` accepts isn't allowed here.
+- On `crawl`, every page must match, the seeds included, and a page that fails
+  isn't searched for links, so pick a selector your listing pages have too.
+- With `--provider`, it's matched against the page the provider returns, and
+  each retry is another provider request (`--max-provider-requests` caps them).
 
 ### `--print-spec` vs `--print-spec-verbose` — sane defaults, or every field resolved
 
@@ -224,7 +258,8 @@ A css field that matched nothing writes an empty list, and `raw`/`markdown`/`mar
 write an empty string; either counts as empty. An item is only empty when **every**
 field came back empty — one field matching is enough to count it as extracted.
 
-This is the closest pobear gets to reporting a soft block it doesn't recognize. A
+Without `--expect` (above), this is the closest pobear gets to reporting a soft
+block it doesn't recognize. A
 `200` challenge page from a known anti-bot vendor (Amazon's CAPTCHA, Cloudflare,
 DataDome, PerimeterX, Google Search) is classified as `[blocked]` like a `403`, so `--ladder`
 climbs past it, and so is a `200` page that is empty or has fewer than 50 visible
@@ -232,7 +267,9 @@ characters (see JOB_SPEC_REFERENCE.md §4). Any other interstitial answers with 
 normal `200` and real HTML.
 What pobear can say is that the selectors you asked for found nothing, which is the same signal a
 challenge page, a layout change, or a wrong selector all produce. `empty 200` out
-of 200 is unmistakable; a handful is worth a look.
+of 200 is unmistakable; a handful is worth a look. `--expect` turns that guess
+into a rule: a page without the element you name fails instead of counting as
+empty.
 
 `--fail-on-empty` turns the total case into a non-zero exit, for pipelines that
 must not silently record a run of blank items:
@@ -251,7 +288,8 @@ data is a normal partial result, not a failure.
 A near-empty page is not part of `empty N`. It is a failed fetch, counted in
 `errors N` with a `[blocked: empty-page]` line, so a run where some pages came
 back near-empty exits `4` and one where all of them did exits `5`, with or
-without `--fail-on-empty`. `empty N` only counts pages that were fetched fine
+without `--fail-on-empty`. The same goes for a page that fails `--expect`
+(`[blocked: expect]`). `empty N` only counts pages that were fetched fine
 and whose stages then extracted nothing.
 
 A per-URL failure prints one detail line per failure before the summary,
@@ -1072,7 +1110,10 @@ fetched 1, errors 0, skipped 0, empty 1
 `empty N` equal to the fetched count is the signal that a run succeeded
 mechanically and produced no data — a challenge page, a layout change, or a
 wrong selector all look like this. `--fail-on-empty` turns the all-empty case
-into exit `5` for pipelines that must not record a run of blank items.
+into exit `5` for pipelines that must not record a run of blank items. To catch
+it per page instead, pass `--expect '<selector>'` naming an element every good
+page has: a page without it fails as `[blocked: expect]` (exit `4` or `5`), or
+climbs with `--ladder`, instead of counting as `empty`.
 
 ---
 

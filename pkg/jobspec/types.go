@@ -37,6 +37,7 @@ type Fetch struct {
 	NoRedirects bool              `yaml:"noRedirects,omitempty" json:"noRedirects,omitempty"`
 	Headers     map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 	Ladder      bool              `yaml:"ladder,omitempty" json:"ladder,omitempty"`
+	Expect      string            `yaml:"expect,omitempty" json:"expect,omitempty"`
 }
 
 type Limits struct {

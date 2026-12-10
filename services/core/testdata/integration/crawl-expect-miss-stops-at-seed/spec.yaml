@@ -1,0 +1,16 @@
+version: 1
+source:
+  crawl:
+    seeds: ["{{base}}/listing.html"]
+    depth: 1
+    maxPages: 10
+    scope: same-host
+    robots: ignore
+fetch:
+  use: local
+  expect: ".price"
+stages:
+  - use: raw
+sink:
+  use: ndjson
+  path: /dev/null

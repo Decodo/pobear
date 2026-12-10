@@ -33,6 +33,7 @@ type Input struct {
 	Timeout             string
 	NoRedirects         bool
 	Headers             map[string]string
+	Expect              string
 	Stages              []jobspec.Stage
 	Concurrency         *int
 	RPS                 *int
@@ -126,6 +127,9 @@ func buildFetchDoc(in Input) map[string]any {
 	if len(in.Headers) > 0 {
 		fetch["headers"] = in.Headers
 	}
+	if in.Expect != "" {
+		fetch["expect"] = in.Expect
+	}
 	return fetch
 }
 
@@ -215,6 +219,7 @@ type minimalFetch struct {
 	Timeout     *string           `json:"timeout,omitempty"`
 	NoRedirects *bool             `json:"noRedirects,omitempty"`
 	Headers     map[string]string `json:"headers,omitempty"`
+	Expect      *string           `json:"expect,omitempty"`
 }
 
 type minimalLimits struct {
@@ -287,6 +292,7 @@ func minimalFetchFrom(r, d jobspec.Fetch) minimalFetch {
 		Timeout:     diffString(r.Timeout, d.Timeout),
 		NoRedirects: diffBool(r.NoRedirects, d.NoRedirects),
 		Headers:     diffHeaders(r.Headers, d.Headers),
+		Expect:      diffString(r.Expect, d.Expect),
 	}
 }
 

@@ -162,7 +162,7 @@ pobear crawl https://books.toscrape.com/ --depth 1 --max-pages 10 \
 
 Add `--proxy '<proxy-url>'` as well to try your proxy between direct fetching and Decodo. Each result's `tier` field identifies the method that retrieved the page.
 
-Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot vendors, and empty or near-empty pages (for example, a page that needs JavaScript to render). For other anti-bot vendors, see [troubleshooting](#troubleshooting).
+Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot vendors, and empty or near-empty pages (for example, a page that needs JavaScript to render). For other anti-bot vendors, add `--expect '<selector>'`: a page without that element counts as blocked, so the fallback moves past it too. See [troubleshooting](#troubleshooting).
 
 ## Automate web scraping with AI agents
 
@@ -203,6 +203,13 @@ fetched 1, errors 0, skipped 0, empty 1
 ```
 
 Check the retrieved content and your selectors before changing the fetching method. Empty extraction can indicate a changed page layout, content that requires rendering, or a challenge page.
+
+To treat such pages as blocked, name an element every good page has with `--expect`. A page without it fails as `[blocked: expect]`, or, with `--ladder`, moves on to the next fetching method:
+
+```sh
+pobear scrape https://books.toscrape.com/ --css 'price=.price_color' \
+  --expect '.price_color' --ladder --provider decodo --out books.ndjson
+```
 
 For pipelines, add `--fail-on-empty` to return exit code `5` when every fetched item has an empty extraction:
 
