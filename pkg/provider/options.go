@@ -22,7 +22,7 @@ func parseOptions(root map[string]any, key, prefix string) ([]Option, *Validatio
 	seen := make(map[string]int)
 	for i, item := range list {
 		field := fmt.Sprintf("%s%s[%d]", prefix, key, i)
-		m, err := utils.AsMapping(item, field, "name", "type", "default", "pattern", "min", "max", "values")
+		m, err := utils.AsMapping(item, field, "name", "type", "default", "pattern", "min", "max", "values", "warnIfUnset")
 		if err != nil {
 			return nil, err
 		}
@@ -53,7 +53,12 @@ func parseOptions(root map[string]any, key, prefix string) ([]Option, *Validatio
 			return nil, err
 		}
 
-		opt := Option{Name: name, Type: typ, Pattern: pattern, Min: min, Max: max, Values: values}
+		warnIfUnset, err := utils.GetBool(m, "warnIfUnset", field+".warnIfUnset", false)
+		if err != nil {
+			return nil, err
+		}
+
+		opt := Option{Name: name, Type: typ, Pattern: pattern, Min: min, Max: max, Values: values, WarnIfUnset: warnIfUnset}
 
 		if v, hasDefault := m["default"]; hasDefault {
 			if err := validateOptionDefault(v, typ, values, pattern, min, max, field); err != nil {

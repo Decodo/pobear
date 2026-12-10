@@ -139,7 +139,7 @@ supported.
 | `template` | string | `provider` only | the manifest's `default: true` template, if any | selects one of `name`'s declared templates; required if the manifest declares 2+ templates with none marked `default` |
 | `proxy` | string (URL) | `proxy` only | — | any `http`/`https`/`socks5`/`socks5h` proxy URL |
 | `profile` | enum: `chrome` \| `firefox` \| `safari` | `local`, `proxy` | `chrome` | browser preset: TLS fingerprint plus that browser's default request headers (below) |
-| `options` | `map[string]any` | `provider` only | `{}` | validated against the selected template's declared options (or the manifest's top-level ones, if it has no templates) |
+| `options` | `map[string]any` | `provider` only | `{}` | validated against the selected template's declared options (or the manifest's top-level ones, if it has no templates). A declared `default` fills an option the spec leaves out, when the request is sent; a key set to `""` sends nothing (`PROVIDER_REFERENCE.md` §6) |
 | `timeout` | duration string | all | `30s` | per-request timeout |
 | `noRedirects` | `bool` | all | `false` | `true` = a `3xx` is the final result (a success, unless it carries a challenge header, see below); its `Location` is never followed, and in crawl mode never added to the frontier |
 | `headers` | `map[string]string` | all | `{}` | extra request headers; each replaces the `profile` default of the same name (below). Values must be strings, and names must be unique ignoring case |

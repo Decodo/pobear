@@ -241,7 +241,7 @@ func TestBuildSchemaWithTemplates(t *testing.T) {
 		Templates: []provider.Template{
 			{Name: "universal", Default: true, Options: []provider.Option{
 				{Name: "render", Type: "bool", Default: false},
-				{Name: "geo", Type: "string", Pattern: "^[a-z]{2}$"},
+				{Name: "geo", Type: "string", Pattern: "^[a-z]{2}$", WarnIfUnset: true},
 			}},
 			{Name: "amazon_product", Options: []provider.Option{
 				{Name: "domain", Type: "enum", Values: []string{"com", "co.uk", "de"}, Default: "com"},
@@ -262,6 +262,9 @@ func TestBuildSchemaWithTemplates(t *testing.T) {
 	}
 	if len(got.Templates[0].Options) != 2 || got.Templates[0].Options[1].Pattern != "^[a-z]{2}$" {
 		t.Fatalf("Templates[0].Options = %+v, want [render, geo] with geo's pattern set", got.Templates[0].Options)
+	}
+	if got.Templates[0].Options[0].WarnIfUnset || !got.Templates[0].Options[1].WarnIfUnset {
+		t.Fatalf("Templates[0].Options = %+v, want WarnIfUnset only on geo", got.Templates[0].Options)
 	}
 }
 

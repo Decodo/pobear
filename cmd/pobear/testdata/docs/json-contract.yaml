@@ -60,7 +60,7 @@ stdout: |
       ],
       "output": {
         "stdout": "one NDJSON object per fetched item",
-        "stderr": "the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
+        "stderr": "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
         "itemFields": [
           "url",
           "finalUrl",

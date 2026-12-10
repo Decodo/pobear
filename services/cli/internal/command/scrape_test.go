@@ -320,6 +320,72 @@ response: {body: "$.html"}
 	}
 }
 
+func TestScrapeWarnsOnUnsetProviderOptions(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "decodo.yaml"), []byte(`
+name: decodo
+endpoint: https://data.decodo.com/v1/scrape
+auth: {type: bearer, credential: token}
+templates:
+  - name: universal
+    default: true
+    options:
+      - {name: geo, type: string, default: us, warnIfUnset: true}
+    request: {body: {url: "{{ .URL }}", geo: "{{ .Options.geo }}"}}
+  - name: plain
+    options:
+      - {name: locale, type: string, warnIfUnset: true}
+    request: {body: {url: "{{ .URL }}", locale: "{{ .Options.locale }}"}}
+response: {body: "$.html"}
+`), 0o600); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+	credPath := filepath.Join(t.TempDir(), "credentials")
+	if err := os.WriteFile(credPath, []byte("POBEAR_PROVIDER_DECODO_TOKEN=secret\n"), 0o600); err != nil {
+		t.Fatalf("write credentials: %v", err)
+	}
+
+	const (
+		summary    = "fetched 1, errors 0, skipped 0\n"
+		geoWarning = "pobear: warning: no geo set for decodo (template universal), using \"us\"; pass --opt geo=<value> to choose\n"
+	)
+	tests := []struct {
+		name       string
+		extra      []string
+		wantStderr string
+	}{
+		{name: "geo not set", extra: nil, wantStderr: geoWarning + summary},
+		{name: "geo set", extra: []string{"--geo", "kr"}, wantStderr: summary},
+		{name: "empty geo through --opt opts out", extra: []string{"--opt", "geo="}, wantStderr: summary},
+		{name: "empty --geo counts as not set", extra: []string{"--geo", ""}, wantStderr: geoWarning + summary},
+		{name: "print-spec does not warn", extra: []string{"--print-spec"}, wantStderr: ""},
+		{name: "provider as a ladder rung", extra: []string{"--ladder"}, wantStderr: geoWarning + summary},
+		{
+			name:       "option without a default",
+			extra:      []string{"--template", "plain"},
+			wantStderr: "pobear: warning: no locale set for decodo (template plain); pass --opt locale=<value> to choose\n" + summary,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			args := append([]string{"https://example.com", "--provider", "decodo"}, tc.extra...)
+			runner := &fakeRunner{result: command.RunResult{Succeeded: 1}}
+			cmd := &command.Scrape{Runner: runner, Providers: providerator.New(dir), CredentialsPath: credPath}
+
+			var stdout, stderr bytes.Buffer
+			got := cmd.Run(context.Background(), args, bytes.NewReader(nil), &stdout, &stderr)
+
+			if got != 0 {
+				t.Fatalf("Run() = %d, want 0; stderr=%s", got, stderr.String())
+			}
+			if stderr.String() != tc.wantStderr {
+				t.Fatalf("stderr = %q, want %q", stderr.String(), tc.wantStderr)
+			}
+		})
+	}
+}
+
 func TestScrapeHeaderFlagSetsFetchHeaders(t *testing.T) {
 	args := []string{"https://example.com", "--header", "X-Custom: 1", "--header", "Authorization: Bearer xyz"}
 

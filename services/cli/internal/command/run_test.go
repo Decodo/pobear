@@ -4,11 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/cli/internal/command"
+	"github.com/Decodo/pobear/services/cli/internal/providerator"
 )
 
 type fakeSpecParser struct {
@@ -37,6 +40,70 @@ func TestRunReadsStdinWhenPathIsDash(t *testing.T) {
 	}
 	if string(parser.gotData) != "version: 1" {
 		t.Fatalf("parser.gotData = %q, want stdin's content", parser.gotData)
+	}
+}
+
+func TestRunWarnsOnUnsetProviderOptions(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "decodo.yaml"), []byte(`
+name: decodo
+endpoint: https://data.decodo.com/v1/scrape
+auth: {type: bearer, credential: token}
+templates:
+  - name: universal
+    default: true
+    options:
+      - {name: geo, type: string, default: us, warnIfUnset: true}
+    request: {body: {url: "{{ .URL }}", geo: "{{ .Options.geo }}"}}
+response: {body: "$.html"}
+`), 0o600); err != nil {
+		t.Fatalf("write manifest: %v", err)
+	}
+
+	const (
+		summary    = "fetched 1, errors 0, skipped 0\n"
+		geoWarning = "pobear: warning: no geo set for decodo (template universal), using \"us\"; set fetch.options.geo to choose\n"
+	)
+	providerSpec := func(name string, options map[string]any) *jobspec.Spec {
+		return &jobspec.Spec{
+			Version: 1,
+			Source:  jobspec.Source{URLs: []string{"https://example.com"}},
+			Fetch:   jobspec.Fetch{Use: "provider", Name: name, Options: options},
+		}
+	}
+	tests := []struct {
+		name       string
+		args       string
+		spec       *jobspec.Spec
+		noProvider bool
+		wantStderr string
+	}{
+		{name: "geo not set", args: "run -", spec: providerSpec("decodo", nil), wantStderr: geoWarning + summary},
+		{name: "geo set", args: "run -", spec: providerSpec("decodo", map[string]any{"geo": "kr"}), wantStderr: summary},
+		{name: "empty geo opts out", args: "run -", spec: providerSpec("decodo", map[string]any{"geo": ""}), wantStderr: summary},
+		{name: "print-spec does not warn", args: "run - --print-spec", spec: providerSpec("decodo", nil), wantStderr: ""},
+		{name: "unknown provider is left to core", args: "run -", spec: providerSpec("bogus", nil), wantStderr: summary},
+		{name: "no providers wired", args: "run -", spec: providerSpec("decodo", nil), noProvider: true, wantStderr: summary},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			runner := &fakeRunner{result: command.RunResult{Succeeded: 1}}
+			cmd := &command.Run{Parser: &fakeSpecParser{spec: tc.spec}, Runner: runner, Providers: providerator.New(dir)}
+			if tc.noProvider {
+				cmd.Providers = nil
+			}
+
+			var stdout, stderr bytes.Buffer
+			got := cmd.Run(context.Background(), cliArgs(tc.args), strings.NewReader("version: 1"), &stdout, &stderr)
+
+			if got != 0 {
+				t.Fatalf("Run() = %d, want 0; stderr=%s", got, stderr.String())
+			}
+			if stderr.String() != tc.wantStderr {
+				t.Fatalf("stderr = %q, want %q", stderr.String(), tc.wantStderr)
+			}
+		})
 	}
 }
 

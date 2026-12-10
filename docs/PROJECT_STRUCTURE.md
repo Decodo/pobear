@@ -76,11 +76,11 @@
         version.go                  // `pobear version` — no deps, just prints the binary version
         scrape.go                  // `pobear scrape <url|file>` — flags -> jobgen
         crawl.go                   // `pobear crawl <url>` — everything scrape has, plus crawl-only flags -> jobgen
-        run.go                     // `pobear run <job.yaml|->` — parses an already-complete spec directly, skips jobgen
+        run.go                     // `pobear run <job.yaml|->` — parses an already-complete spec directly, skips jobgen; loads manifests only to warn about unset provider options
         providers.go                // `pobear providers [name]` — reads providerator
         auth.go                     // `pobear auth <provider>` — calls providerator's provider-auth.go
         flags.go                   // cliError + cobra plumbing (runCobraCommand, requireExactlyOne), commonFlags struct + registerCommonFlags — shared by every subcommand above
-        provider_help.go            // --provider <name> --help's live manifest listing, and --opt/--template resolution against providerator
+        provider_help.go            // --provider <name> --help's live manifest listing, --opt/--template resolution against providerator, and the unset-option warnings
         spec.go                     // flags -> jobgen.Input -> job spec, print-spec/print-spec-verbose, and the run/execAndSummarize glue every subcommand calls into
         out.go                     // --out (file vs. directory mode) and --bare (envelope vs. bare-value output) — see CLI_REFERENCE.md
         // note: these are CLI *subcommands* (flag parsing only) — distinct from services/core/internal/job/workers' scrape.go/crawl.go, which are the actual fetch/stage/sink workers. Same names, different layer.

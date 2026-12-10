@@ -155,9 +155,17 @@ options:
 | `pattern` | `string` | no | a valid regular expression |
 | `min`, `max` | `int` | no | `min <= max` if both set |
 | `values` | `enum` | yes | non-empty; `default` (if set) must be one of them |
+| `warnIfUnset` | all | no | a bool, default `false`; when `true`, pobear prints a warning before a run whose job doesn't set this option, naming the `default` it falls back to, if any |
+
+An option counts as set when the job's `fetch.options` has its key, whatever the
+value. An empty string therefore opts out of both `default` and `warnIfUnset`, and
+since an empty value is dropped from the request (§7), the provider receives no
+value at all.
 
 `render` and `geo` are not special-cased by the engine — Decodo's manifest declares
-them exactly like `device` above. `--render`/`--geo` on the CLI are sugar for the
+them exactly like `device` above. Its `geo` has `default: us` and `warnIfUnset: true`
+on every template that takes one, set by the generator (`decodogen`), so a job
+without a `geo` asks for US results and says so. `--render`/`--geo` on the CLI are sugar for the
 generic `--opt render=true --opt geo=us`; a manifest that omits an option simply
 doesn't support it, and asking for it anyway is rejected the same way an
 out-of-range value is (§12). A provider whose API names the param differently can
@@ -354,7 +362,7 @@ and already trusts:
   present where that kind requires them.
 - `options`: names are unique and not `url`; `type` is one of the four kinds;
   `enum` has a non-empty `values` and an in-range `default` if set; `string.pattern`
-  compiles as a regex; `int.min <= int.max`.
+  compiles as a regex; `int.min <= int.max`; `warnIfUnset` is a bool.
 - `request.body`/`request.query` template syntax is valid Go template syntax.
 - `request.body`/`request.query` values are JSON-encodable and non-null.
 - `request.query` values are scalars (no lists/maps).

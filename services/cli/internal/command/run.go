@@ -10,7 +10,9 @@ import (
 
 	"github.com/Decodo/pobear/pkg/exitcode"
 	"github.com/Decodo/pobear/pkg/jobspec"
+	"github.com/Decodo/pobear/pkg/provider"
 	"github.com/Decodo/pobear/services/cli/internal/jobgen"
+	"github.com/Decodo/pobear/services/cli/internal/providerator"
 )
 
 type JobSpecParser interface {
@@ -18,8 +20,9 @@ type JobSpecParser interface {
 }
 
 type Run struct {
-	Parser JobSpecParser
-	Runner JobRunner
+	Parser    JobSpecParser
+	Runner    JobRunner
+	Providers *providerator.Providerator
 }
 
 func (c *Run) Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -78,8 +81,33 @@ func (c *Run) run(ctx context.Context, target string, printSpec, printSpecVerbos
 		return exitcode.Success, nil
 	}
 
+	printWarnings(stderr, c.unsetOptionWarnings(spec))
 	code, _, cerr := execAndSummarize(ctx, c.Runner, data, stderr)
 	return code, cerr
+}
+
+func (c *Run) unsetOptionWarnings(spec *jobspec.Spec) []string {
+	if c.Providers == nil || spec.Fetch.Name == "" {
+		return nil
+	}
+	manifests, err := c.Providers.Load()
+	if err != nil {
+		return nil
+	}
+	m, ok := providerator.Lookup(manifests, spec.Fetch.Name)
+	if !ok {
+		return nil
+	}
+	declared, err := providerator.ResolveTemplate(m, spec.Fetch.Template)
+	if err != nil {
+		return nil
+	}
+	unset := provider.UnsetWarnedOptions(declared, spec.Fetch.Options)
+	return unsetOptionWarnings(m, spec.Fetch.Template, unset, specOptionHint)
+}
+
+func specOptionHint(name string) string {
+	return "set fetch.options." + name
 }
 
 func runDefaultsSpec(spec *jobspec.Spec) *jobspec.Spec {

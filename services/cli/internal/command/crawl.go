@@ -86,9 +86,10 @@ func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Pro
 
 	opts := mergeOptions(f.render, f.geo, f.opts)
 	var fetchOptions map[string]any
+	var warnings []string
 	if f.provider != "" {
 		var perr *cliError
-		fetchOptions, perr = resolveProviderOptions(providers, credentialsPath, f.provider, f.template, opts, !f.printSpec && !f.printSpecVerbose)
+		fetchOptions, warnings, perr = resolveProviderOptions(providers, credentialsPath, f.provider, f.template, opts, !f.printSpec && !f.printSpecVerbose)
 		if perr != nil {
 			return 0, perr
 		}
@@ -129,6 +130,9 @@ func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Pro
 		rawField = names[0]
 	}
 
+	if !f.printSpec && !f.printSpecVerbose {
+		printWarnings(stderr, warnings)
+	}
 	return printSpecOrRun(ctx, runner, resolvedIn, defaultsIn, f.printSpec, f.printSpecVerbose, f.bare, f.failOnEmpty, rawField, f.out, stdout, stderr)
 }
 

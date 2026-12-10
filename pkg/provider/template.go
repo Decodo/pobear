@@ -29,6 +29,20 @@ func ApplyOptionDefaults(declared []Option, supplied map[string]any) map[string]
 	return out
 }
 
+func UnsetWarnedOptions(declared []Option, supplied map[string]any) []Option {
+	var out []Option
+	for _, opt := range declared {
+		if !opt.WarnIfUnset {
+			continue
+		}
+		if _, set := supplied[opt.Name]; set {
+			continue
+		}
+		out = append(out, opt)
+	}
+	return out
+}
+
 func Render(req Request, url string, options map[string]any) (body map[string]any, query map[string]string, err error) {
 	data := struct {
 		URL     string

@@ -11,7 +11,7 @@ templates:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
       - { name: proxy_pool, type: enum, values: [standard, premium], default: premium }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: locale, type: string }
       - { name: device_type, type: string }
       - { name: http_method, type: string }
@@ -33,7 +33,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: device_type, type: string }
     request:
       body:
@@ -46,7 +46,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: device_type, type: string }
       - { name: parse, type: bool }
       - { name: session_id, type: string }
@@ -63,7 +63,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: device_type, type: string }
     request:
       body:
@@ -76,7 +76,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: device_type, type: string }
     request:
       body:
@@ -89,7 +89,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: device_type, type: string }
     request:
       body:
@@ -102,7 +102,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: locale, type: string }
       - { name: device_type, type: string }
       - { name: page_from, type: int, min: 0, max: 100 }
@@ -142,7 +142,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: device_type, type: string }
     request:
       body:
@@ -186,7 +186,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
       - { name: locale, type: string }
       - { name: device_type, type: string }
       - { name: store_id, type: string }

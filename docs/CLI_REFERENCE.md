@@ -51,7 +51,7 @@ $ pobear scrape urls.txt --print-spec
 | `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below |
 | `--profile chrome\|firefox\|safari` | `chrome` | local/proxy browser profile: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` |
 | `--render` | off | sugar for `--opt render=true` |
-| `--geo <code>` | — | sugar for `--opt geo=<code>` |
+| `--geo <code>` | — | sugar for `--opt geo=<code>`; `--geo ''` is the same as leaving it out — see "Defaults and unset-option warnings" below |
 | `--opt name=value` | — | repeatable; set any option the chosen provider declares — see below |
 | `-t, --timeout <duration>` | `30s` | per-request timeout |
 | `-e, --extract raw\|markdown\|markdown-only-main` | — | add an extraction stage |
@@ -448,6 +448,31 @@ $ echo $?
 3
 ```
 
+#### Defaults and unset-option warnings
+
+A manifest can give an option a `default` (`PROVIDER_REFERENCE.md` §6), which fills
+it in when the job leaves it out. That happens when the request is sent, so
+`--print-spec` shows only what you set. An option marked `warnIfUnset` also prints
+one warning line on stderr before the run when the job leaves it out. It doesn't
+change the exit code, and `--print-spec` doesn't print it.
+
+Decodo's templates that take a `geo` default to `us` and warn, since a page
+fetched without one can come back from another country (prices in the wrong
+currency, for example):
+
+```
+$ pobear scrape https://example.com/product --provider decodo --template amazon
+pobear: warning: no geo set for decodo (template amazon), using "us"; pass --opt geo=<value> to choose
+...
+fetched 1, errors 0, skipped 0
+```
+
+`--geo <code>` (or `--opt geo=<code>`) sets the country and removes the warning.
+`--opt geo=` sets it to empty: the provider receives no `geo` at all, and nothing
+is printed. `--geo ''` doesn't do that; it counts as not set, so it gets the
+default and the warning. `pobear run` warns the same way for a spec without
+`fetch.options.geo`, with the hint `set fetch.options.geo to choose`.
+
 Every `--provider` also needs a saved credential (see `pobear auth <provider>` below) —
 without one, the CLI fails before any fetch is attempted:
 
@@ -510,7 +535,7 @@ $ pobear providers decodo --json
 {"name":"decodo","templates":[
   {"name":"universal","default":true,"options":[
     {"name":"render","type":"bool","default":false},
-    {"name":"geo","type":"string","pattern":"^[a-z]{2}$"}]},
+    {"name":"geo","type":"string","pattern":"^[a-z]{2}$","warnIfUnset":true}]},
   {"name":"amazon_product","options":[
     {"name":"domain","type":"enum","values":["com","co.uk","de"],"default":"com"}]}
 ]}
@@ -696,7 +721,7 @@ $ pobear docs --json
   "exitCodes": [{"code": 0, "meaning": "everything succeeded"}, ...],
   "output": {
     "stdout": "one NDJSON object per fetched item",
-    "stderr": "the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
+    "stderr": "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
     "itemFields": ["url", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"]
   },
   "contracts": [{"id": "provider-schema", "summary": "..."}, ...]
@@ -1071,9 +1096,9 @@ form requires a provider credential, so a spec can be generated on a machine
 that has never run `pobear auth`.
 
 **Results are on stdout, progress is on stderr.** Every fetched item is one
-NDJSON object on stdout. The `fetched N, errors N, skipped N` summary and the
-per-failure detail lines go to stderr. Redirecting stdout therefore captures
-exactly the data and nothing else:
+NDJSON object on stdout. The `fetched N, errors N, skipped N` summary, the
+per-failure detail lines and any `pobear: warning:` lines go to stderr.
+Redirecting stdout therefore captures exactly the data and nothing else:
 
 ```
 $ pobear scrape https://example.com --css 'title=h1' > items.ndjson
