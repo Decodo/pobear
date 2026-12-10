@@ -46,7 +46,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string, default: us, warnIfUnset: true }
+      - { name: geo, type: string, default: "10001", warnIfUnset: true }
       - { name: device_type, type: string }
       - { name: parse, type: bool }
       - { name: session_id, type: string }
@@ -59,6 +59,127 @@ templates:
         device_type: "{{ .Options.device_type }}"
         parse: "{{ .Options.parse }}"
         session_id: "{{ .Options.session_id }}"
+  - name: amazon_bestsellers
+    input: query
+    options:
+      - { name: geo, type: string, default: "10001", warnIfUnset: true }
+      - { name: device_type, type: string }
+      - { name: page_from, type: int, min: 0, max: 100 }
+      - { name: parse, type: bool }
+      - { name: category, type: string }
+      - { name: currency, type: string }
+      - { name: domain, type: string }
+      - { name: session_id, type: string }
+    request:
+      body:
+        target: amazon_bestsellers
+        query: "{{ .Query }}"
+        geo: "{{ .Options.geo }}"
+        device_type: "{{ .Options.device_type }}"
+        page_from: "{{ .Options.page_from }}"
+        parse: "{{ .Options.parse }}"
+        category: "{{ .Options.category }}"
+        currency: "{{ .Options.currency }}"
+        domain: "{{ .Options.domain }}"
+        session_id: "{{ .Options.session_id }}"
+  - name: amazon_pricing
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: geo, type: string, default: "10001", warnIfUnset: true }
+      - { name: device_type, type: string }
+      - { name: page_from, type: int, min: 0, max: 100 }
+      - { name: parse, type: bool }
+      - { name: currency, type: string }
+      - { name: domain, type: string }
+      - { name: session_id, type: string }
+    request:
+      body:
+        target: amazon_pricing
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        geo: "{{ .Options.geo }}"
+        device_type: "{{ .Options.device_type }}"
+        page_from: "{{ .Options.page_from }}"
+        parse: "{{ .Options.parse }}"
+        currency: "{{ .Options.currency }}"
+        domain: "{{ .Options.domain }}"
+        session_id: "{{ .Options.session_id }}"
+  - name: amazon_product
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: geo, type: string, default: "10001", warnIfUnset: true }
+      - { name: device_type, type: string }
+      - { name: parse, type: bool }
+      - { name: autoselect_variant, type: bool }
+      - { name: currency, type: string }
+      - { name: domain, type: string }
+      - { name: session_id, type: string }
+    request:
+      body:
+        target: amazon_product
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        geo: "{{ .Options.geo }}"
+        device_type: "{{ .Options.device_type }}"
+        parse: "{{ .Options.parse }}"
+        autoselect_variant: "{{ .Options.autoselect_variant }}"
+        currency: "{{ .Options.currency }}"
+        domain: "{{ .Options.domain }}"
+        session_id: "{{ .Options.session_id }}"
+  - name: amazon_search
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: geo, type: string, default: "10001", warnIfUnset: true }
+      - { name: device_type, type: string }
+      - { name: page_from, type: int, min: 0, max: 100 }
+      - { name: parse, type: bool }
+      - { name: category, type: string }
+      - { name: currency, type: string }
+      - { name: domain, type: string }
+      - { name: merchant, type: string }
+      - { name: session_id, type: string }
+      - { name: sort_by, type: string }
+    request:
+      body:
+        target: amazon_search
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        geo: "{{ .Options.geo }}"
+        device_type: "{{ .Options.device_type }}"
+        page_from: "{{ .Options.page_from }}"
+        parse: "{{ .Options.parse }}"
+        category: "{{ .Options.category }}"
+        currency: "{{ .Options.currency }}"
+        domain: "{{ .Options.domain }}"
+        merchant: "{{ .Options.merchant }}"
+        session_id: "{{ .Options.session_id }}"
+        sort_by: "{{ .Options.sort_by }}"
+  - name: amazon_sellers
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: geo, type: string, default: "10001", warnIfUnset: true }
+      - { name: locale, type: string }
+      - { name: device_type, type: string }
+      - { name: parse, type: bool }
+      - { name: domain, type: string }
+    request:
+      body:
+        target: amazon_sellers
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        geo: "{{ .Options.geo }}"
+        locale: "{{ .Options.locale }}"
+        device_type: "{{ .Options.device_type }}"
+        parse: "{{ .Options.parse }}"
+        domain: "{{ .Options.domain }}"
   - name: apple_app_store
     options:
       - { name: render, type: bool }
@@ -102,7 +223,7 @@ templates:
     options:
       - { name: render, type: bool }
       - { name: headless, type: enum, values: [html, png] }
-      - { name: geo, type: string, default: us, warnIfUnset: true }
+      - { name: geo, type: string, default: "United States", warnIfUnset: true }
       - { name: locale, type: string }
       - { name: device_type, type: string }
       - { name: page_from, type: int, min: 0, max: 100 }
@@ -118,6 +239,32 @@ templates:
         device_type: "{{ .Options.device_type }}"
         page_from: "{{ .Options.page_from }}"
         parse: "{{ .Options.parse }}"
+        session_id: "{{ .Options.session_id }}"
+  - name: bing_search
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: geo, type: string, default: "United States", warnIfUnset: true }
+      - { name: locale, type: string }
+      - { name: device_type, type: string }
+      - { name: page_count, type: int, min: 1, max: 10 }
+      - { name: page_from, type: int, min: 0, max: 100 }
+      - { name: parse, type: bool }
+      - { name: domain, type: string }
+      - { name: session_id, type: string }
+    request:
+      body:
+        target: bing_search
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        geo: "{{ .Options.geo }}"
+        locale: "{{ .Options.locale }}"
+        device_type: "{{ .Options.device_type }}"
+        page_count: "{{ .Options.page_count }}"
+        page_from: "{{ .Options.page_from }}"
+        parse: "{{ .Options.parse }}"
+        domain: "{{ .Options.domain }}"
         session_id: "{{ .Options.session_id }}"
   - name: google
     options:
@@ -138,6 +285,127 @@ templates:
         page_count: "{{ .Options.page_count }}"
         parse: "{{ .Options.parse }}"
         session_id: "{{ .Options.session_id }}"
+  - name: google_ads
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
+      - { name: locale, type: string }
+      - { name: device_type, type: string }
+      - { name: page_count, type: int, min: 1, max: 10 }
+      - { name: page_from, type: int, min: 0, max: 100 }
+      - { name: parse, type: bool }
+      - { name: google_nfpr, type: bool }
+      - { name: google_results_language, type: string }
+      - { name: google_tbm, type: string }
+      - { name: google_tbs, type: string }
+      - { name: session_id, type: string }
+    request:
+      body:
+        target: google_ads
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        geo: "{{ .Options.geo }}"
+        locale: "{{ .Options.locale }}"
+        device_type: "{{ .Options.device_type }}"
+        page_count: "{{ .Options.page_count }}"
+        page_from: "{{ .Options.page_from }}"
+        parse: "{{ .Options.parse }}"
+        google_nfpr: "{{ .Options.google_nfpr }}"
+        google_results_language: "{{ .Options.google_results_language }}"
+        google_tbm: "{{ .Options.google_tbm }}"
+        google_tbs: "{{ .Options.google_tbs }}"
+        session_id: "{{ .Options.session_id }}"
+  - name: google_ai_mode
+    input: query
+    options:
+      - { name: geo, type: string, default: us, warnIfUnset: true }
+      - { name: device_type, type: string }
+      - { name: parse, type: bool }
+      - { name: session_id, type: string }
+    request:
+      body:
+        target: google_ai_mode
+        query: "{{ .Query }}"
+        geo: "{{ .Options.geo }}"
+        device_type: "{{ .Options.device_type }}"
+        parse: "{{ .Options.parse }}"
+        session_id: "{{ .Options.session_id }}"
+  - name: google_lens
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: device_type, type: string }
+      - { name: parse, type: bool }
+    request:
+      body:
+        target: google_lens
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        device_type: "{{ .Options.device_type }}"
+        parse: "{{ .Options.parse }}"
+  - name: google_search
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: geo, type: string, default: us, warnIfUnset: true }
+      - { name: locale, type: string }
+      - { name: device_type, type: string }
+      - { name: page_count, type: int, min: 1, max: 10 }
+      - { name: page_from, type: int, min: 0, max: 100 }
+      - { name: parse, type: bool }
+      - { name: google_nfpr, type: bool }
+      - { name: google_results_language, type: string }
+      - { name: google_safe_search, type: bool }
+      - { name: google_tbm, type: string }
+      - { name: google_tbs, type: string }
+      - { name: session_id, type: string }
+    request:
+      body:
+        target: google_search
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        geo: "{{ .Options.geo }}"
+        locale: "{{ .Options.locale }}"
+        device_type: "{{ .Options.device_type }}"
+        page_count: "{{ .Options.page_count }}"
+        page_from: "{{ .Options.page_from }}"
+        parse: "{{ .Options.parse }}"
+        google_nfpr: "{{ .Options.google_nfpr }}"
+        google_results_language: "{{ .Options.google_results_language }}"
+        google_safe_search: "{{ .Options.google_safe_search }}"
+        google_tbm: "{{ .Options.google_tbm }}"
+        google_tbs: "{{ .Options.google_tbs }}"
+        session_id: "{{ .Options.session_id }}"
+  - name: google_travel_hotels
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: locale, type: string }
+      - { name: device_type, type: string }
+      - { name: page_from, type: int, min: 0, max: 100 }
+      - { name: adults, type: int, min: 1, max: 3 }
+      - { name: children, type: int, min: 1, max: 3 }
+      - { name: date_range, type: string }
+      - { name: session_id, type: string }
+      - { name: stars, type: int }
+    request:
+      body:
+        target: google_travel_hotels
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        locale: "{{ .Options.locale }}"
+        device_type: "{{ .Options.device_type }}"
+        page_from: "{{ .Options.page_from }}"
+        adults: "{{ .Options.adults }}"
+        children: "{{ .Options.children }}"
+        date_range: "{{ .Options.date_range }}"
+        session_id: "{{ .Options.session_id }}"
+        stars: "{{ .Options.stars }}"
   - name: mobile
     options:
       - { name: render, type: bool }
@@ -166,6 +434,46 @@ templates:
         device_type: "{{ .Options.device_type }}"
         delivery_zip: "{{ .Options.delivery_zip }}"
         target_store_id: "{{ .Options.target_store_id }}"
+  - name: target_product
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: device_type, type: string }
+      - { name: parse, type: bool }
+      - { name: delivery_type, type: string }
+      - { name: delivery_zip, type: string }
+      - { name: target_store_id, type: string }
+    request:
+      body:
+        target: target_product
+        product_id: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        device_type: "{{ .Options.device_type }}"
+        parse: "{{ .Options.parse }}"
+        delivery_type: "{{ .Options.delivery_type }}"
+        delivery_zip: "{{ .Options.delivery_zip }}"
+        target_store_id: "{{ .Options.target_store_id }}"
+  - name: target_search
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: device_type, type: string }
+      - { name: parse, type: bool }
+      - { name: delivery_type, type: string }
+      - { name: delivery_zip, type: string }
+      - { name: target_store_id, type: string }
+    request:
+      body:
+        target: target_search
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        device_type: "{{ .Options.device_type }}"
+        parse: "{{ .Options.parse }}"
+        delivery_type: "{{ .Options.delivery_type }}"
+        delivery_zip: "{{ .Options.delivery_zip }}"
+        target_store_id: "{{ .Options.target_store_id }}"
   - name: tiktok
     options:
       - { name: render, type: bool }
@@ -182,6 +490,34 @@ templates:
       body:
         target: tiktok_post
         url: "{{ .URL }}"
+  - name: tiktok_shop_product
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: device_type, type: string }
+      - { name: country, type: string }
+    request:
+      body:
+        target: tiktok_shop_product
+        product_id: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        device_type: "{{ .Options.device_type }}"
+        country: "{{ .Options.country }}"
+  - name: tiktok_shop_search
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: device_type, type: string }
+      - { name: country, type: string }
+    request:
+      body:
+        target: tiktok_shop_search
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        device_type: "{{ .Options.device_type }}"
+        country: "{{ .Options.country }}"
   - name: walmart
     options:
       - { name: render, type: bool }
@@ -199,6 +535,107 @@ templates:
         locale: "{{ .Options.locale }}"
         device_type: "{{ .Options.device_type }}"
         store_id: "{{ .Options.store_id }}"
+  - name: walmart_product
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: parse, type: bool }
+      - { name: delivery_zip, type: string }
+      - { name: fulfillment_type, type: string }
+      - { name: walmart_store_id, type: string }
+    request:
+      body:
+        target: walmart_product
+        product_id: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        parse: "{{ .Options.parse }}"
+        delivery_zip: "{{ .Options.delivery_zip }}"
+        fulfillment_type: "{{ .Options.fulfillment_type }}"
+        walmart_store_id: "{{ .Options.walmart_store_id }}"
+  - name: walmart_search
+    input: query
+    options:
+      - { name: render, type: bool }
+      - { name: headless, type: enum, values: [html, png] }
+      - { name: parse, type: bool }
+      - { name: delivery_zip, type: string }
+      - { name: fulfillment_type, type: string }
+      - { name: walmart_store_id, type: string }
+    request:
+      body:
+        target: walmart_search
+        query: "{{ .Query }}"
+        headless: "{{ if .Options.headless }}{{ .Options.headless }}{{ else if .Options.render }}html{{ end }}"
+        parse: "{{ .Options.parse }}"
+        delivery_zip: "{{ .Options.delivery_zip }}"
+        fulfillment_type: "{{ .Options.fulfillment_type }}"
+        walmart_store_id: "{{ .Options.walmart_store_id }}"
+  - name: youtube_channel
+    input: query
+    options:
+      - { name: parse, type: bool }
+      - { name: limit, type: int, min: 0, max: 100 }
+    request:
+      body:
+        target: youtube_channel
+        query: "{{ .Query }}"
+        parse: "{{ .Options.parse }}"
+        limit: "{{ .Options.limit }}"
+  - name: youtube_metadata
+    input: query
+    request:
+      body:
+        target: youtube_metadata
+        query: "{{ .Query }}"
+  - name: youtube_search
+    input: query
+    options:
+      - { name: "360", type: bool }
+      - { name: "3d", type: bool }
+      - { name: "4k", type: bool }
+      - { name: creative_commons, type: bool }
+      - { name: duration, type: string }
+      - { name: hd, type: bool }
+      - { name: hdr, type: bool }
+      - { name: live, type: bool }
+      - { name: location, type: bool }
+      - { name: purchased, type: bool }
+      - { name: subtitles, type: bool }
+      - { name: type, type: string }
+      - { name: upload_date, type: string }
+      - { name: video_sort_by, type: string }
+      - { name: vr180, type: bool }
+    request:
+      body:
+        target: youtube_search
+        query: "{{ .Query }}"
+        "360": '{{ index .Options "360" }}'
+        "3d": '{{ index .Options "3d" }}'
+        "4k": '{{ index .Options "4k" }}'
+        creative_commons: "{{ .Options.creative_commons }}"
+        duration: "{{ .Options.duration }}"
+        hd: "{{ .Options.hd }}"
+        hdr: "{{ .Options.hdr }}"
+        live: "{{ .Options.live }}"
+        location: "{{ .Options.location }}"
+        purchased: "{{ .Options.purchased }}"
+        subtitles: "{{ .Options.subtitles }}"
+        type: "{{ .Options.type }}"
+        upload_date: "{{ .Options.upload_date }}"
+        video_sort_by: "{{ .Options.video_sort_by }}"
+        vr180: "{{ .Options.vr180 }}"
+  - name: youtube_subtitles
+    input: query
+    options:
+      - { name: language_code, type: string }
+      - { name: subtitle_origin, type: string }
+    request:
+      body:
+        target: youtube_subtitles
+        query: "{{ .Query }}"
+        language_code: "{{ .Options.language_code }}"
+        subtitle_origin: "{{ .Options.subtitle_origin }}"
 errors:
   - { status: 401, kind: auth }
   - { status: 429, kind: rateLimit }

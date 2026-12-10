@@ -1,9 +1,15 @@
 package provider
 
+const (
+	InputURL   = "url"
+	InputQuery = "query"
+)
+
 type Manifest struct {
 	Name      string            `yaml:"name"`
 	Endpoint  string            `yaml:"endpoint"`
 	Method    string            `yaml:"method,omitempty"`
+	Input     string            `yaml:"input,omitempty"`
 	Auth      Auth              `yaml:"auth"`
 	Headers   map[string]string `yaml:"headers,omitempty"`
 	Options   []Option          `yaml:"options"`
@@ -51,6 +57,7 @@ type Template struct {
 	Default  bool     `yaml:"default,omitempty"`
 	Endpoint string   `yaml:"endpoint,omitempty"`
 	Method   string   `yaml:"method,omitempty"`
+	Input    string   `yaml:"input,omitempty"`
 	Options  []Option `yaml:"options,omitempty"`
 	Request  Request  `yaml:"request"`
 }

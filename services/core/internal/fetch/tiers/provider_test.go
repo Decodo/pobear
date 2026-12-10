@@ -719,3 +719,51 @@ func TestProviderFetchRecordsItsThrottleWait(t *testing.T) {
 		t.Fatalf("recorded wait = %v, want at least 30ms", waited)
 	}
 }
+
+func TestProviderFetchSendsItemAsTheTemplatesInput(t *testing.T) {
+	cases := []struct {
+		name         string
+		template     string
+		item         string
+		wantBody     string
+		wantFinalURL string
+	}{
+		{"url template", "page", "https://target.example/page", `{"url":"https://target.example/page"}`, "https://target.example/page"},
+		{"query template", "search", "iphone 15", `{"query":"iphone 15"}`, ""},
+		{"product ID template", "product", "5253396052", `{"product_id":"5253396052"}`, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var gotBody atomic.Value
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				body, _ := io.ReadAll(r.Body)
+				gotBody.Store(string(body))
+				_, _ = w.Write([]byte(`{"content":"<p>enough visible text to count as a real page of search results, not an empty one</p>"}`))
+			}))
+			defer srv.Close()
+
+			manifest := templatedManifest(srv.URL,
+				provider.Template{Name: "page", Default: true, Request: provider.Request{Body: map[string]any{"url": "{{ .URL }}"}}},
+				provider.Template{Name: "search", Input: provider.InputQuery, Request: provider.Request{Body: map[string]any{"query": "{{ .Query }}"}}},
+				provider.Template{Name: "product", Input: provider.InputQuery, Request: provider.Request{Body: map[string]any{"product_id": "{{ .Query }}"}}},
+			)
+			p := &tiers.Provider{
+				Client:      srv.Client(),
+				Manifests:   fakeManifestLookup{byName: map[string]*provider.Manifest{"acme": manifest}},
+				Credentials: fakeCredentialLoader{secret: "sekret", ok: true},
+			}
+			cfg := jobspec.Fetch{Use: "provider", Name: "acme", Template: c.template}
+			result, kind, err := p.Fetch(context.Background(), cfg, c.item)
+
+			if err != nil || kind != "" {
+				t.Fatalf("Fetch = kind %q, err %v; want success", kind, err)
+			}
+			if got := gotBody.Load().(string); got != c.wantBody {
+				t.Errorf("request body = %s, want %s", got, c.wantBody)
+			}
+			if result.FinalURL != c.wantFinalURL {
+				t.Errorf("FinalURL = %q, want %q", result.FinalURL, c.wantFinalURL)
+			}
+		})
+	}
+}

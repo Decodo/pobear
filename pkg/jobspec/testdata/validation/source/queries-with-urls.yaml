@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test], queries: ["iphone 15"]}
+  fetch: {use: provider, name: acme}
+wantErr: true
+wantField: source
+wantMessage: "`source` must set exactly one of `urls`, `queries` or `crawl`, got `urls` and `queries`"

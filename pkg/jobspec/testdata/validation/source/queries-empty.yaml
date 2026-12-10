@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {queries: []}
+  fetch: {use: provider, name: acme}
+wantErr: true
+wantField: source.queries
+wantMessage: "`source.queries` must contain at least one query, got none"

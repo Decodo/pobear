@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {queries: [5253396052]}
+  fetch: {use: provider, name: acme}
+wantErr: true
+wantField: source.queries
+wantMessage: "`source.queries` entries must be strings (quote numbers such as product IDs), got 5253396052"

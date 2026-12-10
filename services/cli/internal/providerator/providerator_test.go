@@ -243,7 +243,7 @@ func TestBuildSchemaWithTemplates(t *testing.T) {
 				{Name: "render", Type: "bool", Default: false},
 				{Name: "geo", Type: "string", Pattern: "^[a-z]{2}$", WarnIfUnset: true},
 			}},
-			{Name: "amazon_product", Options: []provider.Option{
+			{Name: "amazon_product", Input: provider.InputQuery, Options: []provider.Option{
 				{Name: "domain", Type: "enum", Values: []string{"com", "co.uk", "de"}, Default: "com"},
 			}},
 		},
@@ -266,6 +266,12 @@ func TestBuildSchemaWithTemplates(t *testing.T) {
 	if got.Templates[0].Options[0].WarnIfUnset || !got.Templates[0].Options[1].WarnIfUnset {
 		t.Fatalf("Templates[0].Options = %+v, want WarnIfUnset only on geo", got.Templates[0].Options)
 	}
+	if got.Templates[0].Input != "url" || got.Templates[1].Input != "query" {
+		t.Fatalf("template inputs = %q, %q, want url (the default when unset), query", got.Templates[0].Input, got.Templates[1].Input)
+	}
+	if got.Input != "" {
+		t.Fatalf("Input = %q, want empty (each template carries its own)", got.Input)
+	}
 }
 
 func TestBuildSchemaNoTemplates(t *testing.T) {
@@ -284,6 +290,9 @@ func TestBuildSchemaNoTemplates(t *testing.T) {
 	}
 	if len(got.Options) != 1 || got.Options[0].Name != "device" {
 		t.Fatalf("Options = %+v, want [device]", got.Options)
+	}
+	if got.Input != "url" {
+		t.Fatalf("Input = %q, want url (the default when unset)", got.Input)
 	}
 }
 

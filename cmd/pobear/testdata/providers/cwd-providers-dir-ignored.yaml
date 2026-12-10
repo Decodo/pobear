@@ -3,6 +3,6 @@ files:
   providers/aws.yaml: |
     foo: bar
 stdout: |
-    decodo       https://data.decodo.com/v1/scrape templates: universal (default), airbnb, amazon, apple_app_store, autotrader, bbb, bing, google, mobile, target, tiktok, tiktok_post, walmart
+    decodo       https://data.decodo.com/v1/scrape templates: universal (default), airbnb, amazon, amazon_bestsellers, amazon_pricing, amazon_product, amazon_search, amazon_sellers, apple_app_store, autotrader, bbb, bing, bing_search, google, google_ads, google_ai_mode, google_lens, google_search, google_travel_hotels, mobile, target, target_product, target_search, tiktok, tiktok_post, tiktok_shop_product, tiktok_shop_search, walmart, walmart_product, walmart_search, youtube_channel, youtube_metadata, youtube_search, youtube_subtitles
 stderr: ""
 exit: 0

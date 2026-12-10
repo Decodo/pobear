@@ -12,7 +12,7 @@ import (
 )
 
 type Tier interface {
-	Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*tiers.Result, fault.Kind, error)
+	Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (*tiers.Result, fault.Kind, error)
 }
 
 type selfThrottler interface {
@@ -42,7 +42,7 @@ func NewFetcher(ts map[string]Tier, concurrency, retries int, backoff func(attem
 	return f
 }
 
-func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*tiers.Result, fault.Kind, error) {
+func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (*tiers.Result, fault.Kind, error) {
 	release, err := f.acquire(ctx)
 	if err != nil {
 		return nil, "", err
@@ -62,7 +62,7 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*ti
 
 		hasNext := i < len(ladder)-1
 		var rung []tiers.Attempt
-		result, kind, rung, err = f.fetchTierWithRetries(ctx, tierName, tier, cfg, url, hasNext)
+		result, kind, rung, err = f.fetchTierWithRetries(ctx, tierName, tier, cfg, target, hasNext)
 		attempts = append(attempts, rung...)
 		if result == nil && kind != "" {
 			result = &tiers.Result{}
@@ -84,7 +84,7 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*ti
 	return result, kind, err
 }
 
-func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tier Tier, cfg jobspec.Fetch, url string, hasNext bool) (result *tiers.Result, kind fault.Kind, attempts []tiers.Attempt, err error) {
+func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tier Tier, cfg jobspec.Fetch, target string, hasNext bool) (result *tiers.Result, kind fault.Kind, attempts []tiers.Attempt, err error) {
 	retries := max(f.retries, 1)
 
 	for attempt := 1; attempt <= retries; attempt++ {
@@ -96,7 +96,7 @@ func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tie
 
 		var waited time.Duration
 		start := f.now()
-		result, kind, err = tier.Fetch(tiers.WithWaitRecorder(ctx, &waited), cfg, url)
+		result, kind, err = tier.Fetch(tiers.WithWaitRecorder(ctx, &waited), cfg, target)
 		attempts = append(attempts, newAttempt(tierName, result, kind, max(f.now().Sub(start)-waited, 0)))
 
 		if err == nil && kind == "" {

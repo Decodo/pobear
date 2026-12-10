@@ -1,0 +1,12 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  response: {body: "$.html"}
+  templates:
+    - name: search
+      input: query
+      request: {body: {q: "{{ .Query }}", page: "{{ if .Options.x }}{{ .URL }}{{ end }}"}}
+wantErr: true
+wantField: templates[0].request.body.page
+wantMessage: "`templates[0].request.body.page` uses `.URL`, but this request's `input` is `query`"

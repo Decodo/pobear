@@ -1,0 +1,18 @@
+args: providers acme
+stdout: |
+    acme — https://api.acme.test/search
+
+      (input: query)
+        page     int   min: 1
+stderr: ""
+exit: 0
+providers:
+    acme.yaml: |
+        name: acme
+        endpoint: https://api.acme.test/search
+        auth: {type: bearer, credential: token}
+        input: query
+        options:
+          - {name: page, type: int, min: 1}
+        request: {body: {q: "{{ .Query }}", page: "{{ .Options.page }}"}}
+        response: {body: "$.html"}

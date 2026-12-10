@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 
 	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobspec"
@@ -32,5 +33,8 @@ func (s *Service) Run(ctx context.Context, data []byte, mode jobspec.Mode) (job.
 	}
 
 	result, err := s.executor.Run(ctx, spec)
+	if _, ok := errors.AsType[*jobspec.ValidationError](err); ok {
+		return result, fault.Spec, err
+	}
 	return result, "", err
 }

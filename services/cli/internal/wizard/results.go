@@ -135,7 +135,7 @@ func formatResultRow(row resultRow, selected bool, innerWidth int) string {
 		marker = "› "
 	}
 	status := padRightPlain(row.status, resultsStatusWidth)
-	url := padRightPlain(truncatePlain(row.url, resultsURLWidth), resultsURLWidth)
+	url := padRightPlain(truncatePlain(row.target, resultsURLWidth), resultsURLWidth)
 	line := marker + status + " " + url
 	if row.detail != "" {
 		avail := innerWidth - resultsStatusWidth - resultsURLWidth - resultsRowOverhead

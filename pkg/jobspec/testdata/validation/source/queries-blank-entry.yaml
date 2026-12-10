@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {queries: ["iphone 15", "  "]}
+  fetch: {use: provider, name: acme}
+wantErr: true
+wantField: source.queries
+wantMessage: "`source.queries` entries must not be blank, got \"  \""

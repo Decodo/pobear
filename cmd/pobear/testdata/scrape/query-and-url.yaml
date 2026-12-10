@@ -1,0 +1,5 @@
+args: scrape https://example.com --query iphone
+stdout: ""
+stderr: |
+    pobear: scrape takes a URL or file argument, or --query/--query-file, not both
+exit: 3

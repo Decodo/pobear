@@ -7,11 +7,15 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobresult"
+	"github.com/Decodo/pobear/pkg/provider"
+	"github.com/Decodo/pobear/services/cli/internal/providerator"
 )
 
 func TestBuildJobSpecLocal(t *testing.T) {
@@ -461,8 +465,8 @@ func TestBuildResultRowsSortsSkippedItemsToTheBottom(t *testing.T) {
 		t.Fatalf("rows = %v, want %d rows", rows, len(want))
 	}
 	for i, url := range want {
-		if rows[i].url != url {
-			t.Errorf("rows[%d].url = %q, want %q (non-skipped first, skipped stable-sorted to the bottom)", i, rows[i].url, url)
+		if rows[i].target != url {
+			t.Errorf("rows[%d].target = %q, want %q (non-skipped first, skipped stable-sorted to the bottom)", i, rows[i].target, url)
 		}
 	}
 }
@@ -562,7 +566,7 @@ func TestDoRunAgainstLocalServer(t *testing.T) {
 	if len(rows) != 1 {
 		t.Fatalf("doRun rows = %v, want exactly 1 row", rows)
 	}
-	if rows[0].url != s.url || !strings.HasPrefix(rows[0].status, "✓") {
+	if rows[0].target != s.url || !strings.HasPrefix(rows[0].status, "✓") {
 		t.Errorf("doRun rows[0] = %+v, want url=%q and a success status", rows[0], s.url)
 	}
 }
@@ -598,13 +602,13 @@ func TestDoRunReportsBuildErrors(t *testing.T) {
 func TestDoWriteItemWritesJSONFile(t *testing.T) {
 	t.Chdir(t.TempDir())
 
-	row := resultRow{url: "https://example.com/page", status: "✓ 200", raw: map[string]any{"url": "https://example.com/page", "status": 200}}
+	row := resultRow{target: "https://example.com/page", status: "✓ 200", raw: map[string]any{"url": "https://example.com/page", "status": 200}}
 	status := doWriteItem(row)
 	if !strings.HasPrefix(status, "✓") {
 		t.Fatalf("doWriteItem status = %q, want success", status)
 	}
 
-	name := sanitizeFilename(row.url) + ".json"
+	name := sanitizeFilename(row.target) + ".json"
 	data, err := os.ReadFile(name) //nolint:gosec // name is this test's own t.Chdir(t.TempDir()) output file
 	if err != nil {
 		t.Fatalf("reading %s: %v", name, err)
@@ -618,8 +622,8 @@ func TestDoWriteAllItemsWritesOneFilePerRow(t *testing.T) {
 	t.Chdir(t.TempDir())
 
 	rows := []resultRow{
-		{url: "https://a.test", raw: map[string]any{"url": "https://a.test"}},
-		{url: "https://b.test", raw: map[string]any{"url": "https://b.test"}},
+		{target: "https://a.test", raw: map[string]any{"url": "https://a.test"}},
+		{target: "https://b.test", raw: map[string]any{"url": "https://b.test"}},
 	}
 	status := doWriteAllItems(rows)
 	if !strings.HasPrefix(status, "✓") {
@@ -642,5 +646,145 @@ func TestSanitizeFilenameProducesASafeName(t *testing.T) {
 	}
 	if got == "" {
 		t.Fatal("sanitizeFilename produced an empty name")
+	}
+}
+
+const queryTemplatesManifest = `
+name: acme
+endpoint: https://api.acme.test/scrape
+auth: {type: bearer, credential: token}
+templates:
+  - name: page
+    default: true
+    options:
+      - {name: geo, type: string}
+    request: {body: {url: "{{ .URL }}"}}
+  - name: search
+    input: query
+    options:
+      - {name: geo, type: string}
+    request: {body: {query: "{{ .Query }}"}}
+response: {body: "$.html"}
+`
+
+func loadTestManifests(t *testing.T, name, yaml string) []*provider.Manifest {
+	t.Helper()
+	manifests, err := providerator.New(writeManifest(t, name, yaml)).Load()
+	if err != nil {
+		t.Fatalf("loading manifests: %v", err)
+	}
+	return manifests
+}
+
+func TestBuildJobSpecQueryTemplateSendsQueriesToTheProviderOnly(t *testing.T) {
+	s := newFormState()
+	s.url = "iphone 15\n\n  5253396052  \n"
+	s.localConfigured = true
+	s.proxyURL = "http://p.test"
+	s.providerName = "acme"
+	s.templateName = "search"
+	s.providerOptions = map[string]string{"geo": "us"}
+
+	spec, err := buildJobSpec(s, writeManifest(t, "acme", queryTemplatesManifest))
+	if err != nil {
+		t.Fatalf("buildJobSpec: %v", err)
+	}
+	if want := []string{"iphone 15", "5253396052"}; !slices.Equal(spec.Source.Queries, want) || len(spec.Source.URLs) != 0 {
+		t.Errorf("Source = %+v, want queries %q and no URLs", spec.Source, want)
+	}
+	if spec.Fetch.Use != "provider" || spec.Fetch.Ladder || spec.Fetch.Proxy != "" || spec.Fetch.Profile != "" {
+		t.Errorf("Fetch = %+v, want use provider with no ladder, proxy or profile", spec.Fetch)
+	}
+	if spec.Fetch.Template != "search" || spec.Fetch.Options["geo"] != "us" {
+		t.Errorf("Fetch template/options = %q %v, want search, geo us", spec.Fetch.Template, spec.Fetch.Options)
+	}
+}
+
+func TestBuildJobSpecURLTemplateKeepsTheLadder(t *testing.T) {
+	s := newFormState()
+	s.url = "https://example.com"
+	s.localConfigured = true
+	s.providerName = "acme"
+	s.templateName = "page"
+
+	spec, err := buildJobSpec(s, writeManifest(t, "acme", queryTemplatesManifest))
+	if err != nil {
+		t.Fatalf("buildJobSpec: %v", err)
+	}
+	if spec.Fetch.Use != "local" || !spec.Fetch.Ladder || len(spec.Source.URLs) != 1 {
+		t.Errorf("spec = source %+v fetch use %q ladder %v, want one URL, local with ladder", spec.Source, spec.Fetch.Use, spec.Fetch.Ladder)
+	}
+}
+
+func TestBuildResultRowsQueryItems(t *testing.T) {
+	sink := []byte(`{"query":"iphone 15","status":200,"data":{"title":"Phones"},"tier":"provider"}
+{"query":"5253396052","status":200,"data":{"title":"Headphones"},"tier":"provider"}
+`)
+	items := []jobresult.Item{
+		{Query: "iphone 15", Outcome: jobresult.Succeeded},
+		{Query: "5253396052", Outcome: jobresult.Succeeded},
+		{Query: "best headphones", Outcome: jobresult.Failed, Err: "tiers: provider status 500", Kind: fault.HTTP},
+	}
+
+	rows := buildResultRows(items, parseSinkItems(sink), false)
+
+	if len(rows) != 3 {
+		t.Fatalf("rows = %d, want 3", len(rows))
+	}
+	for i, want := range []string{"iphone 15", "5253396052", "best headphones"} {
+		if rows[i].target != want {
+			t.Errorf("rows[%d].target = %q, want %q", i, rows[i].target, want)
+		}
+		if rows[i].raw["query"] != want {
+			t.Errorf("rows[%d].raw[query] = %v, want %q", i, rows[i].raw["query"], want)
+		}
+		for _, key := range []string{"url", "finalUrl"} {
+			if _, ok := rows[i].raw[key]; ok {
+				t.Errorf("rows[%d].raw has %q, want none for a query item: %v", i, key, rows[i].raw)
+			}
+		}
+	}
+	if !strings.Contains(rows[0].detail, "Phones") || !strings.Contains(rows[1].detail, "Headphones") {
+		t.Errorf("details = %q, %q, want each query matched to its own record", rows[0].detail, rows[1].detail)
+	}
+}
+
+const intOptionsManifest = `
+name: acme
+endpoint: https://api.acme.test/scrape
+auth: {type: bearer, credential: token}
+options:
+  - {name: geo, type: string, default: us}
+  - {name: locale, type: string}
+  - {name: page_count, type: int, min: 1}
+request: {body: {url: "{{ .URL }}"}}
+response: {body: "$.html"}
+`
+
+func TestBuildJobSpecEmptyOptionFieldsAreLeftUnset(t *testing.T) {
+	tests := []struct {
+		name    string
+		options map[string]string
+		want    map[string]any
+	}{
+		{name: "empty fields", options: map[string]string{"geo": "us", "locale": "", "page_count": ""}, want: map[string]any{"geo": "us"}},
+		{name: "filled in", options: map[string]string{"geo": "lt", "locale": "lt-LT", "page_count": "2"}, want: map[string]any{"geo": "lt", "locale": "lt-LT", "page_count": 2}},
+		{name: "cleared default", options: map[string]string{"geo": "", "locale": "", "page_count": ""}, want: map[string]any{"geo": ""}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newFormState()
+			s.url = "https://example.com"
+			s.providerName = "acme"
+			s.providerOptions = tt.options
+
+			spec, err := buildJobSpec(s, writeManifest(t, "acme", intOptionsManifest))
+			if err != nil {
+				t.Fatalf("buildJobSpec: %v", err)
+			}
+			if !reflect.DeepEqual(spec.Fetch.Options, tt.want) {
+				t.Errorf("Fetch.Options = %#v, want %#v", spec.Fetch.Options, tt.want)
+			}
+		})
 	}
 }

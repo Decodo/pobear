@@ -7,7 +7,7 @@ import (
 	"github.com/Decodo/pobear/pkg/utils"
 )
 
-func parseRequest(root map[string]any, prefix string, required bool) (Request, *ValidationError) {
+func parseRequest(root map[string]any, prefix, input string, required bool) (Request, *ValidationError) {
 	raw, ok := root["request"]
 	if !ok {
 		if required {
@@ -26,7 +26,7 @@ func parseRequest(root map[string]any, prefix string, required bool) (Request, *
 		if !ok {
 			return Request{}, utils.Errorf(prefix+"request.body", "`%srequest.body` must be a mapping", prefix)
 		}
-		if err := validateRequestBody(b, prefix); err != nil {
+		if err := validateRequestBody(b, prefix, input); err != nil {
 			return Request{}, err
 		}
 		body = b
@@ -38,7 +38,7 @@ func parseRequest(root map[string]any, prefix string, required bool) (Request, *
 		if !ok {
 			return Request{}, utils.Errorf(prefix+"request.query", "`%srequest.query` must be a mapping", prefix)
 		}
-		if err := validateRequestQuery(q, prefix); err != nil {
+		if err := validateRequestQuery(q, prefix, input); err != nil {
 			return Request{}, err
 		}
 		query = q
@@ -47,7 +47,7 @@ func parseRequest(root map[string]any, prefix string, required bool) (Request, *
 	return Request{Body: body, Query: query}, nil
 }
 
-func validateRequestBody(m map[string]any, prefix string) *ValidationError {
+func validateRequestBody(m map[string]any, prefix, input string) *ValidationError {
 	for _, k := range utils.SortedKeys(m) {
 		v := m[k]
 		field := fmt.Sprintf("%srequest.body.%s", prefix, k)
@@ -55,7 +55,7 @@ func validateRequestBody(m map[string]any, prefix string) *ValidationError {
 			return utils.Errorf(field, "`%s` must not be null", field)
 		}
 		if s, ok := v.(string); ok {
-			if err := validateTemplateSyntax(s, field); err != nil {
+			if err := validateTemplate(s, field, input); err != nil {
 				return err
 			}
 		}
@@ -63,13 +63,13 @@ func validateRequestBody(m map[string]any, prefix string) *ValidationError {
 	return nil
 }
 
-func validateRequestQuery(m map[string]any, prefix string) *ValidationError {
+func validateRequestQuery(m map[string]any, prefix, input string) *ValidationError {
 	for _, k := range utils.SortedKeys(m) {
 		v := m[k]
 		field := fmt.Sprintf("%srequest.query.%s", prefix, k)
 		switch t := v.(type) {
 		case string:
-			if err := validateTemplateSyntax(t, field); err != nil {
+			if err := validateTemplate(t, field, input); err != nil {
 				return err
 			}
 		case bool, int, float64, nil:
@@ -84,9 +84,13 @@ func validateRequestQuery(m map[string]any, prefix string) *ValidationError {
 	return nil
 }
 
-func validateTemplateSyntax(s, field string) *ValidationError {
-	if _, err := template.New("").Parse(s); err != nil {
+func validateTemplate(s, field, input string) *ValidationError {
+	tmpl, err := template.New("").Parse(s)
+	if err != nil {
 		return utils.Errorf(field, "`%s` is not a valid template: %q", field, s)
+	}
+	if v := forbiddenVariable(input); tmpl.Tree != nil && usesVariable(tmpl.Root, v) {
+		return utils.Errorf(field, "`%s` uses `.%s`, but this request's `input` is `%s`", field, v, ResolvedInput(input))
 	}
 	return nil
 }

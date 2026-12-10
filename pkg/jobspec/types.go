@@ -10,8 +10,9 @@ type Spec struct {
 }
 
 type Source struct {
-	URLs  []string     `yaml:"urls,omitempty" json:"urls,omitempty"`
-	Crawl *CrawlSource `yaml:"crawl,omitempty" json:"crawl,omitempty"`
+	URLs    []string     `yaml:"urls,omitempty" json:"urls,omitempty"`
+	Queries []string     `yaml:"queries,omitempty" json:"queries,omitempty"`
+	Crawl   *CrawlSource `yaml:"crawl,omitempty" json:"crawl,omitempty"`
 }
 
 type CrawlSource struct {

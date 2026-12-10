@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/cli/internal/command"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
@@ -112,7 +113,7 @@ func TestRunValidationErrorPrintsSpecPrefixedMessage(t *testing.T) {
 
 	parser := &fakeSpecParser{err: &jobspec.ValidationError{
 		Field:   "source",
-		Message: "`source` must set exactly one of `urls` or `crawl`, but neither is set",
+		Message: "`source` must set exactly one of `urls`, `queries` or `crawl`, got none",
 	}}
 	cmd := &command.Run{Parser: parser, Runner: &fakeRunner{}}
 
@@ -122,7 +123,7 @@ func TestRunValidationErrorPrintsSpecPrefixedMessage(t *testing.T) {
 	if got != 3 {
 		t.Fatalf("Run() = %d, want 3", got)
 	}
-	want := "pobear: spec: `source` must set exactly one of `urls` or `crawl`, but neither is set\n"
+	want := "pobear: spec: `source` must set exactly one of `urls`, `queries` or `crawl`, got none\n"
 	if stderr.String() != want {
 		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
 	}
@@ -174,5 +175,27 @@ func TestRunMissingTargetPrintsHelp(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "Usage:") || !strings.Contains(stderr.String(), "Flags:") {
 		t.Fatalf("stderr = %q, want it to include the command's full usage/flags help", stderr.String())
+	}
+}
+
+func TestRunValidationErrorFromTheRunnerPrintsSpecPrefixedMessage(t *testing.T) {
+	args := cliArgs("run -")
+
+	parser := &fakeSpecParser{spec: &jobspec.Spec{Version: 1, Source: jobspec.Source{Queries: []string{"iphone 15"}}, Fetch: jobspec.Fetch{Use: "provider", Name: "acme"}}}
+	runner := &fakeRunner{kind: fault.Spec, err: &jobspec.ValidationError{
+		Field:   "fetch.template",
+		Message: "`source.queries` needs a provider template whose `input` is `query`; acme template `page` takes `url`",
+	}}
+	cmd := &command.Run{Parser: parser, Runner: runner}
+
+	var stdout, stderr bytes.Buffer
+	got := cmd.Run(context.Background(), args, strings.NewReader("version: 1"), &stdout, &stderr)
+
+	if got != 3 {
+		t.Fatalf("Run() = %d, want 3", got)
+	}
+	want := "pobear: spec: `source.queries` needs a provider template whose `input` is `query`; acme template `page` takes `url`\n"
+	if stderr.String() != want {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
 	}
 }

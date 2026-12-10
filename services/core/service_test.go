@@ -147,3 +147,18 @@ func TestServiceDelegatesDataAndModeVerbatim(t *testing.T) {
 		t.Fatalf("mode forwarded = %v, want %v", parser.gotMode, jobspec.ModeRPC)
 	}
 }
+
+func TestServiceExecutorValidationErrorIsASpecFault(t *testing.T) {
+	verr := &jobspec.ValidationError{Field: "fetch.template", Message: "wrong input"}
+	executor := &fakeJobExecutor{err: verr}
+
+	s := core.NewService(&fakeSpecParser{spec: &jobspec.Spec{Version: 1}}, executor)
+	_, kind, err := s.Run(context.Background(), []byte("version: 1"), jobspec.ModePlain)
+
+	if !errors.Is(err, verr) {
+		t.Fatalf("expected the executor's validation error, got %v", err)
+	}
+	if kind != fault.Spec {
+		t.Fatalf("kind = %q, want %q", kind, fault.Spec)
+	}
+}

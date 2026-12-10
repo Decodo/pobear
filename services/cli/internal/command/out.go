@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -28,6 +29,7 @@ func isDirOut(outPath string) bool {
 
 type rawItem struct {
 	URL    string         `json:"url"`
+	Query  string         `json:"query"`
 	Status int            `json:"status"`
 	Body   string         `json:"body"`
 	Data   map[string]any `json:"data"`
@@ -107,7 +109,8 @@ func extractRawValue(data map[string]any, fieldName string) (string, error) {
 }
 
 type dirIndexEntry struct {
-	URL       string `json:"url"`
+	URL       string `json:"url,omitempty"`
+	Query     string `json:"query,omitempty"`
 	File      string `json:"file,omitempty"`
 	Succeeded bool   `json:"succeeded"`
 	Skipped   bool   `json:"skipped,omitempty"`
@@ -174,7 +177,7 @@ func writeDirOutputs(ndjsonPath, outDir string, bare bool, fieldName string, fai
 			if err := os.WriteFile(filepath.Join(outDir, fileName), []byte(line), 0o600); err != nil {
 				return nil, err
 			}
-			entries = append(entries, dirIndexEntry{URL: item.URL, File: fileName, Succeeded: true, Status: item.Status})
+			entries = append(entries, dirIndexEntry{URL: item.URL, Query: item.Query, File: fileName, Succeeded: true, Status: item.Status})
 			continue
 		}
 
@@ -184,7 +187,7 @@ func writeDirOutputs(ndjsonPath, outDir string, bare bool, fieldName string, fai
 		} else {
 			value, err = extractRawValue(item.Data, fieldName)
 			if err != nil {
-				entries = append(entries, dirIndexEntry{URL: item.URL, Status: item.Status, Error: fmt.Sprintf("%s: %v", item.URL, err)})
+				entries = append(entries, dirIndexEntry{URL: item.URL, Query: item.Query, Status: item.Status, Error: fmt.Sprintf("%s: %v", item.subject(), err)})
 				continue
 			}
 		}
@@ -192,25 +195,39 @@ func writeDirOutputs(ndjsonPath, outDir string, bare bool, fieldName string, fai
 		if err := os.WriteFile(filepath.Join(outDir, fileName), []byte(value), 0o600); err != nil {
 			return nil, err
 		}
-		entries = append(entries, dirIndexEntry{URL: item.URL, File: fileName, Succeeded: true, Status: item.Status})
+		entries = append(entries, dirIndexEntry{URL: item.URL, Query: item.Query, File: fileName, Succeeded: true, Status: item.Status})
 	}
 
 	for _, line := range failureLines {
-		entries = append(entries, dirIndexEntry{URL: urlFromFailureLine(line), Error: line})
+		url, query := subjectFromFailureLine(line)
+		entries = append(entries, dirIndexEntry{URL: url, Query: query, Error: line})
 	}
 	for _, line := range skippedLines {
-		entries = append(entries, dirIndexEntry{URL: urlFromFailureLine(line), Skipped: true, Error: line})
+		url, query := subjectFromFailureLine(line)
+		entries = append(entries, dirIndexEntry{URL: url, Query: query, Skipped: true, Error: line})
 	}
 
 	return entries, nil
 }
 
-func urlFromFailureLine(line string) string {
+func (item rawItem) subject() string {
+	if item.Query != "" {
+		return strconv.Quote(item.Query)
+	}
+	return item.URL
+}
+
+func subjectFromFailureLine(line string) (url, query string) {
+	if quoted, err := strconv.QuotedPrefix(line); err == nil {
+		if q, err := strconv.Unquote(quoted); err == nil {
+			return "", q
+		}
+	}
 	before, _, found := strings.Cut(line, " ")
 	if !found {
-		return line
+		return line, ""
 	}
-	return strings.TrimSuffix(before, ":")
+	return strings.TrimSuffix(before, ":"), ""
 }
 
 func writeDirIndex(outDir string, entries []dirIndexEntry) error {

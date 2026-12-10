@@ -1,0 +1,36 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  response: {body: "$.html"}
+  templates:
+    - name: page
+      default: true
+      input: url
+      request: {body: {url: "{{ .URL }}"}}
+    - name: product
+      input: query
+      request: {body: {product_id: "{{ .Query }}"}}
+wantErr: false
+wantManifest:
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  method: POST
+  auth:
+    type: bearer
+    credential: token
+  response:
+    body: "$.html"
+  errors: []
+  templates:
+    - name: page
+      default: true
+      input: url
+      options: []
+      request:
+        body: {url: "{{ .URL }}"}
+    - name: product
+      input: query
+      options: []
+      request:
+        body: {product_id: "{{ .Query }}"}

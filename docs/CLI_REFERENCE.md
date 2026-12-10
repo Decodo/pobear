@@ -26,6 +26,9 @@ Whichever it is is detected by trying to parse the argument itself as an absolut
 is plain text, one URL per line: blank lines and lines starting with `#` are
 skipped, every other line must be an absolute `http`/`https` URL. Every URL found
 (one, or every line of the file) becomes an entry in the resulting `source.urls`.
+With `--query`/`--query-file` the positional argument is left out, and the items
+are search terms or product IDs for a provider template, not URLs — see
+"`--query`" below.
 
 ```
 $ cat urls.txt
@@ -49,6 +52,8 @@ $ pobear scrape urls.txt --print-spec
 | `--ladder` | off | escalate from local through whichever of proxy/provider are configured, on the first block, rate limit or timeout — a no-op with neither set |
 | `--expect <selector>` | — | sets `fetch.expect` (`JOB_SPEC_REFERENCE.md` §4): a page succeeds only if this CSS selector matches it; otherwise it fails as `[blocked: expect]`, or climbs with `--ladder` — see below |
 | `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below |
+| `--query <text>` | — | repeatable; in place of the URL/file argument, send this search term or product ID to a `--provider` template that takes a query (`source.queries`) — see below |
+| `--query-file <path>` | — | like `--query`, one per line; blank lines and lines starting with `#` skipped. Combines with `--query` (flag values first) |
 | `--profile chrome\|firefox\|safari` | `chrome` | local/proxy browser profile: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` |
 | `--render` | off | sugar for `--opt render=true` |
 | `--geo <code>` | — | sugar for `--opt geo=<code>`; `--geo ''` is the same as leaving it out — see "Defaults and unset-option warnings" below |
@@ -413,6 +418,17 @@ failed nor a skipped entry has a `file` field, since nothing was written for
 it; `skipped` distinguishes "the fetch itself failed" from "this URL was
 never attempted by design."
 
+For `scrape --query`, an entry carries `query` in place of `url`, and a failed
+query's `error` starts with the query in double quotes, the same as its stderr
+line:
+
+```json
+[
+  { "query": "iphone 15", "file": "0001.json", "succeeded": true, "status": 200 },
+  { "query": "best headphones", "succeeded": false, "error": "\"best headphones\" [http: status-500]: tiers: provider status 500" }
+]
+```
+
 ```
 $ pobear crawl https://example.com --depth 1 --extract markdown --out ./pages/
 fetched 2, errors 1, skipped 0
@@ -456,13 +472,16 @@ it in when the job leaves it out. That happens when the request is sent, so
 one warning line on stderr before the run when the job leaves it out. It doesn't
 change the exit code, and `--print-spec` doesn't print it.
 
-Decodo's templates that take a `geo` default to `us` and warn, since a page
+Decodo's templates that take a `geo` default to US results and warn, since a page
 fetched without one can come back from another country (prices in the wrong
-currency, for example):
+currency, for example). The default is `us` for most templates, the ZIP code
+`10001` for Amazon targets, and `United States` for Bing, the formats those
+targets accept. An Amazon ZIP code suits the default `.com` domain; with another
+`domain`, pass a `--geo` of your own:
 
 ```
-$ pobear scrape https://example.com/product --provider decodo --template amazon
-pobear: warning: no geo set for decodo (template amazon), using "us"; pass --opt geo=<value> to choose
+$ pobear scrape https://www.amazon.com/dp/B0EXAMPLE --provider decodo --template amazon
+pobear: warning: no geo set for decodo (template amazon), using "10001"; pass --opt geo=<value> to choose
 ...
 fetched 1, errors 0, skipped 0
 ```
@@ -486,30 +505,71 @@ $ echo $?
 ### `--template <name>` — when a provider has more than one mode
 
 Some providers accept a completely different field set depending on what kind of
-page you're asking for — Decodo's `universal` template takes `render`/`geo`; a
-hypothetical `amazon_product` template on the same provider would take `domain`
-instead and hit a different endpoint entirely. `--opt` is always validated against
-whichever template is currently selected, not the provider's full field list.
+page you're asking for — Decodo's `universal` template takes `render`/`geo`; its
+`google` template takes `page_count` and `parse` as well. `--opt` is always
+validated against whichever template is currently selected, not the provider's
+full field list.
 
 ```
-$ pobear scrape https://example.com --provider decodo --template amazon_product --opt domain=co.uk --print-spec
+$ pobear scrape https://www.google.com/search?q=pobear --provider decodo --template google --opt page_count=2 --print-spec
 {
   "version": 1,
-  "source": { "urls": ["https://example.com"] },
-  "fetch": { "use": "provider", "name": "decodo", "template": "amazon_product", "options": { "domain": "co.uk" } }
+  "source": { "urls": ["https://www.google.com/search?q=pobear"] },
+  "fetch": { "use": "provider", "name": "decodo", "template": "google", "options": { "page_count": 2 } }
 }
 ```
 
 ```
-$ pobear scrape https://example.com --provider decodo --opt domain=co.uk    # no --template: wrong mode for this field
-pobear: decodo template "universal" has no option "domain" (did you mean --template amazon_product?)
+$ pobear scrape https://example.com --provider decodo --opt page_count=2    # no --template: wrong mode for this field
+pobear: decodo template "universal" has no option "page_count" (did you mean --template google?)
 $ echo $?
 3
 ```
 
+The suggestion only names a template that takes the same kind of item as the
+command line: a URL here, a query with `--query`.
+
 If a provider declares only one template, or marks one `default: true`, omitting
 `--template` just uses it — the flag only becomes required when there's a real
 choice to make.
+
+### `--query <text>` — templates that take a search term or product ID
+
+Some provider templates don't take a URL at all: Decodo's `google_search` takes a
+search term, `walmart_product` a product ID. Such a template declares
+`input: query` (`PROVIDER_REFERENCE.md` §8), and its items come from `--query`
+(repeatable) or `--query-file` instead of the positional argument. A search term
+and a product ID are both passed as `--query`; the template decides which API
+field the value goes into.
+
+```
+$ pobear scrape --provider decodo --template walmart_product --query 5253396052 --query 00123 --print-spec
+{
+  "version": 1,
+  "source": { "queries": ["5253396052", "00123"] },
+  "fetch": { "use": "provider", "name": "decodo", "template": "walmart_product" }
+}
+```
+
+Queries go straight to the provider: there's no page to fetch directly, so
+`--provider` is required, and `--proxy`, `--ladder` and `--profile` are
+rejected. Each `--query` value is one item, commas and spaces included. In a
+`--query-file`, a line starting with `#` is a comment, so pass a query that
+starts with `#` with `--query`.
+
+Mixing up the kinds is an error before anything is sent, with exit `3`:
+
+```
+$ pobear scrape --provider decodo --query "iphone 15"    # universal, the default template, takes a URL
+pobear: decodo template "universal" takes a URL, not --query; templates that take a query: amazon_bestsellers, amazon_pricing, …, youtube_subtitles
+$ pobear scrape https://example.com --provider decodo --template google_search
+pobear: decodo template "google_search" takes a query: pass --query instead of a URL
+$ pobear crawl https://example.com --provider decodo --template google_search
+pobear: decodo template "google_search" takes a query; crawl only follows URLs
+```
+
+`pobear run` checks the same rule on `source.queries`/`source.urls` against the
+template's `input` (`JOB_SPEC_REFERENCE.md` §8).
 
 ### Discovering a provider's fields — built for agents, not just humans
 
@@ -526,20 +586,24 @@ Provider "decodo" — 2 templates (default: universal). Pass --template to switc
     --opt render=<bool>                default: false
     --opt geo=<string>                 pattern: ^[a-z]{2}$
 
-  amazon_product
+  amazon_product (input: query, use --query)
     --opt domain=<enum: com|co.uk|de>  default: com
 ```
 
 ```
 $ pobear providers decodo --json
 {"name":"decodo","templates":[
-  {"name":"universal","default":true,"options":[
+  {"name":"universal","default":true,"input":"url","options":[
     {"name":"render","type":"bool","default":false},
     {"name":"geo","type":"string","pattern":"^[a-z]{2}$","warnIfUnset":true}]},
-  {"name":"amazon_product","options":[
+  {"name":"amazon_product","input":"query","options":[
     {"name":"domain","type":"enum","values":["com","co.uk","de"],"default":"com"}]}
 ]}
 ```
+
+Each template's `input` is always present, `url` or `query`, so a program
+doesn't need to know the manifest default. A manifest without templates carries
+a top-level `"input"` instead.
 
 `--json` is the stable contract for programmatic use — it's the manifest's own
 validated schema, re-serialized, not text scraped from a help screen. An agent
@@ -647,7 +711,7 @@ fetched 1, errors 0, skipped 0
 ```
 $ echo 'fetch: {use: local}' > bad.yaml     # neither urls nor crawl set
 $ pobear run bad.yaml
-pobear: spec: `source` must set exactly one of `urls` or `crawl`, but neither is set
+pobear: spec: `source` must set exactly one of `urls`, `queries` or `crawl`, got none
 $ echo $?
 3
 ```
@@ -683,9 +747,13 @@ decodo — https://data.decodo.com/v1/scrape
     render   bool                              default: false
     geo      string   pattern: ^[a-z]{2}$
 
-  amazon_product
+  amazon_product (input: query)
     domain   enum: com, co.uk, de              default: com
 ```
+
+A template whose `input` is `query` is marked `(input: query)`: its items come
+from `scrape --query`, not a URL (see "`--query`" above). A manifest without
+templates is marked the same way, on a line of its own above its options.
 
 `--json` prints the same information as a stable, parseable document instead —
 see the `--template` section above for an example. This is the recommended way for
@@ -721,15 +789,15 @@ $ pobear docs --json
   "exitCodes": [{"code": 0, "meaning": "everything succeeded"}, ...],
   "output": {
     "stdout": "one NDJSON object per fetched item",
-    "stderr": "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL",
-    "itemFields": ["url", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"]
+    "stderr": "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL or query (a query in double quotes)",
+    "itemFields": ["url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"]
   },
   "contracts": [{"id": "provider-schema", "summary": "..."}, ...]
 }
 ```
 
 Each contract carries a stable `id` — `provider-schema`, `spec-round-trip`,
-`bare-output`, `item-body`, `empty-extraction`, `soft-block`, `block-reason`. The `summary` wording may be
+`bare-output`, `item-subject`, `item-body`, `empty-extraction`, `soft-block`, `block-reason`. The `summary` wording may be
 edited; an `id` is the handle a caller keys off, so renaming one is a breaking
 change to the contract rather than a rewording.
 
@@ -868,8 +936,11 @@ whatever fields **that provider's manifest declares** (`PROVIDER_REFERENCE.md`
 §6) below it. Decodo's `universal` template declares `headless`, `proxy_pool`,
 `geo`, `locale`, and `device_type`, so those are what show up — a provider with a
 `device` option instead would show `Device`, not those. The form isn't hardcoded
-to any provider's fields; it reads them the same way `--opt` validation does. The
-real Decodo manifest declares four templates, so `Provider` here is immediately
+to any provider's fields; it reads them the same way `--opt` validation does.
+An option field left empty isn't sent at all, the same as leaving out `--opt`;
+clearing a field that shows a default (such as `Geo`) sends no value instead, the
+same as `--opt geo=`. The
+real Decodo manifest declares many templates, so `Provider` here is immediately
 followed by a `Template` field:
 
 ```
@@ -905,6 +976,29 @@ otherwise the first declared template. Changing `Template` re-reads that
 template's declared options and swaps the field list below it, the same way
 changing `Provider` does. If the manifest has only one template, the `Template`
 field never appears at all — there's nothing to choose.
+
+### A template that takes a query
+
+When the chosen template takes a search term or product ID instead of a URL
+(`input: query`, e.g. Decodo's `google_search` or `walmart_product` — see
+"`--query`" above), the main form follows it: the text area is relabelled
+`Query`, one per line, and the `Local` and `Proxy` rows are hidden, since a query
+can only go to the provider. The job is built as `source.queries` with
+`fetch.use: provider`, the same spec `scrape --query` produces. Whatever was
+configured on `Local` or `Proxy` is kept, not cleared: switching back to a
+template that takes a URL brings both rows back as they were.
+
+On the results screen, each row shows its query where a URL would be, and the
+item detail's JSON carries `query` instead of `url`/`finalUrl`. The Crawl form's
+`Template` list leaves templates that take a query out (a crawl only follows
+URLs), and a provider with no template that takes a URL isn't offered there at
+all.
+
+```
+│› Query          (one per line)                                                     │
+│  Provider       ✓ decodo / google_search (enter to configure)                      │
+│  Extract        bare           (the fetched body, no envelope)                     │
+```
 
 ### Configuring more than one tier turns on escalation automatically
 

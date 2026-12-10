@@ -26,7 +26,7 @@ type itemDetailScreen struct {
 }
 
 func newItemDetailScreen(row resultRow) *itemDetailScreen {
-	text := row.url
+	text := row.target
 	switch {
 	case row.bare && row.body != "":
 		text = row.body

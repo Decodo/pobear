@@ -1,0 +1,5 @@
+args: crawl https://example.com --provider decodo --template google_search --print-spec
+stdout: ""
+stderr: |
+    pobear: decodo template "google_search" takes a query; crawl only follows URLs
+exit: 3

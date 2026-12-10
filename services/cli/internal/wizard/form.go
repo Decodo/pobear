@@ -69,15 +69,19 @@ func tierRowField(name, label string, configured bool, summary string) field {
 	return field{name: name, label: label, hint: "(enter to configure)", kind: fieldChoice, options: []string{value}, choice: 0}
 }
 
-func fetchTierRows(c fetchConfig) []field {
+func fetchTierRows(c fetchConfig, queryInput bool) []field {
 	providerSummary := c.providerName
 	if providerSummary != "" && c.templateName != "" {
 		providerSummary += " / " + c.templateName
 	}
+	providerRow := tierRowField("providerTier", "Provider", c.providerName != "", providerSummary)
+	if queryInput {
+		return []field{providerRow}
+	}
 	return []field{
 		tierRowField("localTier", "Local", c.localConfigured, c.profile),
 		tierRowField("proxyTier", "Proxy", c.proxyURL != "", c.proxyURL),
-		tierRowField("providerTier", "Provider", c.providerName != "", providerSummary),
+		providerRow,
 	}
 }
 
@@ -93,6 +97,46 @@ func ladderTiers(c fetchConfig) []string {
 		tiers = append(tiers, "provider")
 	}
 	return tiers
+}
+
+func urlInputManifests(manifests []*provider.Manifest) []*provider.Manifest {
+	out := make([]*provider.Manifest, 0, len(manifests))
+	for _, m := range manifests {
+		if len(m.Templates) == 0 {
+			if m.Input != provider.InputQuery {
+				out = append(out, m)
+			}
+			continue
+		}
+		var kept []provider.Template
+		for _, t := range m.Templates {
+			if t.Input != provider.InputQuery {
+				kept = append(kept, t)
+			}
+		}
+		switch len(kept) {
+		case 0:
+		case len(m.Templates):
+			out = append(out, m)
+		default:
+			filtered := *m
+			filtered.Templates = kept
+			out = append(out, &filtered)
+		}
+	}
+	return out
+}
+
+func templateTakesQuery(manifests []*provider.Manifest, c fetchConfig) bool {
+	if c.providerName == "" {
+		return false
+	}
+	m, ok := providerator.Lookup(manifests, c.providerName)
+	if !ok {
+		return false
+	}
+	rt, err := provider.ResolveTemplate(m, effectiveTemplateName(m, c.templateName))
+	return err == nil && rt.Input == provider.InputQuery
 }
 
 func resolveFetchUseAndLadder(c fetchConfig) (use string, ladder bool) {

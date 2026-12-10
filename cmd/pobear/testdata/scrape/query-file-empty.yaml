@@ -1,0 +1,8 @@
+args: scrape --provider decodo --template google_search --query-file queries.txt
+stdout: ""
+stderr: |
+    pobear: queries.txt: no queries found
+exit: 3
+files:
+    queries.txt: |
+        # nothing here yet

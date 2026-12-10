@@ -1,0 +1,5 @@
+args: scrape --query iphone
+stdout: ""
+stderr: |
+    pobear: --query needs --provider: queries go straight to a provider template
+exit: 3

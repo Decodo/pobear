@@ -21,7 +21,7 @@ func parseTemplates(root map[string]any) ([]Template, *ValidationError) {
 	haveDefault := false
 	for i, item := range list {
 		field := fmt.Sprintf("templates[%d]", i)
-		m, err := utils.AsMapping(item, field, "name", "default", "endpoint", "method", "options", "request")
+		m, err := utils.AsMapping(item, field, "name", "default", "endpoint", "method", "input", "options", "request")
 		if err != nil {
 			return nil, err
 		}
@@ -50,12 +50,17 @@ func parseTemplates(root map[string]any) ([]Template, *ValidationError) {
 
 		method := utils.GetString(m, "method", "")
 
+		input, err := parseInput(m, field+".input")
+		if err != nil {
+			return nil, err
+		}
+
 		options, err := parseOptions(m, "options", field+".")
 		if err != nil {
 			return nil, err
 		}
 
-		request, err := parseRequest(m, field+".", true)
+		request, err := parseRequest(m, field+".", input, true)
 		if err != nil {
 			return nil, err
 		}
@@ -65,6 +70,7 @@ func parseTemplates(root map[string]any) ([]Template, *ValidationError) {
 			Default:  isDefault,
 			Endpoint: endpoint,
 			Method:   method,
+			Input:    input,
 			Options:  options,
 			Request:  request,
 		})

@@ -45,6 +45,9 @@ func Parse(data []byte, mode Mode) (*Spec, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := checkSourceFetch(source, fetch); err != nil {
+		return nil, err
+	}
 	limits, err := parseLimits(root)
 	if err != nil {
 		return nil, err

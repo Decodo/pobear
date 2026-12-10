@@ -1,4 +1,4 @@
-width=100 height=30 cursor=0 localConfigured=0 proxyURL= providerName= extract=markdown cssFields=
+width=100 height=30 cursor=0 localConfigured=0 proxyURL= providerName= templateName= queryInput=0 extract=markdown cssFields=
 ---
                                                                                                     
                                                                                                     

@@ -275,3 +275,43 @@ func TestExecutorClosesSinkEvenWhenItemsFail(t *testing.T) {
 		t.Fatalf("expected Close still called exactly once even though the only item failed, got %d", sink.calls)
 	}
 }
+
+func TestExecutorQueriesDispatchEachQueryAndQuoteFailures(t *testing.T) {
+	scrape := &fakeScrapeWorker{results: map[string]fakeScrapeResult{
+		"5253396052": {kind: fault.Blocked, err: errors.New("empty page")},
+	}}
+	e := job.NewExecutor(scrape, &fakeCrawlWorker{}, &fakeSinkCloser{})
+
+	spec := &jobspec.Spec{Source: jobspec.Source{Queries: []string{"iphone 15", "5253396052"}}}
+	got, err := e.Run(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	gotTargets := slices.Sorted(slices.Values(scrape.gotURLs))
+	if want := []string{"5253396052", "iphone 15"}; !slices.Equal(gotTargets, want) {
+		t.Errorf("scrape worker got %v, want %v", gotTargets, want)
+	}
+	if got.Succeeded != 1 || got.Failed != 1 {
+		t.Fatalf("got %+v, want Succeeded=1 Failed=1", got)
+	}
+
+	byQuery := map[string]jobresult.Item{}
+	for _, item := range got.Items {
+		if item.URL != "" {
+			t.Errorf("item %+v has a URL, want only Query set", item)
+		}
+		byQuery[item.Query] = item
+	}
+	if item := byQuery["iphone 15"]; item.Outcome != jobresult.Succeeded {
+		t.Errorf(`Items["iphone 15"] = %+v, want Outcome=Succeeded`, item)
+	}
+	if item := byQuery["5253396052"]; item.Outcome != jobresult.Failed || item.Kind != fault.Blocked {
+		t.Errorf(`Items["5253396052"] = %+v, want Outcome=Failed Kind=blocked`, item)
+	}
+
+	want := []string{`"5253396052" [blocked]: empty page`}
+	if !slices.Equal(got.Errors, want) {
+		t.Errorf("Errors = %q, want %q", got.Errors, want)
+	}
+}

@@ -10,7 +10,8 @@ import (
 )
 
 type formState struct {
-	url string
+	url        string
+	queryInput bool
 	fetchConfig
 	extractConfig
 	concurrency string
@@ -27,8 +28,12 @@ func newFormState() formState {
 }
 
 func computeFields(s formState) []field {
-	fields := []field{textAreaField("URL", "(one per line)", s.url, urlAreaHeight, urlAreaWidth)}
-	fields = append(fields, fetchTierRows(s.fetchConfig)...)
+	label := "URL"
+	if s.queryInput {
+		label = "Query"
+	}
+	fields := []field{textAreaField(label, "(one per line)", s.url, urlAreaHeight, urlAreaWidth)}
+	fields = append(fields, fetchTierRows(s.fetchConfig, s.queryInput)...)
 	fields = append(fields, extractFields(s.extractConfig)...)
 
 	fields = append(fields,
@@ -72,6 +77,7 @@ func (f *scrapeForm) rebuild() {
 		focusedName = f.fields[f.cursor].name
 	}
 
+	f.state.queryInput = templateTakesQuery(f.providerManifests, f.state.fetchConfig)
 	f.fields = computeFields(f.state)
 
 	newCursor := 0

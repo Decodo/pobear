@@ -1,0 +1,10 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  response: {body: "$.html"}
+  input: query
+  request: {body: {url: "{{ .URL }}"}}
+wantErr: true
+wantField: request.body.url
+wantMessage: "`request.body.url` uses `.URL`, but this request's `input` is `query`"

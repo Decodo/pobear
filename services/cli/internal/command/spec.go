@@ -122,11 +122,11 @@ func validateBare(bare bool, names []string) *cliError {
 	return newCLIError(exitcode.UsageError, "--bare requires at most one extracted value, but %d fields are set (%s)", len(names), strings.Join(names, ", "))
 }
 
-func validateBareSingleTarget(bare, dirOut bool, urlCount int) *cliError {
-	if !bare || dirOut || urlCount <= 1 {
+func validateBareSingleTarget(bare, dirOut bool, count int, noun string) *cliError {
+	if !bare || dirOut || count <= 1 {
 		return nil
 	}
-	return newCLIError(exitcode.UsageError, "--bare requires exactly one URL to be targeted, got %d", urlCount)
+	return newCLIError(exitcode.UsageError, "--bare requires exactly one %s to be targeted, got %d", noun, count)
 }
 
 func validateBareCrawlDepth(bare, dirOut bool, depth int) *cliError {
@@ -159,6 +159,47 @@ func resolveScrapeURLs(arg string) ([]string, *cliError) {
 		return nil, newCLIError(exitcode.UsageError, "%s: no URLs found", arg)
 	}
 	return urls, nil
+}
+
+func resolveQueries(flagValues []string, file string) ([]string, *cliError) {
+	queries := make([]string, 0, len(flagValues))
+	for _, q := range flagValues {
+		if strings.TrimSpace(q) == "" {
+			return nil, newCLIError(exitcode.UsageError, "--query needs a non-empty value")
+		}
+		queries = append(queries, q)
+	}
+	if file == "" {
+		return queries, nil
+	}
+
+	data, err := os.ReadFile(file) //nolint:gosec // file is the CLI's own --query-file flag, this command's documented file-path contract
+	if err != nil {
+		return nil, newCLIError(exitcode.UsageError, "%v", err)
+	}
+	fromFile := 0
+	for line := range strings.SplitSeq(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		queries = append(queries, line)
+		fromFile++
+	}
+	if fromFile == 0 {
+		return nil, newCLIError(exitcode.UsageError, "%s: no queries found", file)
+	}
+	return queries, nil
+}
+
+func validateQueryFlags(f *commonFlags) *cliError {
+	if f.provider == "" {
+		return newCLIError(exitcode.UsageError, "--query needs --provider: queries go straight to a provider template")
+	}
+	if f.proxy != "" || f.ladder {
+		return newCLIError(exitcode.UsageError, "--query can't be combined with --proxy or --ladder: queries only go to the provider")
+	}
+	return nil
 }
 
 func buildErrorToCLIError(err error) *cliError {
@@ -267,6 +308,9 @@ func runJob(ctx context.Context, runner JobRunner, spec *jobspec.Spec, failOnEmp
 func execAndSummarize(ctx context.Context, runner JobRunner, data []byte, stderr io.Writer) (int, RunResult, *cliError) {
 	result, kind, err := runner.Run(ctx, data, jobspec.ModePlain)
 	if err != nil {
+		if _, ok := errors.AsType[*jobspec.ValidationError](err); ok {
+			return 0, RunResult{}, buildErrorToCLIError(err)
+		}
 		if kind != "" {
 			return 0, RunResult{}, newCLIError(exitcode.FromValidationFault(kind), "%v", err)
 		}

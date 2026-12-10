@@ -142,10 +142,17 @@ pobear scrape https://books.toscrape.com/ \
 
 Enter your Decodo authentication token at the prompt. pobear saves it and uses the configured provider settings to authenticate subsequent requests.
 
-The Decodo configuration defaults to the `universal` target, no JavaScript rendering, the Premium proxy pool (`proxy_pool=premium`), and US results (`geo=us`) on the targets that take a `geo`. pobear prints a warning when it falls back to that country; `--geo <code>` picks another one. `--render` turns rendering on (`headless=html`). To inspect the available settings:
+The Decodo configuration defaults to the `universal` target, no JavaScript rendering, the Premium proxy pool (`proxy_pool=premium`), and US results on the targets that take a `geo` (`geo=us`; the ZIP code `10001` for Amazon targets and `United States` for Bing, the formats those targets accept). pobear prints a warning when it falls back to that country; `--geo <code>` picks another one. `--render` turns rendering on (`headless=html`). To inspect the available settings:
 
 ```sh
 pobear scrape --provider decodo --help
+```
+
+Some Decodo targets take a search term or product ID instead of a URL. Pass those with `--query` (repeatable) or `--query-file`, and pick the target with `--template`:
+
+```sh
+pobear scrape --provider decodo --template google_search --query "web scraping api"
+pobear scrape --provider decodo --template walmart_product --query 5253396052
 ```
 
 For scripts and agents, use `pobear providers decodo --json` to read the supported templates, options, and defaults as structured data. Third-party service costs are separate from pobear. To limit them, add `--max-provider-requests <n>`: pobear stops sending requests to the provider after `n`, retries included, and exits with code `3` if a page needed more. See the [Web Data API documentation](https://help.decodo.com/docs/web-data-api-introduction) for service details.

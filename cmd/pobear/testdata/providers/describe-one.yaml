@@ -6,7 +6,7 @@ stdout: |
         render   bool                              default: false
         geo      string   pattern: ^[a-z]{2}$
 
-      amazon_product
+      amazon_product (input: query)
         domain   enum: com, co.uk, de              default: com
 stderr: ""
 exit: 0
@@ -23,7 +23,8 @@ providers:
               - {name: geo, type: string, pattern: '^[a-z]{2}$'}
             request: {body: {source: universal, url: "{{ .URL }}"}}
           - name: amazon_product
+            input: query
             options:
               - {name: domain, type: enum, values: [com, co.uk, de], default: com}
-            request: {body: {query: "{{ .URL }}"}}
+            request: {body: {query: "{{ .Query }}"}}
         response: {body: "$.html"}

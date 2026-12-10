@@ -43,11 +43,17 @@ func UnsetWarnedOptions(declared []Option, supplied map[string]any) []Option {
 	return out
 }
 
-func Render(req Request, url string, options map[string]any) (body map[string]any, query map[string]string, err error) {
+type Vars struct {
+	URL   string
+	Query string
+}
+
+func Render(req Request, vars Vars, options map[string]any) (body map[string]any, query map[string]string, err error) {
 	data := struct {
 		URL     string
+		Query   string
 		Options map[string]any
-	}{URL: url, Options: options}
+	}{URL: vars.URL, Query: vars.Query, Options: options}
 
 	body, err = renderValues(req.Body, data, options)
 	if err != nil {
@@ -76,7 +82,7 @@ func Render(req Request, url string, options map[string]any) (body map[string]an
 	return body, query, nil
 }
 
-var bareOptionsRefPattern = regexp.MustCompile(`^\{\{\s*\.Options\.([A-Za-z_][A-Za-z0-9_]*)\s*\}\}$`)
+var bareOptionsRefPattern = regexp.MustCompile(`^\{\{\s*(?:\.Options\.([A-Za-z_][A-Za-z0-9_]*)|index\s+\.Options\s+"([^"\\]+)")\s*\}\}$`)
 
 func renderValues(m map[string]any, data any, options map[string]any) (map[string]any, error) {
 	if m == nil {
@@ -90,7 +96,7 @@ func renderValues(m map[string]any, data any, options map[string]any) (map[strin
 			continue
 		}
 		if match := bareOptionsRefPattern.FindStringSubmatch(s); match != nil {
-			val, present := options[match[1]]
+			val, present := options[match[1]+match[2]]
 			if !present {
 				continue
 			}
@@ -150,6 +156,7 @@ type ResolvedTemplate struct {
 	Request  Request
 	Endpoint string
 	Method   string
+	Input    string
 }
 
 type ErrTemplateNotFound struct {
@@ -171,7 +178,7 @@ func (e *ErrTemplateAmbiguous) Error() string {
 
 func ResolveTemplate(m *Manifest, templateName string) (*ResolvedTemplate, error) {
 	if len(m.Templates) == 0 {
-		return &ResolvedTemplate{Options: m.Options, Request: m.Request, Endpoint: m.Endpoint, Method: m.Method}, nil
+		return &ResolvedTemplate{Options: m.Options, Request: m.Request, Endpoint: m.Endpoint, Method: m.Method, Input: ResolvedInput(m.Input)}, nil
 	}
 
 	var t *Template
@@ -208,7 +215,7 @@ func ResolveTemplate(m *Manifest, templateName string) (*ResolvedTemplate, error
 	if method == "" {
 		method = m.Method
 	}
-	return &ResolvedTemplate{Name: t.Name, Options: t.Options, Request: t.Request, Endpoint: endpoint, Method: method}, nil
+	return &ResolvedTemplate{Name: t.Name, Options: t.Options, Request: t.Request, Endpoint: endpoint, Method: method, Input: ResolvedInput(t.Input)}, nil
 }
 
 func Extract(resp Response, httpStatus int, httpBody []byte, requestURL string) (status int, body []byte, finalURL string, bodyMatched bool, err error) {

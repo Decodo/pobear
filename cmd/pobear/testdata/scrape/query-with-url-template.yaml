@@ -1,0 +1,5 @@
+args: scrape --provider decodo --query iphone --print-spec
+stdout: ""
+stderr: |
+    pobear: decodo template "universal" takes a URL, not --query; templates that take a query: amazon_bestsellers, amazon_pricing, amazon_product, amazon_search, amazon_sellers, bing_search, google_ads, google_ai_mode, google_lens, google_search, google_travel_hotels, target_product, target_search, tiktok_shop_product, tiktok_shop_search, walmart_product, walmart_search, youtube_channel, youtube_metadata, youtube_search, youtube_subtitles
+exit: 3

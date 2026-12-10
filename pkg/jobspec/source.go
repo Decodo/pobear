@@ -1,6 +1,8 @@
 package jobspec
 
 import (
+	"strings"
+
 	"github.com/bmatcuk/doublestar/v4"
 
 	"github.com/Decodo/pobear/pkg/utils"
@@ -11,24 +13,37 @@ func parseSource(root map[string]any) (Source, *ValidationError) {
 	if !ok {
 		return Source{}, utils.Errorf("source", "`source` is required")
 	}
-	m, err := utils.AsMapping(raw, "source", "urls", "crawl")
+	m, err := utils.AsMapping(raw, "source", "urls", "queries", "crawl")
 	if err != nil {
 		return Source{}, err
 	}
 
-	_, hasURLs := m["urls"]
-	_, hasCrawl := m["crawl"]
-	switch {
-	case hasURLs && hasCrawl:
-		return Source{}, utils.Errorf("source", "`source` must set exactly one of `urls` or `crawl`, but both are set")
-	case !hasURLs && !hasCrawl:
-		return Source{}, utils.Errorf("source", "`source` must set exactly one of `urls` or `crawl`, but neither is set")
-	case hasURLs:
+	var set []string
+	for _, key := range []string{"urls", "queries", "crawl"} {
+		if _, ok := m[key]; ok {
+			set = append(set, key)
+		}
+	}
+	if len(set) == 0 {
+		return Source{}, utils.Errorf("source", "`source` must set exactly one of `urls`, `queries` or `crawl`, got none")
+	}
+	if len(set) > 1 {
+		return Source{}, utils.Errorf("source", "`source` must set exactly one of `urls`, `queries` or `crawl`, got %s and `%s`", utils.BacktickList(set[:len(set)-1]), set[len(set)-1])
+	}
+
+	switch set[0] {
+	case "urls":
 		urls, err := parseURLList(m["urls"], "source.urls")
 		if err != nil {
 			return Source{}, err
 		}
 		return Source{URLs: urls}, nil
+	case "queries":
+		queries, err := parseQueryList(m["queries"], "source.queries")
+		if err != nil {
+			return Source{}, err
+		}
+		return Source{Queries: queries}, nil
 	default:
 		crawl, err := parseCrawlSource(m["crawl"])
 		if err != nil {
@@ -36,6 +51,27 @@ func parseSource(root map[string]any) (Source, *ValidationError) {
 		}
 		return Source{Crawl: crawl}, nil
 	}
+}
+
+func parseQueryList(raw any, field string) ([]string, *ValidationError) {
+	list, ok := raw.([]any)
+	if !ok {
+		return nil, utils.Errorf(field, "`%s` must be a list", field)
+	}
+	if len(list) == 0 {
+		return nil, utils.Errorf(field, "`%s` must contain at least one query, got none", field)
+	}
+	return parseValidatedStringList(list, field,
+		"`%s` entries must be strings (quote numbers such as product IDs), got %v",
+		"`%s` entries must not be blank, got %q",
+		func(s string) bool { return strings.TrimSpace(s) != "" })
+}
+
+func checkSourceFetch(source Source, fetch Fetch) *ValidationError {
+	if len(source.Queries) > 0 && fetch.Use != "provider" {
+		return utils.Errorf("fetch.use", "`source.queries` needs `fetch.use: provider`, got `%s`", fetch.Use)
+	}
+	return nil
 }
 
 func parseCrawlSource(raw any) (*CrawlSource, *ValidationError) {

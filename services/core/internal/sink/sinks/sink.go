@@ -1,8 +1,9 @@
 package sinks
 
 type Item struct {
-	URL         string              `json:"url" yaml:"url"`
-	FinalURL    string              `json:"finalUrl" yaml:"finalUrl"`
+	URL         string              `json:"url,omitempty" yaml:"url,omitempty"`
+	Query       string              `json:"query,omitempty" yaml:"query,omitempty"`
+	FinalURL    string              `json:"finalUrl,omitempty" yaml:"finalUrl,omitempty"`
 	ParentURL   string              `json:"parentUrl" yaml:"parentUrl"`
 	Status      int                 `json:"status" yaml:"status"`
 	Headers     map[string][]string `json:"headers,omitempty" yaml:"headers,omitempty"`

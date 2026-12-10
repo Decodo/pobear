@@ -1,0 +1,12 @@
+input: |
+  name: minimal
+  endpoint: https://api.minimal.test/scrape
+  auth: {type: bearer, credential: token}
+  response: {body: "$.html"}
+  templates:
+    - name: product
+      input: product_id
+      request: {body: {id: "{{ .Query }}"}}
+wantErr: true
+wantField: templates[0].input
+wantMessage: "`templates[0].input` must be one of `url`, `query`, got \"product_id\""

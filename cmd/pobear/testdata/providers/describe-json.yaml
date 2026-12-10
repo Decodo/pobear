@@ -1,6 +1,6 @@
 args: providers decodo --json
 stdout: |
-    {"name":"decodo","templates":[{"name":"universal","default":true,"options":[{"name":"render","type":"bool","default":false},{"name":"geo","type":"string","pattern":"^[a-z]{2}$","warnIfUnset":true}]},{"name":"amazon_product","options":[{"name":"domain","type":"enum","values":["com","co.uk","de"],"default":"com"}]}]}
+    {"name":"decodo","templates":[{"name":"universal","default":true,"input":"url","options":[{"name":"render","type":"bool","default":false},{"name":"geo","type":"string","pattern":"^[a-z]{2}$","warnIfUnset":true}]},{"name":"amazon_product","input":"query","options":[{"name":"domain","type":"enum","values":["com","co.uk","de"],"default":"com"}]}]}
 stderr: ""
 exit: 0
 providers:
@@ -16,7 +16,8 @@ providers:
               - {name: geo, type: string, pattern: '^[a-z]{2}$', warnIfUnset: true}
             request: {body: {source: universal, url: "{{ .URL }}"}}
           - name: amazon_product
+            input: query
             options:
               - {name: domain, type: enum, values: [com, co.uk, de], default: com}
-            request: {body: {query: "{{ .URL }}"}}
+            request: {body: {query: "{{ .Query }}"}}
         response: {body: "$.html"}
