@@ -49,7 +49,7 @@ func (c *Crawl) Run(ctx context.Context, args []string, stdin io.Reader, stdout,
 			return nil
 		},
 	}
-	registerCommonFlags(cmd, &f, 16)
+	registerCommonFlags(cmd, &f, DefaultCrawlParams())
 	flags := cmd.Flags()
 	flags.IntVarP(&depth, "depth", "d", 1, "link-following depth; 0 = seeds only")
 	flags.IntVar(&maxPages, "max-pages", 100, "stop after fetching this many pages")
@@ -66,11 +66,6 @@ func (c *Crawl) Run(ctx context.Context, args []string, stdin io.Reader, stdout,
 }
 
 func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Providerator, credentialsPath, target string, f *commonFlags, crawlIn *jobgen.CrawlInput, noRedirects bool, stdout, stderr io.Writer) (int, *cliError) {
-	stages, cerr := buildStages(f.extract, f.css)
-	if cerr != nil {
-		return 0, cerr
-	}
-
 	names := extractedFieldNames(f.extract, f.css)
 	if cerr := validateBare(f.bare, names); cerr != nil {
 		return 0, cerr
@@ -79,48 +74,12 @@ func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Pro
 		return 0, cerr
 	}
 
-	fetchUse, cerr := resolveFetchUse(f)
+	resolvedIn, warnings, cerr := buildJobInput(f.jobParams(), providers, credentialsPath, crawlSeeds, !f.printSpec && !f.printSpecVerbose)
 	if cerr != nil {
 		return 0, cerr
 	}
-
-	opts := mergeOptions(f.render, f.geo, f.opts)
-	var fetchOptions map[string]any
-	var warnings []string
-	if f.provider != "" {
-		var perr *cliError
-		fetchOptions, warnings, perr = resolveProviderOptions(providers, credentialsPath, f.provider, f.template, crawlSeeds, opts, !f.printSpec && !f.printSpecVerbose)
-		if perr != nil {
-			return 0, perr
-		}
-	} else {
-		fetchOptions = stringMapToAny(opts)
-	}
-
-	sinkUse, sinkPath := "stdout", ""
-	if f.out != "" && !isDirOut(f.out) {
-		sinkUse, sinkPath = "ndjson", f.out
-	}
-
-	profile, cerr := resolveProfile(f, fetchUse)
-	if cerr != nil {
-		return 0, cerr
-	}
-	if cerr := validateExpect(f); cerr != nil {
-		return 0, cerr
-	}
-
-	headers, cerr := buildHeaders(f.headers)
-	if cerr != nil {
-		return 0, cerr
-	}
-
-	resolvedIn := jobgen.Input{
-		URLs: []string{target}, Crawl: crawlIn, FetchUse: fetchUse, Ladder: f.ladder, Proxy: f.proxy, Provider: f.provider, Template: f.template,
-		Profile: profile, Options: fetchOptions, Timeout: f.timeout, NoRedirects: noRedirects, Headers: headers, Expect: f.expect, Stages: stages,
-		Concurrency: &f.concurrency, RPS: &f.rps, Retries: &f.retries, MaxProviderRequests: &f.maxProviderRequests,
-		SinkUse: sinkUse, SinkPath: sinkPath, SinkBody: f.keepBody,
-	}
+	resolvedIn.URLs, resolvedIn.Crawl, resolvedIn.NoRedirects = []string{target}, crawlIn, noRedirects
+	resolvedIn.SinkUse, resolvedIn.SinkPath = sinkTarget(f.out)
 	defaultsIn := jobgen.Input{
 		URLs: []string{target}, FetchUse: "local", Crawl: &jobgen.CrawlInput{},
 	}

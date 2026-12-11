@@ -80,7 +80,7 @@ func (s *Scrape) Run(ctx context.Context, args []string, stdin io.Reader, stdout
 			return nil
 		},
 	}
-	registerCommonFlags(cmd, &f, 0)
+	registerCommonFlags(cmd, &f, DefaultScrapeParams())
 	cmd.Flags().StringArrayVar(&queryFlags, "query", nil, "send this search term or product ID to a --provider template that takes a query, instead of a URL (repeatable)")
 	cmd.Flags().StringVar(&queryFile, "query-file", "", "like --query, for every line of this file (blank lines and lines starting with # skipped)")
 	wireProviderHelp(cmd, s.Providers, &f.provider)
@@ -89,17 +89,13 @@ func (s *Scrape) Run(ctx context.Context, args []string, stdin io.Reader, stdout
 }
 
 func scrapeRun(ctx context.Context, runner JobRunner, providers *providerator.Providerator, credentialsPath string, urls, queries []string, f *commonFlags, stdout, stderr io.Writer) (int, *cliError) {
+	params := f.jobParams()
 	source, noun, count := scrapeURLs, "URL", len(urls)
 	if len(queries) > 0 {
 		source, noun, count = scrapeQueries, "query", len(queries)
-		if cerr := validateQueryFlags(f); cerr != nil {
+		if cerr := validateQueryFlags(params); cerr != nil {
 			return 0, cerr
 		}
-	}
-
-	stages, cerr := buildStages(f.extract, f.css)
-	if cerr != nil {
-		return 0, cerr
 	}
 
 	names := extractedFieldNames(f.extract, f.css)
@@ -110,48 +106,12 @@ func scrapeRun(ctx context.Context, runner JobRunner, providers *providerator.Pr
 		return 0, cerr
 	}
 
-	fetchUse, cerr := resolveFetchUse(f)
+	resolvedIn, warnings, cerr := buildJobInput(params, providers, credentialsPath, source, !f.printSpec && !f.printSpecVerbose)
 	if cerr != nil {
 		return 0, cerr
 	}
-
-	opts := mergeOptions(f.render, f.geo, f.opts)
-	var fetchOptions map[string]any
-	var warnings []string
-	if f.provider != "" {
-		var perr *cliError
-		fetchOptions, warnings, perr = resolveProviderOptions(providers, credentialsPath, f.provider, f.template, source, opts, !f.printSpec && !f.printSpecVerbose)
-		if perr != nil {
-			return 0, perr
-		}
-	} else {
-		fetchOptions = stringMapToAny(opts)
-	}
-
-	sinkUse, sinkPath := "stdout", ""
-	if f.out != "" && !isDirOut(f.out) {
-		sinkUse, sinkPath = "ndjson", f.out
-	}
-
-	profile, cerr := resolveProfile(f, fetchUse)
-	if cerr != nil {
-		return 0, cerr
-	}
-	if cerr := validateExpect(f); cerr != nil {
-		return 0, cerr
-	}
-
-	headers, cerr := buildHeaders(f.headers)
-	if cerr != nil {
-		return 0, cerr
-	}
-
-	resolvedIn := jobgen.Input{
-		URLs: urls, Queries: queries, FetchUse: fetchUse, Ladder: f.ladder, Proxy: f.proxy, Provider: f.provider, Template: f.template,
-		Profile: profile, Options: fetchOptions, Timeout: f.timeout, Headers: headers, Expect: f.expect, Stages: stages,
-		Concurrency: &f.concurrency, RPS: &f.rps, Retries: &f.retries, MaxProviderRequests: &f.maxProviderRequests,
-		SinkUse: sinkUse, SinkPath: sinkPath, SinkBody: f.keepBody,
-	}
+	resolvedIn.URLs, resolvedIn.Queries = urls, queries
+	resolvedIn.SinkUse, resolvedIn.SinkPath = sinkTarget(f.out)
 	defaultsIn := jobgen.Input{URLs: urls, FetchUse: "local"}
 	if len(queries) > 0 {
 		defaultsIn = jobgen.Input{Queries: queries, FetchUse: "provider"}

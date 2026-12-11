@@ -2,6 +2,7 @@ package job
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"sync"
 
@@ -85,6 +86,9 @@ func (e *Executor) Run(ctx context.Context, spec *jobspec.Spec) (result Result, 
 				result.Errors = append(result.Errors, fault.FormatFailure(subject, kind, scrapeErr))
 			}
 			item.Outcome, item.Kind, item.Err = jobresult.Failed, kind, errMsg
+			if fe, ok := errors.AsType[*workers.FetchError](scrapeErr); ok {
+				item.Tier, item.Status, item.Reason, item.Attempts = fe.Tier, fe.Status, fe.Reason, fe.Attempts
+			}
 			result.Items = append(result.Items, item)
 		})
 	}

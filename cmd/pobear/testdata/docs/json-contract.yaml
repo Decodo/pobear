@@ -16,6 +16,10 @@ stdout: |
           "summary": "Print the contract for driving pobear from a script or agent"
         },
         {
+          "name": "mcp",
+          "summary": "Run an MCP server on stdio, for AI agents"
+        },
+        {
           "name": "providers",
           "summary": "List installed provider manifests, or describe one"
         },
