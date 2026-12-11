@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/Decodo/pobear/pkg/fault"
+	"github.com/Decodo/pobear/pkg/jobresult"
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/core/internal/fetch/tiers"
 	"github.com/Decodo/pobear/services/core/internal/sink/sinks"
@@ -28,6 +29,18 @@ type LinkExtractor interface {
 
 type EmitGate func(finalURL string) (reason string, blocked bool)
 
+type FetchError struct {
+	Tier     string
+	Status   int
+	Reason   string
+	Attempts []jobresult.Attempt
+	Err      error
+}
+
+func (e *FetchError) Error() string { return e.Err.Error() }
+
+func (e *FetchError) Unwrap() error { return e.Err }
+
 type Scrape struct {
 	fetcher Fetcher
 	stager  Stager
@@ -46,7 +59,13 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, target, parentURL 
 	}
 	if fetchErr != nil || fetchKind != "" {
 		if result != nil {
-			fetchErr = fault.WithReason(result.Reason, fetchErr)
+			fetchErr = &FetchError{
+				Tier:     result.Tier,
+				Status:   result.Status,
+				Reason:   result.Reason,
+				Attempts: toAttempts(result.Attempts),
+				Err:      fault.WithReason(result.Reason, fetchErr),
+			}
 		}
 		return nil, "", fetchKind, fetchErr
 	}
@@ -90,12 +109,21 @@ func attemptsOutput(attempts []tiers.Attempt) (blockReason string, out []sinks.A
 	if len(attempts) < 2 {
 		return "", nil
 	}
-	out = make([]sinks.Attempt, 0, len(attempts))
 	for _, a := range attempts {
-		out = append(out, sinks.Attempt{Tier: a.Tier, Status: a.Status, Reason: a.Reason, Ms: a.Duration.Milliseconds()})
 		if a.Kind == fault.Blocked || a.Kind == fault.RateLimit {
 			blockReason = a.Reason
 		}
 	}
-	return blockReason, out
+	return blockReason, toAttempts(attempts)
+}
+
+func toAttempts(attempts []tiers.Attempt) []jobresult.Attempt {
+	if len(attempts) == 0 {
+		return nil
+	}
+	out := make([]jobresult.Attempt, 0, len(attempts))
+	for _, a := range attempts {
+		out = append(out, jobresult.Attempt{Tier: a.Tier, Status: a.Status, Reason: a.Reason, Ms: a.Duration.Milliseconds()})
+	}
+	return out
 }

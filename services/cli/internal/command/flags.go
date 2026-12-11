@@ -88,17 +88,17 @@ type commonFlags struct {
 	wasSet              func(name string) bool
 }
 
-func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaultRPS int) {
+func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaults JobParams) {
 	flags := cmd.Flags()
 	f.wasSet = flags.Changed
 	flags.StringVar(&f.proxy, "proxy", "", "fetch through this proxy URL (tier 2)")
 	flags.StringVar(&f.provider, "provider", "", "fetch through this provider's manifest (tier 3)")
 	flags.StringVar(&f.template, "template", "", "the provider template to use (default: the provider's own default template, if any)")
-	flags.StringVar(&f.profile, "profile", "chrome", "local/proxy browser profile (TLS fingerprint + default headers): chrome, firefox, or safari")
+	flags.StringVar(&f.profile, "profile", defaults.Profile, "local/proxy browser profile (TLS fingerprint + default headers): chrome, firefox, or safari")
 	flags.BoolVar(&f.render, "render", false, "sugar for --opt render=true")
 	flags.StringVar(&f.geo, "geo", "", "sugar for --opt geo=<code>")
 	flags.StringArrayVar(&f.opts, "opt", nil, "set a provider option as name=value (repeatable)")
-	flags.StringVarP(&f.timeout, "timeout", "t", "30s", "per-request timeout")
+	flags.StringVarP(&f.timeout, "timeout", "t", defaults.Timeout, "per-request timeout")
 	flags.StringVarP(&f.extract, "extract", "e", "", "add an extraction stage: raw, markdown or markdown-only-main")
 	flags.StringArrayVar(&f.css, "css", nil, "add a css extraction field as name=selector[@attr] (repeatable)")
 	flags.StringArrayVarP(&f.headers, "header", "H", nil, "add a request header as \"name: value\" (repeatable)")
@@ -112,42 +112,55 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaultRPS int) {
 	flags.BoolVar(&f.printSpec, "print-spec", false, "print the job spec, don't run it")
 	flags.BoolVar(&f.printSpecVerbose, "print-spec-verbose", false, "like --print-spec, but every field is shown fully resolved")
 	flags.BoolVar(&f.failOnEmpty, "fail-on-empty", false, "exit non-zero when every fetched item extracted nothing")
-	flags.IntVarP(&f.concurrency, "concurrency", "c", 8, "maximum concurrent fetches")
-	flags.IntVarP(&f.retries, "retries", "r", 3, "retries per fetch before giving up")
-	flags.IntVar(&f.rps, "rps", defaultRPS, "requests/sec across every host combined (0 = unlimited)")
-	flags.IntVar(&f.maxProviderRequests, "max-provider-requests", 0, "stop sending requests to the provider after N, retries included (0 = no cap)")
+	flags.IntVarP(&f.concurrency, "concurrency", "c", defaults.Concurrency, "maximum concurrent fetches")
+	flags.IntVarP(&f.retries, "retries", "r", defaults.Retries, "retries per fetch before giving up")
+	flags.IntVar(&f.rps, "rps", defaults.RPS, "requests/sec across every host combined (0 = unlimited)")
+	flags.IntVar(&f.maxProviderRequests, "max-provider-requests", defaults.MaxProviderRequests, "stop sending requests to the provider after N, retries included (0 = no cap)")
 }
 
-func resolveFetchUse(f *commonFlags) (string, *cliError) {
-	if f.proxy != "" && f.provider != "" && !f.ladder {
+func (f *commonFlags) jobParams() JobParams {
+	wasSet := func(name string) bool { return f.wasSet != nil && f.wasSet(name) }
+	return JobParams{
+		Proxy: f.proxy, Provider: f.provider, Template: f.template,
+		Profile: f.profile, ProfileSet: wasSet("profile"),
+		Render: f.render, Geo: f.geo, Opts: f.opts,
+		Timeout: f.timeout, Extract: f.extract, CSS: f.css, Headers: f.headers,
+		Ladder: f.ladder, Expect: f.expect, ExpectSet: wasSet("expect"),
+		Concurrency: f.concurrency, Retries: f.retries, RPS: f.rps, MaxProviderRequests: f.maxProviderRequests,
+		KeepBody: f.keepBody,
+	}
+}
+
+func resolveFetchUse(p JobParams) (string, *cliError) {
+	if p.Proxy != "" && p.Provider != "" && !p.Ladder {
 		return "", newCLIError(exitcode.UsageError, "both --proxy and --provider are set -- add --ladder to escalate between them, or remove one")
 	}
-	if f.ladder {
+	if p.Ladder {
 		return "local", nil
 	}
 
 	fetchUse := "local"
 	switch {
-	case f.proxy != "":
+	case p.Proxy != "":
 		fetchUse = "proxy"
-	case f.provider != "":
+	case p.Provider != "":
 		fetchUse = "provider"
 	}
 	return fetchUse, nil
 }
 
-func validateExpect(f *commonFlags) *cliError {
-	if f.expect == "" && f.wasSet != nil && f.wasSet("expect") {
+func validateExpect(p JobParams) *cliError {
+	if p.Expect == "" && p.ExpectSet {
 		return newCLIError(exitcode.UsageError, "--expect needs a CSS selector")
 	}
 	return nil
 }
 
-func resolveProfile(f *commonFlags, fetchUse string) (string, *cliError) {
+func resolveProfile(p JobParams, fetchUse string) (string, *cliError) {
 	if fetchUse != "provider" {
-		return f.profile, nil
+		return p.Profile, nil
 	}
-	if f.wasSet != nil && f.wasSet("profile") {
+	if p.ProfileSet {
 		return "", newCLIError(exitcode.UsageError, "--profile requires --proxy or the local tier, not --provider")
 	}
 	return "", nil

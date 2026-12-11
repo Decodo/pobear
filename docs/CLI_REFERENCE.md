@@ -809,6 +809,153 @@ behaviour it describes without a test failing.
 
 ---
 
+## `pobear mcp`
+
+No flags. Runs an [MCP](https://modelcontextprotocol.io) server on stdin/stdout,
+so an MCP client (Claude Code, an IDE, the MCP Inspector) can scrape and crawl
+through pobear as tool calls instead of running it as a subprocess and parsing
+NDJSON. It is not run by hand: the client starts it and talks to it.
+
+```
+$ claude mcp add pobear -- pobear mcp
+```
+
+Any other client takes the same command in its server config:
+
+```json
+{ "mcpServers": { "pobear": { "command": "pobear", "args": ["mcp"] } } }
+```
+
+The server offers two tools, `scrape` and `crawl`. Each one builds a job spec
+from its input the same way the matching command builds one from flags, runs it
+in-process, and returns the result as the tool's structured content (also
+serialized as JSON in its text content). Credentials and provider manifests are
+the same ones the CLI uses: a provider needs `pobear auth <provider>` before a
+tool call can use it.
+
+stdout carries the protocol and nothing else: no NDJSON, no summary line, no
+warnings. Warnings come back inside the tool result instead.
+
+| Exit code | When |
+|---|---|
+| 0 | the client closed stdin (the normal way a session ends) |
+| 3 | `pobear mcp` was given an argument |
+| 5 | the transport failed; the error is printed to stderr |
+
+### Tool inputs
+
+`url` is the only required input. Every other input is optional, and leaving it
+out (or passing `0`, `false` or `""`) means the default.
+
+Both tools take these fetch inputs:
+
+| Input | CLI flag | Default |
+|---|---|---|
+| `url` | positional argument | — (required; one absolute `http`/`https` URL) |
+| `extract` | `--extract` | `markdown-only-main` (also `markdown` or `raw`) |
+| `css` | `--css`, as `{"name": "selector"}` | — |
+| `ladder` | `--ladder` | off |
+| `proxy` | `--proxy` | — |
+| `provider` | `--provider` | — |
+| `template` | `--template` | the provider's default |
+| `render` | `--render` | off |
+| `geo` | `--geo` | — |
+| `options` | `--opt`, as `{"name": "value"}` | — (provider only) |
+| `headers` | `--header`, as `{"Name": "value"}` | — |
+| `expect` | `--expect` | — |
+| `timeout` | `--timeout` | `30s` |
+| `maxChars` | — | `40000` for `scrape`, `5000` for `crawl` |
+
+`crawl` also takes:
+
+| Input | CLI flag | Default | CLI default |
+|---|---|---|---|
+| `depth` | `--depth` | 1 | 1 |
+| `maxPages` | `--max-pages` | **10** | 100 |
+| `maxDuration` | `--max-duration` | **`2m`** | no limit |
+| `scope` | `--scope` | `same-host` | `same-host` |
+| `include` | `--include`, as a list | — | — |
+| `exclude` | `--exclude`, as a list | — | — |
+| `sitemap` | `--sitemap` | **off** | on |
+| `ignoreRobots` | `--ignore-robots` | off | off |
+
+The defaults that differ from the CLI keep one tool call inside what an agent
+can read: MCP clients cut off large tool results (Claude Code at 25,000 tokens
+by default), so a crawl returns at most 10 pages of 5,000 characters unless
+asked for more, and stops after 2 minutes. The sitemap is off so that a small
+page budget goes to the links on the requested page rather than to sitemap
+entries. `depth: 0` means the default of 1; use `scrape` for a single page.
+
+Scrape always fetches exactly one URL: there is no list input and no `query`
+input for templates that take a search term — call the tool once per URL.
+Concurrency, retries, rps and the provider request cap stay at the `scrape` and
+`crawl` command defaults.
+
+### Tool results
+
+`scrape` returns one page; `crawl` returns `pages` plus `succeeded`, `failed`
+and `skipped` counts. A page has these fields, each left out when empty:
+
+| Field | Meaning |
+|---|---|
+| `url`, `finalUrl` | the requested URL, and where redirects ended |
+| `parentUrl`, `depth` | crawl only: the page the link was found on, and its depth |
+| `ok` | `true` if the page was fetched and its stages ran |
+| `status` | HTTP status of the last attempt |
+| `tier` | the fetch tier that served the page, or the last one tried if it failed |
+| `blockReason` | why a tier was blocked: on a failed page, why it failed; on a successful page, the block the ladder got past |
+| `attempts` | one entry per attempt (`tier`, `status`, `reason`, `ms`): on a failed page always, on a successful page only when it took more than one |
+| `markdown` | the page as markdown (`extract: markdown` or `markdown-only-main`) |
+| `body` | the response body (`extract: raw`) |
+| `truncated` | `markdown` or `body` was cut at `maxChars` characters |
+| `data` | the `css` fields |
+| `error`, `kind` | on a failed page, the error and its class (`blocked`, `rateLimit`, `timeout`, `network`, `http`, …) |
+| `warnings` | top level, not per page: the same warnings the CLI prints to stderr (for example a provider option left unset) |
+
+A blocked or failed page is a normal result with `ok: false`, not a tool
+error, so it still carries its tier, status and block reason:
+
+```json
+{
+  "url": "https://example.com/pricing",
+  "ok": false,
+  "status": 403,
+  "tier": "proxy",
+  "blockReason": "challenge-header:cloudflare",
+  "attempts": [
+    {"tier": "local", "status": 403, "reason": "status-403", "ms": 212},
+    {"tier": "proxy", "status": 403, "reason": "challenge-header:cloudflare", "ms": 640}
+  ],
+  "error": "tiers: http status 403: challenge header (cloudflare)",
+  "kind": "blocked"
+}
+```
+
+A tool error (`isError: true`, the message as text, no structured content) means
+nothing was fetched: an invalid input (a relative `url`, an unknown extractor,
+`proxy` and `provider` without `ladder`), a spec the input can't produce, a
+provider with no saved credential (`missing credential for provider "decodo"
+(run: pobear auth decodo)`), or a job that couldn't run at all. Messages name
+the CLI flag where one applies (`--css`, `--header`).
+
+In `crawl`, pages that were fetched come first, sorted by depth then URL, then
+the failed pages sorted by URL. Skipped URLs (out of scope, excluded, disallowed
+by `robots.txt`, over `maxPages`) are only counted.
+
+### Trying it by hand
+
+Use the MCP Inspector, which starts the server and keeps the session open:
+
+```
+$ npx @modelcontextprotocol/inspector pobear mcp
+```
+
+Piping requests in (`printf '...' | pobear mcp`) usually prints nothing: stdin
+closes as soon as the input is written, which ends the session and drops any
+request still in flight. A client keeps stdin open for the whole session.
+
+---
+
 ## `pobear auth <provider>`
 
 No flags. Prompts for a secret on stderr. When stdin is a real terminal, the
@@ -1167,6 +1314,11 @@ without parsing prose. Each rule below is a contract, not a convention.
 The installed binary carries this same contract: `pobear docs` prints it, and
 `pobear docs --json` emits it as a parseable document. An agent with only the
 binary and no access to this repository should start there.
+
+**Speak MCP if the agent can.** An MCP client gets `scrape` and `crawl` as
+tools from `pobear mcp`, with results as structured tool output instead of
+NDJSON and exit codes — see [`pobear mcp`](#pobear-mcp). The rest of this section
+is the contract for running pobear as a subprocess.
 
 **Discover a provider's fields from the schema, never from `--help`.**
 `--help` is free text for a human skimming; its wording and layout can change.

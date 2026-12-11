@@ -82,6 +82,8 @@
         flags.go                   // cliError + cobra plumbing (runCobraCommand, requireExactlyOne), commonFlags struct + registerCommonFlags — shared by every subcommand above
         provider_help.go            // --provider <name> --help's live manifest listing, --opt/--template resolution against providerator, and the unset-option warnings
         spec.go                     // flags -> jobgen.Input -> job spec, print-spec/print-spec-verbose, and the run/execAndSummarize glue every subcommand calls into
+        jobinput.go                 // JobParams (the scrape/crawl settings, free of cobra) and buildJobInput: params -> jobgen.Input — shared by the scrape/crawl subcommands and by mcpserver
+        jobs.go                     // Jobs: the exported API mcpserver calls — ScrapeSpec/CrawlSpec build a validated spec from JobParams, Collect runs it in-process through the JobRunner with the sink forced to a temp NDJSON file and reads the records back
         out.go                     // --out (file vs. directory mode) and --bare (envelope vs. bare-value output) — see CLI_REFERENCE.md
         // note: these are CLI *subcommands* (flag parsing only) — distinct from services/core/internal/job/workers' scrape.go/crawl.go, which are the actual fetch/stage/sink workers. Same names, different layer.
         // each subcommand builds its own standalone *cobra.Command (not a shared command tree) purely for its flag parsing, Args validation, and auto-generated --help; service.go's own top-level dispatch (bare invocation, unknown-command, --help listing) is unchanged and doesn't go through cobra at all. A missing required positional argument prints that command's full help (flags.go's requireExactlyOne), and `--provider <name> --help` appends that provider's live-loaded option schema (provider_help.go's wireProviderHelp) — see CLI_REFERENCE.md.
@@ -92,6 +94,13 @@
         provider-auth.go            // validates the provider name via providerator, then reads/writes its credential through pkg/credentials — what `pobear auth <provider>` and the wizard's inline "no credential" prompt call into
       /wizard
         tui.go                     // terminal-ui: `pobear wizard` (or bare `pobear`) full-screen reactive form; calls providerator for live field swapping, hands result to jobgen
+      /mcpserver                   // `pobear mcp` — an MCP server on stdin/stdout (modelcontextprotocol/go-sdk); its own package rather than part of /command since it isn't a cobra subcommand, and named so it doesn't clash with the SDK's `mcp` package
+        command.go                 // the `pobear mcp` entry point: rejects arguments, runs the server over stdin/stdout until the client closes stdin
+        server.go                  // NewServer: registers the scrape and crawl tools
+        fetch.go                   // FetchInput (the fetch inputs both tools share) -> command.JobParams, and Page (one page of a tool result) built from a Record or a failed jobresult.Item, with the maxChars cut
+        scrape.go                  // the `scrape` tool: one URL -> command.Jobs ScrapeSpec + Collect -> one Page
+        crawl.go                   // the `crawl` tool: one start URL -> CrawlSpec + Collect -> pages, sorted, plus counts
+        // note: these are MCP *tools* — distinct from /command's scrape.go/crawl.go (CLI subcommands) and core's workers of the same names. Same names, different layer. The core service mcpserver runs on writes to io.Discard, and Collect forces a file sink, so nothing but the protocol ever reaches stdout.
 
   /rpc                           // "RPC" container in the diagram — now drawn nested inside a larger "SDK" frame together with SDK bindings, with an explicit SDK bindings -> RPC arrow; still lives in the `pobear` binary (services/rpc), not in /sdk's per-language packages, since it's the hidden `pobear __rpc` subcommand SDKs spawn; a distinct adapter pair from the CLI's, not a re-use of it
     service.go                    // communicator: speaks the __rpc wire protocol (JSON over stdin/stdout) to whatever spawned this subprocess; implements pkg/plugin's caller interface

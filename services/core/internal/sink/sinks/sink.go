@@ -1,5 +1,7 @@
 package sinks
 
+import "github.com/Decodo/pobear/pkg/jobresult"
+
 type Item struct {
 	URL         string              `json:"url,omitempty" yaml:"url,omitempty"`
 	Query       string              `json:"query,omitempty" yaml:"query,omitempty"`
@@ -15,9 +17,4 @@ type Item struct {
 	Attempts    []Attempt           `json:"attempts,omitempty" yaml:"attempts,omitempty"`
 }
 
-type Attempt struct {
-	Tier   string `json:"tier" yaml:"tier"`
-	Status int    `json:"status,omitempty" yaml:"status,omitempty"`
-	Reason string `json:"reason,omitempty" yaml:"reason,omitempty"`
-	Ms     int64  `json:"ms" yaml:"ms"`
-}
+type Attempt = jobresult.Attempt

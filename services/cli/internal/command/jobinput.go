@@ -1,0 +1,73 @@
+package command
+
+import (
+	"github.com/Decodo/pobear/services/cli/internal/jobgen"
+	"github.com/Decodo/pobear/services/cli/internal/providerator"
+)
+
+type JobParams struct {
+	Proxy               string
+	Provider            string
+	Template            string
+	Profile             string
+	ProfileSet          bool
+	Render              bool
+	Geo                 string
+	Opts                []string
+	Timeout             string
+	Extract             string
+	CSS                 []string
+	Headers             []string
+	Ladder              bool
+	Expect              string
+	ExpectSet           bool
+	Concurrency         int
+	Retries             int
+	RPS                 int
+	MaxProviderRequests int
+	KeepBody            bool
+}
+
+func buildJobInput(p JobParams, providers *providerator.Providerator, credentialsPath string, source itemSource, requireCredential bool) (jobgen.Input, []string, *cliError) {
+	stages, cerr := buildStages(p.Extract, p.CSS)
+	if cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+
+	fetchUse, cerr := resolveFetchUse(p)
+	if cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+
+	opts := mergeOptions(p.Render, p.Geo, p.Opts)
+	var fetchOptions map[string]any
+	var warnings []string
+	if p.Provider != "" {
+		fetchOptions, warnings, cerr = resolveProviderOptions(providers, credentialsPath, p.Provider, p.Template, source, opts, requireCredential)
+		if cerr != nil {
+			return jobgen.Input{}, nil, cerr
+		}
+	} else {
+		fetchOptions = stringMapToAny(opts)
+	}
+
+	profile, cerr := resolveProfile(p, fetchUse)
+	if cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+	if cerr := validateExpect(p); cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+
+	headers, cerr := buildHeaders(p.Headers)
+	if cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+
+	return jobgen.Input{
+		FetchUse: fetchUse, Ladder: p.Ladder, Proxy: p.Proxy, Provider: p.Provider, Template: p.Template,
+		Profile: profile, Options: fetchOptions, Timeout: p.Timeout, Headers: headers, Expect: p.Expect, Stages: stages,
+		Concurrency: &p.Concurrency, RPS: &p.RPS, Retries: &p.Retries, MaxProviderRequests: &p.MaxProviderRequests,
+		SinkBody: p.KeepBody,
+	}, warnings, nil
+}

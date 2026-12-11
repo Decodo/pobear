@@ -27,6 +27,13 @@ func isDirOut(outPath string) bool {
 	return err == nil && info.IsDir()
 }
 
+func sinkTarget(outPath string) (use, path string) {
+	if outPath != "" && !isDirOut(outPath) {
+		return "ndjson", outPath
+	}
+	return "stdout", ""
+}
+
 type rawItem struct {
 	URL    string         `json:"url"`
 	Query  string         `json:"query"`
