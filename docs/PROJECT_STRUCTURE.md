@@ -113,6 +113,17 @@
 /providers                       // provider manifests (YAML) embedded into the binary via go:embed; extra manifests are loaded from $POBEAR_PROVIDERS_DIR, default ~/.pobear/providers — see PROVIDER_REFERENCE.md §13
   internal/decodogen/              // generates decodo.yaml from Decodo's published target schema (the IR sdk-go is generated from): `go generate ./providers` — see PROVIDER_REFERENCE.md §13
 
+/.claude-plugin
+  marketplace.json                // makes this repository a Claude Code plugin marketplace (`pobear`) with one plugin, `pobear` (`source: "./plugins/pobear"`); install with `/plugin install pobear@pobear`
+
+/plugins
+  /pobear                          // the Claude Code plugin. Its own folder rather than the repository root because the claude.ai directory reads and scans only the plugin folder, and holds every version of a plugin with more than 512 files for a person to review
+    README.md                      // the plugin's README: the directory shows it as the listing description, so it states everything the skill runs, sends and fetches
+    /.claude-plugin
+      plugin.json                  // the plugin's manifest. No `version` field: Claude Code uses the commit SHA, which suits releases that commit nothing back (RELEASING.md)
+    /skills/pobear
+      SKILL.md                     // the pobear agent skill: when an agent should use pobear, setup, and recipes. Points to `pobear docs --json` for the contract instead of repeating it, so only the recipes can go stale: change them with the flags and templates they use
+
 /sdk                              // "SDK bindings" in the diagram — per-language client libraries, calling into services/rpc's communicator
   /python                          // e.g. spawns `pobear __rpc` and talks to it over the wire protocol
   /js                               // same pattern as /python, different language — see "Open items" below

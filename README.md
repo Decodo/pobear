@@ -173,6 +173,29 @@ Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot
 
 ## Automate web scraping with AI agents
 
+### Install the pobear agent skill
+
+The skill teaches a coding agent when to reach for pobear instead of `curl` or a paid scraping API, and gives it ready-made recipes: a page as Markdown, a scoped crawl, falling back to Decodo when blocked, and finding a page by name.
+
+In Claude Code, install it as a plugin from this repository:
+
+```sh
+/plugin marketplace add Decodo/pobear
+/plugin install pobear@pobear
+```
+
+From a shell or a script, run `claude plugin marketplace add Decodo/pobear` and then `claude plugin install pobear@pobear`. On Claude Code 2.1.275 or later, `/plugin install pobear --marketplace Decodo/pobear` does both in one step.
+
+To install it by hand, copy the skill into your agent's skills directory. For Claude Code:
+
+```sh
+mkdir -p ~/.claude/skills/pobear
+curl -fsSL https://raw.githubusercontent.com/Decodo/pobear/main/plugins/pobear/skills/pobear/SKILL.md \
+  -o ~/.claude/skills/pobear/SKILL.md
+```
+
+Use `.claude/skills/pobear/` instead to add it to one project only. The skill is one `SKILL.md` file in the [Agent Skills](https://agentskills.io) format, so other agents that read skills can use the same file.
+
 ### Use pobear as an MCP server
 
 Add pobear to Claude Code, or any other MCP client, and your agent gets `scrape` and `crawl` as tools:
@@ -185,7 +208,7 @@ Each tool returns pages as Markdown, with the HTTP status and the fetching metho
 
 ### Run pobear as a subprocess
 
-For an agent or script without MCP support, run pobear as a subprocess. The binary exposes its commands, output contract, and exit codes as machine-readable documentation:
+For an agent or script without MCP support, run pobear as a subprocess. The binary exposes its commands, output contract, exit codes, and recipes for common tasks as machine-readable documentation:
 
 ```sh
 pobear docs --json
@@ -271,7 +294,7 @@ Only when escalation is enabled. For CLI commands, add `--ladder` with your prox
 
 ### Can I use pobear with an AI agent?
 
-Yes. An agent that supports MCP can add pobear as a server with `pobear mcp` and call its `scrape` and `crawl` tools. Other agents can invoke the CLI as a subprocess, discover its contract with `pobear docs --json`, and process structured output and exit codes. See [agent automation](#automate-web-scraping-with-ai-agents) for examples.
+Yes. Install the [pobear agent skill](#install-the-pobear-agent-skill) so the agent knows when to use pobear and how. An agent that supports MCP can add pobear as a server with `pobear mcp` and call its `scrape` and `crawl` tools. Other agents can invoke the CLI as a subprocess, discover its contract and recipes with `pobear docs --json`, and process structured output and exit codes. See [agent automation](#automate-web-scraping-with-ai-agents) for examples.
 
 ## Documentation
 

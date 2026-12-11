@@ -43,6 +43,10 @@ func TestDocsJSONIsParseableAndCarriesTheContract(t *testing.T) {
 		Contracts []struct {
 			ID string `json:"id"`
 		} `json:"contracts"`
+		Recipes []struct {
+			ID    string   `json:"id"`
+			Steps []string `json:"steps"`
+		} `json:"recipes"`
 	}
 	if err := json.Unmarshal([]byte(stdout), &payload); err != nil {
 		t.Fatalf("output is not valid JSON: %v", err)
@@ -72,6 +76,18 @@ func TestDocsJSONIsParseableAndCarriesTheContract(t *testing.T) {
 	if !reflect.DeepEqual(gotContracts, wantContracts) {
 		t.Errorf("contract ids = %v, want %v", gotContracts, wantContracts)
 	}
+
+	wantRecipes := []string{"find-by-name"}
+	gotRecipes := make([]string, 0, len(payload.Recipes))
+	for _, r := range payload.Recipes {
+		gotRecipes = append(gotRecipes, r.ID)
+		if len(r.Steps) == 0 {
+			t.Errorf("recipe %q has no steps", r.ID)
+		}
+	}
+	if !reflect.DeepEqual(gotRecipes, wantRecipes) {
+		t.Errorf("recipe ids = %v, want %v", gotRecipes, wantRecipes)
+	}
 }
 
 func TestDocsItemFieldsAreTheDocumentedSet(t *testing.T) {
@@ -98,7 +114,7 @@ func TestDocsHumanOutputMentionsEachSection(t *testing.T) {
 	if code != exitcode.Success {
 		t.Fatalf("exit code = %d, want %d", code, exitcode.Success)
 	}
-	for _, want := range []string{"Commands:", "Output:", "Exit codes:", "Contracts:", "--json"} {
+	for _, want := range []string{"Commands:", "Output:", "Exit codes:", "Contracts:", "Recipes:", "--json"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("human output is missing %q", want)
 		}

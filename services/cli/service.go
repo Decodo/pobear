@@ -67,4 +67,6 @@ func printHelp(stdout io.Writer, commands map[string]command.Command) {
 		}
 		fmt.Fprintf(stdout, "  %s\n", name)
 	}
+	fmt.Fprintln(stdout)
+	fmt.Fprintln(stdout, "Scripts and agents: run `pobear docs --json` for the output contract, exit codes and recipes.")
 }

@@ -779,9 +779,9 @@ $ echo $?
 
 Prints the contract for driving pobear from a script or agent: the command list,
 what goes to stdout versus stderr, the fields on an emitted item, the exit codes,
-and the named contracts below. It exists because pobear ships as a single binary
-— an agent that installed it has no repository, so anything documented only in
-`/docs` never reaches it.
+the named contracts below, and recipes for common tasks. It exists because
+pobear ships as a single binary — an agent that installed it has no repository,
+so anything documented only in `/docs` never reaches it.
 
 ```
 $ pobear docs --json
@@ -794,7 +794,8 @@ $ pobear docs --json
     "stderr": "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL or query (a query in double quotes)",
     "itemFields": ["url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"]
   },
-  "contracts": [{"id": "provider-schema", "summary": "..."}, ...]
+  "contracts": [{"id": "provider-schema", "summary": "..."}, ...],
+  "recipes": [{"id": "find-by-name", "summary": "...", "steps": ["url=$(pobear scrape ...)", "pobear scrape \"$url\" ..."]}]
 }
 ```
 
@@ -802,6 +803,16 @@ Each contract carries a stable `id` — `provider-schema`, `spec-round-trip`,
 `bare-output`, `item-subject`, `item-body`, `empty-extraction`, `soft-block`, `block-reason`. The `summary` wording may be
 edited; an `id` is the handle a caller keys off, so renaming one is a breaking
 change to the contract rather than a rewording.
+
+A recipe is a task written out as shell lines to run in order (`steps`), with
+the same `id` rule. `find-by-name` finds a page whose URL the caller doesn't
+know: it searches Google through the `decodo` provider's `google_search`
+template with `--opt parse=true`, takes the first organic result's URL with
+`jq` (the parsed result arrives as a JSON string in `body`, hence `fromjson`),
+then scrapes that URL with `--ladder`, so the provider is only used if a
+direct fetch is blocked. With no organic result, `jq -e` and `// empty` make
+the first step exit non-zero with an empty `$url`, rather than passing the
+string `null` on to the second step.
 
 `exitCodes` is generated from the same constants the CLI exits with, and
 `itemFields` is pinned on both sides by tests, so neither can drift from the
@@ -1321,7 +1332,10 @@ without parsing prose. Each rule below is a contract, not a convention.
 
 The installed binary carries this same contract: `pobear docs` prints it, and
 `pobear docs --json` emits it as a parseable document. An agent with only the
-binary and no access to this repository should start there.
+binary and no access to this repository should start there; the last line of
+`pobear --help` points to it. The pobear agent skill (`plugins/pobear/skills/pobear/SKILL.md`,
+installed as a Claude Code plugin or by hand, see the README) tells an agent
+when to use pobear at all, and points it here.
 
 **Speak MCP if the agent can.** An MCP client gets `scrape` and `crawl` as
 tools from `pobear mcp`, with results as structured tool output instead of

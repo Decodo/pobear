@@ -1,0 +1,13 @@
+{
+  "name": "pobear",
+  "displayName": "pobear",
+  "description": "Teaches your agent when and how to use pobear, the open-source web scraping CLI and MCP server: pages as clean Markdown or CSS-extracted fields, scoped crawls, block reasons, and fallback to the Decodo scraping API only when a direct fetch is blocked.",
+  "author": {
+    "name": "Decodo",
+    "url": "https://decodo.com"
+  },
+  "homepage": "https://help.decodo.com/docs/pobear",
+  "repository": "https://github.com/Decodo/pobear",
+  "license": "MIT",
+  "keywords": ["web-scraping", "scraping", "crawler", "markdown", "cli", "mcp", "decodo", "pobear"]
+}
