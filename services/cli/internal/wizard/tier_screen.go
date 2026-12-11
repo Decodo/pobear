@@ -1,6 +1,7 @@
 package wizard
 
 import (
+	"maps"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -9,7 +10,8 @@ import (
 )
 
 const (
-	tierScreenBackHint = "esc: back"
+	tierScreenBackHint   = "enter: save   esc: cancel"
+	tierScreenFooterHint = "↑/↓ move   ←/→ change   enter save   esc cancel"
 )
 
 func tierScreenTitle(tier string) string {
@@ -36,7 +38,8 @@ func tierScreenFields(tier string, fc fetchConfig, manifests []*provider.Manifes
 
 type tierScreen struct {
 	tier      string
-	fc        *fetchConfig
+	target    *fetchConfig
+	draft     fetchConfig
 	manifests []*provider.Manifest
 	onDone    func()
 
@@ -46,7 +49,9 @@ type tierScreen struct {
 }
 
 func newTierScreen(tier string, fc *fetchConfig, manifests []*provider.Manifest, onDone func()) *tierScreen {
-	s := &tierScreen{tier: tier, fc: fc, manifests: manifests, onDone: onDone}
+	draft := *fc
+	draft.providerOptions = maps.Clone(fc.providerOptions)
+	s := &tierScreen{tier: tier, target: fc, draft: draft, manifests: manifests, onDone: onDone}
 	s.rebuild()
 	return s
 }
@@ -57,7 +62,7 @@ func (s *tierScreen) rebuild() {
 		focusedName = s.fields[s.cursor].name
 	}
 
-	s.fields = tierScreenFields(s.tier, *s.fc, s.manifests)
+	s.fields = tierScreenFields(s.tier, s.draft, s.manifests)
 
 	newCursor := 0
 	for i, fld := range s.fields {
@@ -80,27 +85,27 @@ func (s *tierScreen) refocus() {
 	}
 }
 
-func (s *tierScreen) syncToConfig() {
+func (s *tierScreen) syncToDraft() {
 	if s.tier == "local" {
-		s.fc.localConfigured = true
+		s.draft.localConfigured = true
 	}
-	skipOptions := s.tier == "provider" && syncProviderOrTemplateChanged(s.fields, s.fc)
+	skipOptions := s.tier == "provider" && syncProviderOrTemplateChanged(s.fields, &s.draft)
 
 	for _, fld := range s.fields {
 		switch {
 		case fld.name == "profile":
-			s.fc.profile = fld.value()
+			s.draft.profile = fld.value()
 		case fld.name == "proxyURL":
-			s.fc.proxyURL = fld.value()
+			s.draft.proxyURL = fld.value()
 		case fld.name == "provider" || fld.name == "template":
 		case strings.HasPrefix(fld.name, "opt."):
 			if skipOptions {
 				continue
 			}
-			if s.fc.providerOptions == nil {
-				s.fc.providerOptions = map[string]string{}
+			if s.draft.providerOptions == nil {
+				s.draft.providerOptions = map[string]string{}
 			}
-			s.fc.providerOptions[strings.TrimPrefix(fld.name, "opt.")] = fld.value()
+			s.draft.providerOptions[strings.TrimPrefix(fld.name, "opt.")] = fld.value()
 		}
 	}
 }
@@ -115,9 +120,12 @@ func (s *tierScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tea.KeyMsg:
 		switch msg.String() {
-		case "esc":
-			s.syncToConfig()
+		case "enter":
+			s.syncToDraft()
+			*s.target = s.draft
 			s.onDone()
+			return s, popScreen()
+		case "esc":
 			return s, popScreen()
 		case "up", "down":
 			if s.cursor < len(s.fields) && s.fields[s.cursor].capturesVerticalNav(msg.String()) {
@@ -125,12 +133,12 @@ func (s *tierScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				updated, changed := current.update(msg)
 				s.fields[s.cursor] = updated
 				if changed && current.isStructural() {
-					s.syncToConfig()
+					s.syncToDraft()
 					s.rebuild()
 				}
 				return s, nil
 			}
-			s.syncToConfig()
+			s.syncToDraft()
 			if msg.String() == "up" {
 				s.cursor = (s.cursor - 1 + len(s.fields)) % len(s.fields)
 			} else {
@@ -139,7 +147,7 @@ func (s *tierScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			s.refocus()
 			return s, nil
 		case "tab":
-			s.syncToConfig()
+			s.syncToDraft()
 			s.cursor = (s.cursor + 1) % len(s.fields)
 			s.refocus()
 			return s, nil
@@ -150,7 +158,7 @@ func (s *tierScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			updated, changed := current.update(msg)
 			s.fields[s.cursor] = updated
 			if changed && current.isStructural() {
-				s.syncToConfig()
+				s.syncToDraft()
 				s.rebuild()
 			}
 		}
@@ -160,5 +168,5 @@ func (s *tierScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (s *tierScreen) View() string {
-	return renderForm(s.width, s.height, tierScreenTitle(s.tier), s.fields, s.cursor, "", tierScreenBackHint)
+	return renderForm(s.width, s.height, tierScreenTitle(s.tier), s.fields, s.cursor, "", tierScreenBackHint, tierScreenFooterHint)
 }
