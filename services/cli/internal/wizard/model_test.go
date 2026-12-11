@@ -111,17 +111,17 @@ func TestUpdateEnterOnManageProvidersPushesScreen(t *testing.T) {
 	}
 }
 
-func TestUpdateEnterOnQuitDoesNothingYet(t *testing.T) {
+func TestUpdateEnterOnQuitReturnsQuitCommand(t *testing.T) {
 	m := newModel(nil, context.Background(), "", "")
 	m.cursor = 3
 
-	updated, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
-	got := updated.(model)
-	if got.cursor != 3 {
-		t.Fatalf("expected enter to leave the cursor untouched, got %d", got.cursor)
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if cmd == nil {
+		t.Fatal("expected enter on \"Quit\" to return a quit command, got nil")
 	}
-	if cmd != nil {
-		t.Fatalf("expected enter on \"Quit\" to do nothing (only the 'q' key quits), got a command %v", cmd)
+	msg := cmd()
+	if _, ok := msg.(tea.QuitMsg); !ok {
+		t.Fatalf("expected a tea.QuitMsg, got %T", msg)
 	}
 }
 

@@ -80,6 +80,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, pushScreen(form)
 			case "Manage providers":
 				return m, pushScreen(newProvidersScreen(m.providersDir, m.credentialsPath))
+			case "Quit":
+				return m, tea.Quit
 			}
 		}
 		return m, nil
