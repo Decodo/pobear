@@ -13,11 +13,22 @@ const (
 )
 
 type Item struct {
-	URL     string
-	Query   string
-	Outcome Outcome
-	Kind    fault.Kind
-	Err     string
+	URL      string
+	Query    string
+	Outcome  Outcome
+	Kind     fault.Kind
+	Err      string
+	Tier     string
+	Status   int
+	Reason   string
+	Attempts []Attempt
+}
+
+type Attempt struct {
+	Tier   string `json:"tier" yaml:"tier"`
+	Status int    `json:"status,omitempty" yaml:"status,omitempty"`
+	Reason string `json:"reason,omitempty" yaml:"reason,omitempty"`
+	Ms     int64  `json:"ms" yaml:"ms"`
 }
 
 type Result struct {

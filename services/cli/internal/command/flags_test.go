@@ -19,8 +19,8 @@ func TestResolveFetchUseLadderAlwaysStartsAtLocal(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := &commonFlags{proxy: tt.proxy, provider: tt.provider, ladder: true}
-			got, err := resolveFetchUse(f)
+			p := JobParams{Proxy: tt.proxy, Provider: tt.provider, Ladder: true}
+			got, err := resolveFetchUse(p)
 			if err != nil {
 				t.Fatalf("resolveFetchUse: %v", err)
 			}
@@ -44,8 +44,8 @@ func TestResolveFetchUseWithoutLadderIsUnchanged(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := &commonFlags{proxy: tt.proxy, provider: tt.provider}
-			got, err := resolveFetchUse(f)
+			p := JobParams{Proxy: tt.proxy, Provider: tt.provider}
+			got, err := resolveFetchUse(p)
 			if err != nil {
 				t.Fatalf("resolveFetchUse: %v", err)
 			}
@@ -57,8 +57,8 @@ func TestResolveFetchUseWithoutLadderIsUnchanged(t *testing.T) {
 }
 
 func TestResolveFetchUseBothWithoutLadderErrors(t *testing.T) {
-	f := &commonFlags{proxy: "http://p.test", provider: "acme"}
-	_, err := resolveFetchUse(f)
+	p := JobParams{Proxy: "http://p.test", Provider: "acme"}
+	_, err := resolveFetchUse(p)
 	if err == nil {
 		t.Fatal("expected an error when both --proxy and --provider are set without --ladder")
 	}

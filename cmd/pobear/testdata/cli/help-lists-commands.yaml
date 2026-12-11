@@ -9,6 +9,7 @@ stdout: |
       auth       Save a credential for a provider
       crawl      Crawl a site starting from one URL
       docs       Print the contract for driving pobear from a script or agent
+      mcp        Run an MCP server on stdio, for AI agents
       providers  List installed provider manifests, or describe one
       run        Run a job spec file
       scrape     Scrape a single URL, or every URL listed in a file

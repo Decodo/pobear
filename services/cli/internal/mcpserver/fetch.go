@@ -1,0 +1,113 @@
+package mcpserver
+
+import (
+	"cmp"
+	"maps"
+	"slices"
+
+	"github.com/Decodo/pobear/pkg/jobresult"
+	"github.com/Decodo/pobear/services/cli/internal/command"
+)
+
+const defaultExtract = "markdown-only-main"
+
+type FetchInput struct {
+	Extract  string            `json:"extract,omitempty" jsonschema:"what to return: markdown-only-main (default), markdown (whole page) or raw (the response body)"`
+	CSS      map[string]string `json:"css,omitempty" jsonschema:"extra fields to extract, as name to CSS selector; append @attr to take an attribute instead of the text"`
+	Ladder   bool              `json:"ladder,omitempty" jsonschema:"escalate through the configured tiers (local, proxy, provider) on a block, rate limit or timeout"`
+	Proxy    string            `json:"proxy,omitempty" jsonschema:"proxy URL to fetch through"`
+	Provider string            `json:"provider,omitempty" jsonschema:"name of an installed scraping provider to fetch through"`
+	Template string            `json:"template,omitempty" jsonschema:"provider template to use"`
+	Render   bool              `json:"render,omitempty" jsonschema:"ask the provider to render JavaScript"`
+	Geo      string            `json:"geo,omitempty" jsonschema:"ask the provider for this geo location"`
+	Options  map[string]string `json:"options,omitempty" jsonschema:"extra fetch options, passed to the provider"`
+	Headers  map[string]string `json:"headers,omitempty" jsonschema:"extra request headers"`
+	Expect   string            `json:"expect,omitempty" jsonschema:"CSS selector the page must match; otherwise it counts as blocked"`
+	Timeout  string            `json:"timeout,omitempty" jsonschema:"per-request timeout, e.g. 30s (default 30s)"`
+}
+
+func (in FetchInput) params(p command.JobParams) command.JobParams {
+	p.Extract = cmp.Or(in.Extract, defaultExtract)
+	p.CSS = pairs(in.CSS, "=")
+	p.Ladder, p.Proxy, p.Provider, p.Template = in.Ladder, in.Proxy, in.Provider, in.Template
+	p.Render, p.Geo, p.Opts = in.Render, in.Geo, pairs(in.Options, "=")
+	p.Headers = pairs(in.Headers, ": ")
+	p.Expect, p.ExpectSet = in.Expect, in.Expect != ""
+	p.Timeout = cmp.Or(in.Timeout, p.Timeout)
+	return p
+}
+
+func pairs(m map[string]string, sep string) []string {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(m))
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		out = append(out, k+sep+m[k])
+	}
+	return out
+}
+
+type Page struct {
+	URL         string              `json:"url"`
+	FinalURL    string              `json:"finalUrl,omitempty"`
+	ParentURL   string              `json:"parentUrl,omitempty"`
+	Depth       int                 `json:"depth,omitempty"`
+	OK          bool                `json:"ok"`
+	Status      int                 `json:"status,omitempty"`
+	Tier        string              `json:"tier,omitempty"`
+	BlockReason string              `json:"blockReason,omitempty"`
+	Attempts    []jobresult.Attempt `json:"attempts,omitempty"`
+	Markdown    string              `json:"markdown,omitempty"`
+	Body        string              `json:"body,omitempty"`
+	Truncated   bool                `json:"truncated,omitempty"`
+	Data        map[string]any      `json:"data,omitempty"`
+	Error       string              `json:"error,omitempty"`
+	Kind        string              `json:"kind,omitempty"`
+}
+
+func recordPage(r command.Record, extract string, maxChars int) Page {
+	p := Page{
+		URL: r.URL, FinalURL: r.FinalURL, ParentURL: r.ParentURL, Depth: r.Depth, OK: true, Status: r.Status,
+		Tier: r.Tier, BlockReason: r.BlockReason, Attempts: r.Attempts, Body: r.Body,
+	}
+	data := r.Data
+	switch extract {
+	case "markdown", "markdown-only-main":
+		p.Markdown, _ = data[extract].(string)
+		delete(data, extract)
+	case "raw":
+		p.Body, _ = data[extract].(string)
+		delete(data, extract)
+	}
+	if len(data) > 0 {
+		p.Data = data
+	}
+
+	var cutMarkdown, cutBody bool
+	p.Markdown, cutMarkdown = truncate(p.Markdown, maxChars)
+	p.Body, cutBody = truncate(p.Body, maxChars)
+	p.Truncated = cutMarkdown || cutBody
+	return p
+}
+
+func failedPage(item jobresult.Item) Page {
+	return Page{
+		URL: item.URL, Status: item.Status, Tier: item.Tier, BlockReason: item.Reason,
+		Attempts: item.Attempts, Error: item.Err, Kind: string(item.Kind),
+	}
+}
+
+func truncate(s string, maxChars int) (string, bool) {
+	if len(s) <= maxChars {
+		return s, false
+	}
+	n := 0
+	for i := range s {
+		if n == maxChars {
+			return s[:i], true
+		}
+		n++
+	}
+	return s, false
+}

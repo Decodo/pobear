@@ -467,6 +467,54 @@ func TestScrapeFailureCarriesReason(t *testing.T) {
 	}
 }
 
+func TestScrapeFailureCarriesFetchDetails(t *testing.T) {
+	fetcher := &fakeFetcher{
+		result: &tiers.Result{
+			Status: 403,
+			Tier:   "proxy",
+			Reason: "cf-challenge",
+			Attempts: []tiers.Attempt{
+				{Tier: "local", Status: 403, Reason: "cf-challenge", Kind: fault.Blocked, Duration: 120 * time.Millisecond},
+				{Tier: "proxy", Status: 403, Reason: "cf-challenge", Kind: fault.Blocked, Duration: 80 * time.Millisecond},
+			},
+		},
+		fault: fault.Blocked,
+		err:   errors.New("tiers: http status 403"),
+	}
+	s := workers.NewScrape(fetcher, &fakeStager{}, &fakeSinker{}, &fakeLinkExtractor{})
+
+	_, _, _, err := s.Run(context.Background(), &jobspec.Spec{}, "https://a.test", "", 0, nil)
+
+	fe, ok := errors.AsType[*workers.FetchError](err)
+	if !ok {
+		t.Fatalf("err = %v, want a *workers.FetchError", err)
+	}
+	if fe.Tier != "proxy" || fe.Status != 403 || fe.Reason != "cf-challenge" {
+		t.Errorf("FetchError = {Tier: %q, Status: %d, Reason: %q}, want {proxy, 403, cf-challenge}", fe.Tier, fe.Status, fe.Reason)
+	}
+	wantAttempts := []sinks.Attempt{
+		{Tier: "local", Status: 403, Reason: "cf-challenge", Ms: 120},
+		{Tier: "proxy", Status: 403, Reason: "cf-challenge", Ms: 80},
+	}
+	if !slices.Equal(fe.Attempts, wantAttempts) {
+		t.Errorf("Attempts = %+v, want %+v", fe.Attempts, wantAttempts)
+	}
+}
+
+func TestScrapeFailureWithoutAFetchResultIsNotAFetchError(t *testing.T) {
+	fetcher := &fakeFetcher{err: context.Canceled}
+	s := workers.NewScrape(fetcher, &fakeStager{}, &fakeSinker{}, &fakeLinkExtractor{})
+
+	_, _, _, err := s.Run(context.Background(), &jobspec.Spec{}, "https://a.test", "", 0, nil)
+
+	if _, ok := errors.AsType[*workers.FetchError](err); ok {
+		t.Errorf("err = %v, want no *workers.FetchError when the fetcher returned no result", err)
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want context.Canceled", err)
+	}
+}
+
 func TestScrapeQueryItemCarriesQueryNotURL(t *testing.T) {
 	fetcher := &fakeFetcher{result: &tiers.Result{Status: 200, Body: []byte("<p>results</p>"), Tier: "provider"}}
 	sinker := &fakeSinker{}

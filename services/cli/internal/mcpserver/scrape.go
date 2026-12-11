@@ -1,0 +1,70 @@
+package mcpserver
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Decodo/pobear/pkg/jobresult"
+	"github.com/Decodo/pobear/pkg/utils"
+	"github.com/Decodo/pobear/services/cli/internal/command"
+)
+
+const defaultScrapeMaxChars = 40000
+
+var scrapeTool = &mcp.Tool{
+	Name: "scrape",
+	Description: "Fetch one web page and return its content as markdown (main content only by default). " +
+		"The result reports the HTTP status and the fetch tier that served the page (local, proxy or provider). " +
+		"A blocked or failed page comes back with ok=false, the tier that was tried, the block reason and the error. " +
+		"Set ladder to escalate local, then proxy, then provider when a page is blocked.",
+}
+
+type ScrapeInput struct {
+	URL string `json:"url" jsonschema:"absolute http or https URL of the page"`
+	FetchInput
+	MaxChars int `json:"maxChars,omitempty" jsonschema:"cut the markdown or body after this many characters and mark the page truncated (default 40000)"`
+}
+
+type ScrapeOutput struct {
+	Page
+	Warnings []string `json:"warnings,omitempty"`
+}
+
+func scrapeHandler(jobs *command.Jobs) mcp.ToolHandlerFor[ScrapeInput, ScrapeOutput] {
+	return func(ctx context.Context, _ *mcp.CallToolRequest, in ScrapeInput) (*mcp.CallToolResult, ScrapeOutput, error) {
+		if !utils.IsAbsoluteHTTPURL(in.URL) {
+			return nil, ScrapeOutput{}, fmt.Errorf("url must be an absolute http or https URL, got %q", in.URL)
+		}
+		params := in.params(command.DefaultScrapeParams())
+		spec, warnings, err := jobs.ScrapeSpec(params, []string{in.URL}, nil)
+		if err != nil {
+			return nil, ScrapeOutput{}, err
+		}
+		records, result, err := jobs.Collect(ctx, spec)
+		if err != nil {
+			return nil, ScrapeOutput{}, err
+		}
+		maxChars := cmp.Or(in.MaxChars, defaultScrapeMaxChars)
+		return nil, ScrapeOutput{Page: scrapedPage(in.URL, params.Extract, maxChars, records, result), Warnings: warnings}, nil
+	}
+}
+
+func scrapedPage(url, extract string, maxChars int, records []command.Record, result jobresult.Result) Page {
+	if len(records) > 0 {
+		return recordPage(records[0], extract, maxChars)
+	}
+	for _, item := range result.Items {
+		if item.Outcome == jobresult.Failed {
+			return failedPage(item)
+		}
+	}
+	msg := "no result for this URL"
+	if len(result.Errors) > 0 {
+		msg = strings.Join(result.Errors, "; ")
+	}
+	return Page{URL: url, Error: msg}
+}

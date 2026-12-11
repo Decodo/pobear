@@ -192,11 +192,11 @@ func resolveQueries(flagValues []string, file string) ([]string, *cliError) {
 	return append(queries, lines...), nil
 }
 
-func validateQueryFlags(f *commonFlags) *cliError {
-	if f.provider == "" {
+func validateQueryFlags(p JobParams) *cliError {
+	if p.Provider == "" {
 		return newCLIError(exitcode.UsageError, "--query needs --provider: queries go straight to a provider template")
 	}
-	if f.proxy != "" || f.ladder {
+	if p.Proxy != "" || p.Ladder {
 		return newCLIError(exitcode.UsageError, "--query can't be combined with --proxy or --ladder: queries only go to the provider")
 	}
 	return nil

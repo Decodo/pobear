@@ -117,7 +117,11 @@ func (c *Crawl) Run(ctx context.Context, spec *jobspec.Spec) (Result, error) {
 				errMsg = err.Error()
 				result.Errors = append(result.Errors, fault.FormatFailure(entry.url, kind, err))
 			}
-			result.Items = append(result.Items, jobresult.Item{URL: entry.url, Outcome: jobresult.Failed, Kind: kind, Err: errMsg})
+			item := jobresult.Item{URL: entry.url, Outcome: jobresult.Failed, Kind: kind, Err: errMsg}
+			if fe, ok := errors.AsType[*workers.FetchError](err); ok {
+				item.Tier, item.Status, item.Reason, item.Attempts = fe.Tier, fe.Status, fe.Reason, fe.Attempts
+			}
+			result.Items = append(result.Items, item)
 			mu.Unlock()
 			return
 		}

@@ -1,0 +1,164 @@
+package mcpserver_test
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/Decodo/pobear/pkg/fault"
+	"github.com/Decodo/pobear/pkg/jobresult"
+	"github.com/Decodo/pobear/pkg/jobspec"
+	"github.com/Decodo/pobear/services/cli/internal/mcpserver"
+)
+
+func crawlOutput(t *testing.T, res *mcp.CallToolResult) mcpserver.CrawlOutput {
+	t.Helper()
+	return structured[mcpserver.CrawlOutput](t, res)
+}
+
+func TestCrawlReturnsPagesInOrder(t *testing.T) {
+	runner := &fakeRunner{
+		lines: []string{
+			`{"url":"https://a.test/b","parentUrl":"https://a.test/","depth":1,"status":200,"tier":"local","data":{"markdown-only-main":"# B"}}`,
+			`{"url":"https://a.test/","depth":0,"status":200,"tier":"local","data":{"markdown-only-main":"# Home"}}`,
+			`{"url":"https://a.test/a","parentUrl":"https://a.test/","depth":1,"status":200,"tier":"local","data":{"markdown-only-main":"# A"}}`,
+		},
+		result: jobresult.Result{
+			Succeeded: 3, Failed: 1, Skipped: 4,
+			Items: []jobresult.Item{{
+				URL: "https://a.test/c", Outcome: jobresult.Failed, Kind: fault.Blocked, Err: "blocked: status-403",
+				Tier: "local", Status: 403, Reason: "status-403",
+			}},
+		},
+	}
+
+	out := crawlOutput(t, callTool(t, runner, "crawl", map[string]any{"url": "https://a.test/"}))
+
+	want := []mcpserver.Page{
+		{URL: "https://a.test/", OK: true, Status: 200, Tier: "local", Markdown: "# Home"},
+		{URL: "https://a.test/a", ParentURL: "https://a.test/", Depth: 1, OK: true, Status: 200, Tier: "local", Markdown: "# A"},
+		{URL: "https://a.test/b", ParentURL: "https://a.test/", Depth: 1, OK: true, Status: 200, Tier: "local", Markdown: "# B"},
+		{URL: "https://a.test/c", Status: 403, Tier: "local", BlockReason: "status-403", Error: "blocked: status-403", Kind: "blocked"},
+	}
+	if !slices.EqualFunc(out.Pages, want, pageEqual) {
+		t.Errorf("pages =\n%+v\nwant\n%+v", out.Pages, want)
+	}
+	if out.Succeeded != 3 || out.Failed != 1 || out.Skipped != 4 {
+		t.Errorf("counts = %d/%d/%d, want 3/1/4", out.Succeeded, out.Failed, out.Skipped)
+	}
+}
+
+func TestCrawlDefaults(t *testing.T) {
+	runner := &fakeRunner{}
+
+	crawlOutput(t, callTool(t, runner, "crawl", map[string]any{"url": "https://a.test/"}))
+
+	want := jobspec.CrawlSource{
+		Seeds: []string{"https://a.test/"}, Depth: 1, MaxPages: 10, MaxDuration: "2m",
+		Scope: "same-host", Robots: "respect",
+	}
+	if got := runner.spec.Source.Crawl; got == nil || !crawlSourceEqual(*got, want) {
+		t.Errorf("crawl source = %+v, want %+v", got, want)
+	}
+	if got := runner.spec.Stages; len(got) != 1 || got[0].Use != "markdown-only-main" {
+		t.Errorf("stages = %+v, want markdown-only-main by default", got)
+	}
+	if runner.spec.Limits.RPS != 16 {
+		t.Errorf("rps = %d, want the crawl default 16", runner.spec.Limits.RPS)
+	}
+}
+
+func TestCrawlBuildsSpecFromInput(t *testing.T) {
+	runner := &fakeRunner{}
+
+	crawlOutput(t, callTool(t, runner, "crawl", map[string]any{
+		"url":          "https://a.test/",
+		"depth":        3,
+		"maxPages":     50,
+		"maxDuration":  "30s",
+		"scope":        "same-domain",
+		"include":      []string{"/docs/*"},
+		"exclude":      []string{"/docs/old/*"},
+		"sitemap":      true,
+		"ignoreRobots": true,
+		"extract":      "markdown",
+		"timeout":      "5s",
+	}))
+
+	want := jobspec.CrawlSource{
+		Seeds: []string{"https://a.test/"}, Depth: 3, MaxPages: 50, MaxDuration: "30s", Scope: "same-domain",
+		Include: []string{"/docs/*"}, Exclude: []string{"/docs/old/*"}, Sitemap: true, Robots: "ignore",
+	}
+	if got := runner.spec.Source.Crawl; got == nil || !crawlSourceEqual(*got, want) {
+		t.Errorf("crawl source = %+v, want %+v", got, want)
+	}
+	if got := runner.spec.Stages; len(got) != 1 || got[0].Use != "markdown" {
+		t.Errorf("stages = %+v, want markdown", got)
+	}
+	if runner.spec.Fetch.Timeout != "5s" {
+		t.Errorf("fetch timeout = %q, want 5s", runner.spec.Fetch.Timeout)
+	}
+}
+
+func TestCrawlTruncatesEachPage(t *testing.T) {
+	runner := &fakeRunner{lines: []string{
+		`{"url":"https://a.test/","depth":0,"status":200,"tier":"local","data":{"markdown-only-main":"ąčęėį"}}`,
+		`{"url":"https://a.test/a","depth":1,"status":200,"tier":"local","data":{"markdown-only-main":"ok"}}`,
+	}}
+
+	out := crawlOutput(t, callTool(t, runner, "crawl", map[string]any{"url": "https://a.test/", "maxChars": 4}))
+
+	if len(out.Pages) != 2 {
+		t.Fatalf("pages = %+v, want 2", out.Pages)
+	}
+	if p := out.Pages[0]; p.Markdown != "ąčęė" || !p.Truncated {
+		t.Errorf("long page = %q, truncated = %v, want the first 4 characters, truncated", p.Markdown, p.Truncated)
+	}
+	if p := out.Pages[1]; p.Markdown != "ok" || p.Truncated {
+		t.Errorf("short page = %q, truncated = %v, want it whole", p.Markdown, p.Truncated)
+	}
+}
+
+func TestCrawlErrorsAreToolErrors(t *testing.T) {
+	tests := []struct {
+		name     string
+		args     map[string]any
+		wantText string
+	}{
+		{
+			name:     "relative url",
+			args:     map[string]any{"url": "/docs"},
+			wantText: `url must be an absolute http or https URL, got "/docs"`,
+		},
+		{
+			name:     "unknown scope",
+			args:     map[string]any{"url": "https://a.test/", "scope": "planet"},
+			wantText: "planet",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			runner := &fakeRunner{}
+
+			res := callTool(t, runner, "crawl", tt.args)
+
+			if !res.IsError {
+				t.Fatalf("IsError = false, want a tool error; content = %s", resultText(res))
+			}
+			if !strings.Contains(resultText(res), tt.wantText) {
+				t.Errorf("text = %q, want it to contain %q", resultText(res), tt.wantText)
+			}
+			if runner.calls != 0 {
+				t.Errorf("runner calls = %d, want 0", runner.calls)
+			}
+		})
+	}
+}
+
+func crawlSourceEqual(a, b jobspec.CrawlSource) bool {
+	return slices.Equal(a.Seeds, b.Seeds) && a.Depth == b.Depth && a.MaxPages == b.MaxPages &&
+		a.MaxDuration == b.MaxDuration && a.Scope == b.Scope && slices.Equal(a.Include, b.Include) &&
+		slices.Equal(a.Exclude, b.Exclude) && a.Sitemap == b.Sitemap && a.Robots == b.Robots
+}

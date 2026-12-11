@@ -315,3 +315,30 @@ func TestExecutorQueriesDispatchEachQueryAndQuoteFailures(t *testing.T) {
 		t.Errorf("Errors = %q, want %q", got.Errors, want)
 	}
 }
+
+func TestExecutorFailedItemCarriesFetchDetails(t *testing.T) {
+	attempts := []jobresult.Attempt{
+		{Tier: "local", Status: 403, Reason: "cf-challenge", Ms: 120},
+		{Tier: "proxy", Status: 403, Reason: "cf-challenge", Ms: 80},
+	}
+	fetchErr := &workers.FetchError{Tier: "proxy", Status: 403, Reason: "cf-challenge", Attempts: attempts, Err: errors.New("http status 403")}
+	scrape := &fakeScrapeWorker{results: map[string]fakeScrapeResult{"https://a.test": {kind: fault.Blocked, err: fetchErr}}}
+	e := job.NewExecutor(scrape, &fakeCrawlWorker{}, &fakeSinkCloser{})
+
+	spec := &jobspec.Spec{Source: jobspec.Source{URLs: []string{"https://a.test"}}}
+	got, err := e.Run(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+	if len(got.Items) != 1 {
+		t.Fatalf("Items = %+v, want exactly 1", got.Items)
+	}
+
+	item := got.Items[0]
+	if item.Tier != "proxy" || item.Status != 403 || item.Reason != "cf-challenge" {
+		t.Errorf("item = %+v, want Tier=proxy Status=403 Reason=cf-challenge", item)
+	}
+	if !slices.Equal(item.Attempts, attempts) {
+		t.Errorf("Attempts = %+v, want %+v", item.Attempts, attempts)
+	}
+}

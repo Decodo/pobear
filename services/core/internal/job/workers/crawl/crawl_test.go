@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -604,6 +605,37 @@ func TestCrawlPopulatesItemsForSuccessesFailuresAndSkips(t *testing.T) {
 	other, ok := byURL["https://other.test/page"]
 	if !ok || other.Outcome != jobresult.Skipped || other.Err == "" {
 		t.Fatalf("Items[https://other.test/page] = %+v, want Outcome=ItemSkipped with a non-empty reason", other)
+	}
+}
+
+func TestCrawlFailedItemCarriesFetchDetails(t *testing.T) {
+	attempts := []jobresult.Attempt{{Tier: "local", Status: 403, Reason: "cf-challenge", Ms: 120}}
+	fetchErr := &workers.FetchError{Tier: "local", Status: 403, Reason: "cf-challenge", Attempts: attempts, Err: errors.New("http status 403")}
+	scrape := &fakeScrapeWorker{
+		children: map[string][]string{"https://a.test": {"https://a.test/child"}},
+		fails:    map[string]fakeScrapeFailure{"https://a.test/child": {kind: fault.Blocked, err: fetchErr}},
+	}
+	c := crawl.NewCrawl(scrape, nil, nil)
+
+	spec := &jobspec.Spec{Source: jobspec.Source{Crawl: &jobspec.CrawlSource{
+		Seeds: []string{"https://a.test"}, Depth: 1, MaxPages: 100, Scope: "same-host", Robots: "ignore",
+	}}}
+	got, err := c.Run(context.Background(), spec)
+	if err != nil {
+		t.Fatalf("expected no error, got %v", err)
+	}
+
+	var child jobresult.Item
+	for _, item := range got.Items {
+		if item.URL == "https://a.test/child" {
+			child = item
+		}
+	}
+	if child.Tier != "local" || child.Status != 403 || child.Reason != "cf-challenge" {
+		t.Errorf("child = %+v, want Tier=local Status=403 Reason=cf-challenge", child)
+	}
+	if !slices.Equal(child.Attempts, attempts) {
+		t.Errorf("Attempts = %+v, want %+v", child.Attempts, attempts)
 	}
 }
 
