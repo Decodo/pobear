@@ -28,9 +28,19 @@ func TestToolErrorNamesInputsNotFlags(t *testing.T) {
 			want: `headers "accept" duplicates "Accept"; header names are case-insensitive`,
 		},
 		{
-			name: "a flag name inside a quoted value is rewritten too",
-			in:   `invalid --css "a--css"`,
-			want: `invalid css "acss"`,
+			name: "query template",
+			in:   `decodo template "amazon_search" takes a query: pass --query instead of a URL`,
+			want: `decodo template "amazon_search" takes a query; scrape only takes URLs`,
+		},
+		{
+			name: "a flag name inside a quoted value is kept",
+			in:   `acme has no option "a--css"; unknown template "amazn--proxy"`,
+			want: `acme has no option "a--css"; unknown template "amazn--proxy"`,
+		},
+		{
+			name: "a flag name followed by a space inside a quoted value is still rewritten",
+			in:   `acme has no option "x --css y"`,
+			want: `acme has no option "x css y"`,
 		},
 	}
 	for _, tt := range tests {
