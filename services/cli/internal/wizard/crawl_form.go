@@ -276,5 +276,5 @@ func (f *crawlForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (f *crawlForm) View() string {
-	return renderForm(f.width, f.height, "Crawl", f.fields, f.cursor, f.status, formBackHint)
+	return renderForm(f.width, f.height, "Crawl", f.fields, f.cursor, f.status, formBackHint, formFooterHint)
 }

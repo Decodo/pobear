@@ -437,8 +437,8 @@ func TestTierScreenTypingIntoTemplateSwitchesToNonDefaultOptions(t *testing.T) {
 		s.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 	}
 
-	if fc.templateName != "google" {
-		t.Fatalf("templateName after typing \"goo\" = %q, want \"google\"", fc.templateName)
+	if s.draft.templateName != "google" {
+		t.Fatalf("templateName after typing \"goo\" = %q, want \"google\"", s.draft.templateName)
 	}
 	if !containsName(s.fields, "opt.page_count") || containsName(s.fields, "opt.geo") {
 		t.Errorf("expected google's options after switching away from the default, got %v", fieldNames(s.fields))
@@ -463,17 +463,17 @@ func TestTierScreenChangingProviderResetsTemplateAndOptions(t *testing.T) {
 	s.refocus()
 	s.Update(tea.KeyMsg{Type: tea.KeyRight})
 
-	if fc.providerName != "decodo" {
-		t.Fatalf("providerName after cycling = %q, want \"decodo\"", fc.providerName)
+	if s.draft.providerName != "decodo" {
+		t.Fatalf("providerName after cycling = %q, want \"decodo\"", s.draft.providerName)
 	}
-	if fc.templateName != "" {
-		t.Errorf("templateName after switching provider = %q, want reset to \"\"", fc.templateName)
+	if s.draft.templateName != "" {
+		t.Errorf("templateName after switching provider = %q, want reset to \"\"", s.draft.templateName)
 	}
-	if fc.templateQuery != "" {
-		t.Errorf("templateQuery after switching provider = %q, want reset to \"\"", fc.templateQuery)
+	if s.draft.templateQuery != "" {
+		t.Errorf("templateQuery after switching provider = %q, want reset to \"\"", s.draft.templateQuery)
 	}
-	if len(fc.providerOptions) != 0 {
-		t.Errorf("providerOptions after switching provider = %v, want reset to empty", fc.providerOptions)
+	if len(s.draft.providerOptions) != 0 {
+		t.Errorf("providerOptions after switching provider = %v, want reset to empty", s.draft.providerOptions)
 	}
 }
 
