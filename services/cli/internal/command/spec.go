@@ -56,23 +56,31 @@ func buildStages(extract string, css []string) ([]jobspec.Stage, *cliError) {
 		stages = append(stages, jobspec.Stage{Use: extract})
 	}
 	if len(css) > 0 {
-		fields := make(map[string]string, len(css))
-		for _, kv := range css {
-			name, sel, ok := strings.Cut(kv, "=")
-			if !ok {
-				return nil, newCLIError(exitcode.UsageError, "invalid --css %q, want name=selector", kv)
-			}
-			if name == "" {
-				return nil, newCLIError(exitcode.UsageError, "invalid --css %q, field name is empty", kv)
-			}
-			if _, dup := fields[name]; dup {
-				return nil, newCLIError(exitcode.UsageError, "--css field %q is set more than once", name)
-			}
-			fields[name] = sel
+		fields, cerr := parseCSS(css)
+		if cerr != nil {
+			return nil, cerr
 		}
 		stages = append(stages, jobspec.Stage{Use: "css", Fields: fields})
 	}
 	return stages, nil
+}
+
+func parseCSS(css []string) (map[string]string, *cliError) {
+	fields := make(map[string]string, len(css))
+	for _, kv := range css {
+		name, sel, ok := strings.Cut(kv, "=")
+		if !ok {
+			return nil, newCLIError(exitcode.UsageError, "invalid --css %q, want name=selector", kv)
+		}
+		if name == "" {
+			return nil, newCLIError(exitcode.UsageError, "invalid --css %q, field name is empty", kv)
+		}
+		if _, dup := fields[name]; dup {
+			return nil, newCLIError(exitcode.UsageError, "--css field %q is set more than once", name)
+		}
+		fields[name] = sel
+	}
+	return fields, nil
 }
 
 func buildHeaders(headers []string) (map[string]string, *cliError) {

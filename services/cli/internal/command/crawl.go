@@ -66,6 +66,10 @@ func (c *Crawl) Run(ctx context.Context, args []string, stdin io.Reader, stdout,
 }
 
 func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Providerator, credentialsPath, target string, f *commonFlags, crawlIn *jobgen.CrawlInput, noRedirects bool, stdout, stderr io.Writer) (int, *cliError) {
+	if _, cerr := parseCSS(f.css); cerr != nil {
+		return 0, cerr
+	}
+
 	names := extractedFieldNames(f.extract, f.css)
 	if cerr := validateBare(f.bare, names); cerr != nil {
 		return 0, cerr

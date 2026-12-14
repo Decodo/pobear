@@ -39,17 +39,20 @@ func scrapeHandler(jobs *command.Jobs) mcp.ToolHandlerFor[ScrapeInput, ScrapeOut
 		if !utils.IsAbsoluteHTTPURL(in.URL) {
 			return nil, ScrapeOutput{}, fmt.Errorf("url must be an absolute http or https URL, got %q", in.URL)
 		}
-		params := in.params(command.DefaultScrapeParams())
-		spec, warnings, err := jobs.ScrapeSpec(params, []string{in.URL}, nil)
+		params, err := in.params(command.DefaultScrapeParams())
 		if err != nil {
 			return nil, ScrapeOutput{}, err
+		}
+		spec, warnings, err := jobs.ScrapeSpec(params, []string{in.URL}, nil)
+		if err != nil {
+			return nil, ScrapeOutput{}, toolError(err)
 		}
 		records, result, err := jobs.Collect(ctx, spec)
 		if err != nil {
 			return nil, ScrapeOutput{}, err
 		}
 		maxChars := cmp.Or(in.MaxChars, defaultScrapeMaxChars)
-		return nil, ScrapeOutput{Page: scrapedPage(in.URL, params.Extract, maxChars, records, result), Warnings: warnings}, nil
+		return nil, ScrapeOutput{Page: scrapedPage(in.URL, params.Extract, maxChars, records, result), Warnings: toolWarnings(warnings)}, nil
 	}
 }
 

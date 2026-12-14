@@ -73,7 +73,7 @@ set, or none, is rejected at validation time.
 | `seeds` | `[]string` | — (required) | non-empty; every entry an absolute `http`/`https` URL |
 | `depth` | `int` | `0` in a bare spec; the CLI's `--depth` defaults it to `1` | `0` = seeds only, no link-following; negative rejected |
 | `maxPages` | `int` | `100` (CLI default; no spec-level default) | must be `> 0` |
-| `maxDuration` | duration string | `""` (no limit) | standard duration syntax (§9) or empty |
+| `maxDuration` | duration string | `""` (no limit) | a positive duration (§9), or empty |
 | `scope` | enum: `same-host` \| `same-domain` \| `any` | `same-host` | anything else rejected |
 | `include` | `[]glob` | `[]` | doublestar glob syntax (`**` matches across `/`) |
 | `exclude` | `[]glob` | `[]` | same syntax; **wins over `include`** when both match a URL |
@@ -500,8 +500,9 @@ a crawl:
   `urls`/`seeds`.
 - `source.queries`: not a list; an entry that isn't a string (an unquoted number)
   or is blank; set without `fetch.use: provider`.
-- `source.crawl`: negative `depth`/`maxPages`; `maxDuration` not a valid duration;
-  `scope`/`robots` outside their enums; malformed `include`/`exclude` globs.
+- `source.crawl`: negative `depth`/`maxPages`; `maxDuration` not a valid duration
+  or not > 0; `scope`/`robots` outside their enums; malformed `include`/`exclude`
+  globs.
 - `fetch`: a field set for a tier that doesn't support it (§4); `profile`/`use`
   outside their enums; `timeout` not a valid duration.
 - `fetch.headers`: not a mapping; a value that isn't a string (an unquoted

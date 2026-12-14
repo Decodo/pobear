@@ -18,7 +18,7 @@ import (
 const (
 	defaultCrawlDepth       = 1
 	defaultCrawlMaxPages    = 10
-	defaultCrawlMaxChars    = 5000
+	defaultCrawlMaxChars    = 2000
 	defaultCrawlMaxDuration = "2m"
 	defaultCrawlScope       = "same-host"
 )
@@ -37,7 +37,7 @@ type CrawlInput struct {
 	FetchInput
 	Depth        int      `json:"depth,omitempty" jsonschema:"how many links deep to follow from the start page (default 1)"`
 	MaxPages     int      `json:"maxPages,omitempty" jsonschema:"stop after fetching this many pages (default 10)"`
-	MaxChars     int      `json:"maxChars,omitempty" jsonschema:"cut each page's markdown or body after this many characters and mark it truncated (default 5000)"`
+	MaxChars     int      `json:"maxChars,omitempty" jsonschema:"cut each page's markdown or body after this many characters and mark it truncated (default 2000)"`
 	MaxDuration  string   `json:"maxDuration,omitempty" jsonschema:"stop the whole crawl after this long, e.g. 90s (default 2m)"`
 	Scope        string   `json:"scope,omitempty" jsonschema:"which links to follow: same-host (default), same-domain or any"`
 	Include      []string `json:"include,omitempty" jsonschema:"only follow links matching one of these globs"`
@@ -59,10 +59,13 @@ func crawlHandler(jobs *command.Jobs) mcp.ToolHandlerFor[CrawlInput, CrawlOutput
 		if !utils.IsAbsoluteHTTPURL(in.URL) {
 			return nil, CrawlOutput{}, fmt.Errorf("url must be an absolute http or https URL, got %q", in.URL)
 		}
-		params := in.params(command.DefaultCrawlParams())
-		spec, warnings, err := jobs.CrawlSpec(params, in.URL, in.crawl(), false)
+		params, err := in.params(command.DefaultCrawlParams())
 		if err != nil {
 			return nil, CrawlOutput{}, err
+		}
+		spec, warnings, err := jobs.CrawlSpec(params, in.URL, in.crawl(), false)
+		if err != nil {
+			return nil, CrawlOutput{}, toolError(err)
 		}
 		records, result, err := jobs.Collect(ctx, spec)
 		if err != nil {
@@ -71,7 +74,7 @@ func crawlHandler(jobs *command.Jobs) mcp.ToolHandlerFor[CrawlInput, CrawlOutput
 		return nil, CrawlOutput{
 			Pages:     crawledPages(params.Extract, cmp.Or(in.MaxChars, defaultCrawlMaxChars), records, result),
 			Succeeded: result.Succeeded, Failed: result.Failed, Skipped: result.Skipped,
-			Warnings: warnings,
+			Warnings: toolWarnings(warnings),
 		}, nil
 	}
 }
@@ -94,9 +97,7 @@ func crawledPages(extract string, maxChars int, records []command.Record, result
 	for _, r := range records {
 		pages = append(pages, recordPage(r, extract, maxChars))
 	}
-	slices.SortFunc(pages, func(a, b Page) int {
-		return cmp.Or(cmp.Compare(a.Depth, b.Depth), strings.Compare(a.URL, b.URL))
-	})
+	slices.SortFunc(pages, byDepthThenURL)
 
 	var failed []Page
 	for _, item := range result.Items {
@@ -104,6 +105,10 @@ func crawledPages(extract string, maxChars int, records []command.Record, result
 			failed = append(failed, failedPage(item))
 		}
 	}
-	slices.SortFunc(failed, func(a, b Page) int { return strings.Compare(a.URL, b.URL) })
+	slices.SortFunc(failed, byDepthThenURL)
 	return append(pages, failed...)
+}
+
+func byDepthThenURL(a, b Page) int {
+	return cmp.Or(cmp.Compare(a.Depth, b.Depth), strings.Compare(a.URL, b.URL))
 }

@@ -98,6 +98,10 @@ func scrapeRun(ctx context.Context, runner JobRunner, providers *providerator.Pr
 		}
 	}
 
+	if _, cerr := parseCSS(f.css); cerr != nil {
+		return 0, cerr
+	}
+
 	names := extractedFieldNames(f.extract, f.css)
 	if cerr := validateBare(f.bare, names); cerr != nil {
 		return 0, cerr

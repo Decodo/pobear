@@ -864,7 +864,10 @@ Both tools take these fetch inputs:
 | `headers` | `--header`, as `{"Name": "value"}` | — |
 | `expect` | `--expect` | — |
 | `timeout` | `--timeout` | `30s` |
-| `maxChars` | — | `40000` for `scrape`, `5000` for `crawl` |
+| `maxChars` | — | `40000` for `scrape`, `2000` for `crawl` |
+
+A `css` or `options` key can't contain `=`, and a `headers` key can't contain
+`:`; either is a tool error.
 
 `crawl` also takes:
 
@@ -872,7 +875,7 @@ Both tools take these fetch inputs:
 |---|---|---|---|
 | `depth` | `--depth` | 1 | 1 |
 | `maxPages` | `--max-pages` | **10** | 100 |
-| `maxDuration` | `--max-duration` | **`2m`** | no limit |
+| `maxDuration` | `--max-duration`, must be > 0 | **`2m`** | no limit |
 | `scope` | `--scope` | `same-host` | `same-host` |
 | `include` | `--include`, as a list | — | — |
 | `exclude` | `--exclude`, as a list | — | — |
@@ -880,9 +883,10 @@ Both tools take these fetch inputs:
 | `ignoreRobots` | `--ignore-robots` | off | off |
 
 The defaults that differ from the CLI keep one tool call inside what an agent
-can read: MCP clients cut off large tool results (Claude Code at 25,000 tokens
-by default), so a crawl returns at most 10 pages of 5,000 characters unless
-asked for more, and stops after 2 minutes. The sitemap is off so that a small
+can read: MCP clients limit how much of a tool result they show inline (Claude
+Code saves large results to a file and cuts off at 25,000 tokens by default),
+so a crawl returns at most 10 pages of 2,000 characters, about 20,000 in all,
+unless asked for more, and stops after 2 minutes. The sitemap is off so that a small
 page budget goes to the links on the requested page rather than to sitemap
 entries. `depth: 0` means the default of 1; use `scrape` for a single page.
 
@@ -936,10 +940,10 @@ nothing was fetched: an invalid input (a relative `url`, an unknown extractor,
 `proxy` and `provider` without `ladder`), a spec the input can't produce, a
 provider with no saved credential (`missing credential for provider "decodo"
 (run: pobear auth decodo)`), or a job that couldn't run at all. Messages name
-the CLI flag where one applies (`--css`, `--header`).
+the tool input (`css`, `headers`, `proxy`), not the CLI flag.
 
 In `crawl`, pages that were fetched come first, sorted by depth then URL, then
-the failed pages sorted by URL. Skipped URLs (out of scope, excluded, disallowed
+the failed pages, sorted the same way. Skipped URLs (out of scope, excluded, disallowed
 by `robots.txt`, over `maxPages`) are only counted.
 
 ### Trying it by hand

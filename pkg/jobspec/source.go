@@ -2,6 +2,7 @@ package jobspec
 
 import (
 	"strings"
+	"time"
 
 	"github.com/bmatcuk/doublestar/v4"
 
@@ -102,8 +103,14 @@ func parseCrawlSource(raw any) (*CrawlSource, *ValidationError) {
 	}
 
 	maxDuration := utils.GetString(m, "maxDuration", "")
-	if maxDuration != "" && !utils.ValidDuration(maxDuration) {
-		return nil, utils.Errorf("source.crawl.maxDuration", "`source.crawl.maxDuration` is not a valid duration: %q", maxDuration)
+	if maxDuration != "" {
+		d, err := time.ParseDuration(maxDuration)
+		if err != nil {
+			return nil, utils.Errorf("source.crawl.maxDuration", "`source.crawl.maxDuration` is not a valid duration: %q", maxDuration)
+		}
+		if d <= 0 {
+			return nil, utils.Errorf("source.crawl.maxDuration", "`source.crawl.maxDuration` must be > 0, got %q", maxDuration)
+		}
 	}
 
 	scope := utils.GetString(m, "scope", "same-host")

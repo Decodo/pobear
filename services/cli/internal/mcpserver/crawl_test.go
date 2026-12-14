@@ -26,9 +26,13 @@ func TestCrawlReturnsPagesInOrder(t *testing.T) {
 			`{"url":"https://a.test/a","parentUrl":"https://a.test/","depth":1,"status":200,"tier":"local","data":{"markdown-only-main":"# A"}}`,
 		},
 		result: jobresult.Result{
-			Succeeded: 3, Failed: 1, Skipped: 4,
+			Succeeded: 3, Failed: 2, Skipped: 4,
 			Items: []jobresult.Item{{
-				URL: "https://a.test/c", Outcome: jobresult.Failed, Kind: fault.Blocked, Err: "blocked: status-403",
+				URL: "https://a.test/a/deep", ParentURL: "https://a.test/a", Depth: 2,
+				Outcome: jobresult.Failed, Kind: fault.Timeout, Err: "timed out", Tier: "local",
+			}, {
+				URL: "https://a.test/c", ParentURL: "https://a.test/", Depth: 1,
+				Outcome: jobresult.Failed, Kind: fault.Blocked, Err: "blocked: status-403",
 				Tier: "local", Status: 403, Reason: "status-403",
 			}},
 		},
@@ -40,13 +44,14 @@ func TestCrawlReturnsPagesInOrder(t *testing.T) {
 		{URL: "https://a.test/", OK: true, Status: 200, Tier: "local", Markdown: "# Home"},
 		{URL: "https://a.test/a", ParentURL: "https://a.test/", Depth: 1, OK: true, Status: 200, Tier: "local", Markdown: "# A"},
 		{URL: "https://a.test/b", ParentURL: "https://a.test/", Depth: 1, OK: true, Status: 200, Tier: "local", Markdown: "# B"},
-		{URL: "https://a.test/c", Status: 403, Tier: "local", BlockReason: "status-403", Error: "blocked: status-403", Kind: "blocked"},
+		{URL: "https://a.test/c", ParentURL: "https://a.test/", Depth: 1, Status: 403, Tier: "local", BlockReason: "status-403", Error: "blocked: status-403", Kind: "blocked"},
+		{URL: "https://a.test/a/deep", ParentURL: "https://a.test/a", Depth: 2, Tier: "local", Error: "timed out", Kind: "timeout"},
 	}
 	if !slices.EqualFunc(out.Pages, want, pageEqual) {
 		t.Errorf("pages =\n%+v\nwant\n%+v", out.Pages, want)
 	}
-	if out.Succeeded != 3 || out.Failed != 1 || out.Skipped != 4 {
-		t.Errorf("counts = %d/%d/%d, want 3/1/4", out.Succeeded, out.Failed, out.Skipped)
+	if out.Succeeded != 3 || out.Failed != 2 || out.Skipped != 4 {
+		t.Errorf("counts = %d/%d/%d, want 3/2/4", out.Succeeded, out.Failed, out.Skipped)
 	}
 }
 
@@ -121,6 +126,22 @@ func TestCrawlTruncatesEachPage(t *testing.T) {
 	}
 }
 
+func TestCrawlCutsPagesAtTheDefaultMaxChars(t *testing.T) {
+	long := strings.Repeat("a", 2500)
+	runner := &fakeRunner{lines: []string{
+		`{"url":"https://a.test/","depth":0,"status":200,"tier":"local","data":{"markdown-only-main":"` + long + `"}}`,
+	}}
+
+	out := crawlOutput(t, callTool(t, runner, "crawl", map[string]any{"url": "https://a.test/"}))
+
+	if len(out.Pages) != 1 {
+		t.Fatalf("pages = %+v, want 1", out.Pages)
+	}
+	if p := out.Pages[0]; p.Markdown != long[:2000] || !p.Truncated {
+		t.Errorf("page = %d characters, truncated = %v, want the first 2000 characters, truncated", len(p.Markdown), p.Truncated)
+	}
+}
+
 func TestCrawlErrorsAreToolErrors(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -136,6 +157,16 @@ func TestCrawlErrorsAreToolErrors(t *testing.T) {
 			name:     "unknown scope",
 			args:     map[string]any{"url": "https://a.test/", "scope": "planet"},
 			wantText: "planet",
+		},
+		{
+			name:     "header name with a colon",
+			args:     map[string]any{"url": "https://a.test/", "headers": map[string]any{"X-A:B": "v"}},
+			wantText: `headers key "X-A:B" can't contain ":"`,
+		},
+		{
+			name:     "zero maxDuration",
+			args:     map[string]any{"url": "https://a.test/", "maxDuration": "0"},
+			wantText: "`source.crawl.maxDuration` must be > 0, got \"0\"",
 		},
 	}
 	for _, tt := range tests {

@@ -130,7 +130,7 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 		{
 			name:     "proxy and provider without ladder",
 			args:     map[string]any{"url": "https://a.test", "proxy": "http://proxy.test", "provider": "acme"},
-			wantText: "both --proxy and --provider are set",
+			wantText: "both proxy and provider are set",
 		},
 		{
 			name:     "unknown extractor",
@@ -140,7 +140,32 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 		{
 			name:     "empty css field name",
 			args:     map[string]any{"url": "https://a.test", "css": map[string]any{"": ".price"}},
-			wantText: "field name is empty",
+			wantText: "css key can't be empty",
+		},
+		{
+			name:     "empty header name",
+			args:     map[string]any{"url": "https://a.test", "headers": map[string]any{"": "v"}},
+			wantText: "headers key can't be empty",
+		},
+		{
+			name:     "header names that differ only in case",
+			args:     map[string]any{"url": "https://a.test", "headers": map[string]any{"Accept": "a", "accept": "b"}},
+			wantText: `headers "accept" duplicates "Accept"; header names are case-insensitive`,
+		},
+		{
+			name:     "css key with an equals sign",
+			args:     map[string]any{"url": "https://a.test", "css": map[string]any{"a=b": ".price"}},
+			wantText: `css key "a=b" can't contain "="`,
+		},
+		{
+			name:     "options key with an equals sign",
+			args:     map[string]any{"url": "https://a.test", "options": map[string]any{"a=b": "v"}},
+			wantText: `options key "a=b" can't contain "="`,
+		},
+		{
+			name:     "header name with a colon",
+			args:     map[string]any{"url": "https://a.test", "headers": map[string]any{"X-A:B": "v"}},
+			wantText: `headers key "X-A:B" can't contain ":"`,
 		},
 		{
 			name:     "options without a provider",

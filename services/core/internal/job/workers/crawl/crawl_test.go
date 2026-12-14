@@ -637,6 +637,9 @@ func TestCrawlFailedItemCarriesFetchDetails(t *testing.T) {
 	if !slices.Equal(child.Attempts, attempts) {
 		t.Errorf("Attempts = %+v, want %+v", child.Attempts, attempts)
 	}
+	if child.ParentURL != "https://a.test" || child.Depth != 1 {
+		t.Errorf("child = %+v, want ParentURL=https://a.test Depth=1", child)
+	}
 }
 
 func TestCrawlDedupeSkipsALinkAlreadyDiscoveredFromAnotherParent(t *testing.T) {

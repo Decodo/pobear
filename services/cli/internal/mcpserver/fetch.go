@@ -2,8 +2,10 @@ package mcpserver
 
 import (
 	"cmp"
+	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/Decodo/pobear/pkg/jobresult"
 	"github.com/Decodo/pobear/services/cli/internal/command"
@@ -26,26 +28,40 @@ type FetchInput struct {
 	Timeout  string            `json:"timeout,omitempty" jsonschema:"per-request timeout, e.g. 30s (default 30s)"`
 }
 
-func (in FetchInput) params(p command.JobParams) command.JobParams {
+func (in FetchInput) params(p command.JobParams) (command.JobParams, error) {
+	var err error
+	if p.CSS, err = pairs("css", in.CSS, "=", "="); err != nil {
+		return p, err
+	}
+	if p.Opts, err = pairs("options", in.Options, "=", "="); err != nil {
+		return p, err
+	}
+	if p.Headers, err = pairs("headers", in.Headers, ":", ": "); err != nil {
+		return p, err
+	}
 	p.Extract = cmp.Or(in.Extract, defaultExtract)
-	p.CSS = pairs(in.CSS, "=")
 	p.Ladder, p.Proxy, p.Provider, p.Template = in.Ladder, in.Proxy, in.Provider, in.Template
-	p.Render, p.Geo, p.Opts = in.Render, in.Geo, pairs(in.Options, "=")
-	p.Headers = pairs(in.Headers, ": ")
+	p.Render, p.Geo = in.Render, in.Geo
 	p.Expect, p.ExpectSet = in.Expect, in.Expect != ""
 	p.Timeout = cmp.Or(in.Timeout, p.Timeout)
-	return p
+	return p, nil
 }
 
-func pairs(m map[string]string, sep string) []string {
+func pairs(field string, m map[string]string, cut, sep string) ([]string, error) {
 	if len(m) == 0 {
-		return nil
+		return nil, nil
 	}
 	out := make([]string, 0, len(m))
 	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if k == "" {
+			return nil, fmt.Errorf("%s key can't be empty", field)
+		}
+		if strings.Contains(k, cut) {
+			return nil, fmt.Errorf("%s key %q can't contain %q", field, k, cut)
+		}
 		out = append(out, k+sep+m[k])
 	}
-	return out
+	return out, nil
 }
 
 type Page struct {
@@ -93,7 +109,7 @@ func recordPage(r command.Record, extract string, maxChars int) Page {
 
 func failedPage(item jobresult.Item) Page {
 	return Page{
-		URL: item.URL, Status: item.Status, Tier: item.Tier, BlockReason: item.Reason,
+		URL: item.URL, ParentURL: item.ParentURL, Depth: item.Depth, Status: item.Status, Tier: item.Tier, BlockReason: item.Reason,
 		Attempts: item.Attempts, Error: item.Err, Kind: string(item.Kind),
 	}
 }

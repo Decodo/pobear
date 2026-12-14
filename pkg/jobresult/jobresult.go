@@ -13,15 +13,17 @@ const (
 )
 
 type Item struct {
-	URL      string
-	Query    string
-	Outcome  Outcome
-	Kind     fault.Kind
-	Err      string
-	Tier     string
-	Status   int
-	Reason   string
-	Attempts []Attempt
+	URL       string
+	Query     string
+	ParentURL string
+	Depth     int
+	Outcome   Outcome
+	Kind      fault.Kind
+	Err       string
+	Tier      string
+	Status    int
+	Reason    string
+	Attempts  []Attempt
 }
 
 type Attempt struct {
