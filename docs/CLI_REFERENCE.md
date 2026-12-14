@@ -795,7 +795,7 @@ $ pobear docs --json
     "itemFields": ["url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"]
   },
   "contracts": [{"id": "provider-schema", "summary": "..."}, ...],
-  "recipes": [{"id": "find-by-name", "summary": "...", "steps": ["url=$(pobear scrape ...)", "pobear scrape \"$url\" ..."]}]
+  "recipes": [{"id": "find-by-name", "summary": "...", "steps": ["json=$(pobear scrape ...)", "url=$(... | jq ...)", "pobear scrape \"$url\" ..."]}]
 }
 ```
 
@@ -805,14 +805,17 @@ edited; an `id` is the handle a caller keys off, so renaming one is a breaking
 change to the contract rather than a rewording.
 
 A recipe is a task written out as shell lines to run in order (`steps`), with
-the same `id` rule. `find-by-name` finds a page whose URL the caller doesn't
-know: it searches Google through the `decodo` provider's `google_search`
-template with `--opt parse=true`, takes the first organic result's URL with
-`jq` (the parsed result arrives as a JSON string in `body`, hence `fromjson`),
-then scrapes that URL with `--ladder`, so the provider is only used if a
-direct fetch is blocked. With no organic result, `jq -e` and `// empty` make
-the first step exit non-zero with an empty `$url`, rather than passing the
-string `null` on to the second step.
+the same `id` rule. Each step is one command, so its exit code is that
+command's: stop at the first step that exits non-zero. `find-by-name` finds a
+page whose URL the caller doesn't know: it searches Google through the
+`decodo` provider's `google_search` template with `--opt parse=true --bare`
+(with no extraction, `--bare` prints the parsed result as it came), takes the
+first organic result's URL with `jq`, then scrapes that URL with `--ladder`,
+so the provider is only used if a direct fetch is blocked. The search and the
+`jq` are separate steps rather than one pipeline: a pipeline's exit code is
+`jq`'s, which would hide a failed search (a missing credential exits `1`). With
+no organic result, `jq -e` and `// empty` make the second step exit non-zero
+with an empty `$url`, rather than passing the string `null` on.
 
 `exitCodes` is generated from the same constants the CLI exits with, and
 `itemFields` is pinned on both sides by tests, so neither can drift from the

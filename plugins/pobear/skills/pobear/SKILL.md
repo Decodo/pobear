@@ -99,9 +99,11 @@ pobear scrape https://shop.example.com/item --ladder --provider decodo \
 # so a page without it counts as blocked (and escalates with --ladder)
 pobear scrape https://shop.example.com/item --expect '.product-title' --ladder --provider decodo
 
-# Find a page by name, then scrape it (one Decodo request for the search)
-url=$(pobear scrape --provider decodo --template google_search --query 'acme pricing' \
-  --opt parse=true | jq -er '.body | fromjson | .results.results.organic[0].url // empty')
+# Find a page by name, then scrape it (one Decodo request for the search).
+# Run each line on its own and stop at the first that exits non-zero
+json=$(pobear scrape --provider decodo --template google_search --query 'acme pricing' \
+  --opt parse=true --bare)
+url=$(printf '%s\n' "$json" | jq -er '.results.results.organic[0].url // empty')
 pobear scrape "$url" -e markdown-only-main --ladder --provider decodo
 
 # Decodo templates that take a search term or product ID instead of a URL
@@ -120,7 +122,8 @@ pobear scrape --provider decodo --template amazon_product --query B09H74FXNW
   stdout), `5` everything failed.
 - `empty N` in the summary equal to the fetched count means the pages came back but nothing was
   extracted: a challenge page, a JavaScript-only page, or a wrong selector. Retry with
-  `--expect`, `--ladder --provider decodo`, or `--render`.
+  `--expect`, with `--ladder --provider decodo`, or, for a JavaScript page,
+  `--provider decodo --render`.
 
 ## Links
 

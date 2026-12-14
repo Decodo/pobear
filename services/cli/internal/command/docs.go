@@ -149,9 +149,10 @@ func (d *Docs) payload() docPayload {
 		Recipes: []docRecipe{
 			{
 				ID:      "find-by-name",
-				Summary: "find a site or page by name: search Google through the decodo provider with parsed results, take the first organic result's URL, then scrape it. The first step exits non-zero when the search has no organic result. Needs a decodo credential (`pobear auth decodo`); the search is one provider request",
+				Summary: "find a site or page by name: search Google through the decodo provider with parsed results, take the first organic result's URL, then scrape it. Run the steps in order and stop at the first that exits non-zero: step 1 exits with pobear's exit code, step 2 when the search has no organic result. Needs a decodo credential (`pobear auth decodo`); the search is one provider request",
 				Steps: []string{
-					`url=$(pobear scrape --provider decodo --template google_search --query '<name>' --opt parse=true | jq -er '.body | fromjson | .results.results.organic[0].url // empty')`,
+					`json=$(pobear scrape --provider decodo --template google_search --query '<name>' --opt parse=true --bare)`,
+					`url=$(printf '%s\n' "$json" | jq -er '.results.results.organic[0].url // empty')`,
 					`pobear scrape "$url" -e markdown-only-main --ladder --provider decodo`,
 				},
 			},
