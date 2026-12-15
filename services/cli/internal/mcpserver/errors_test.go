@@ -33,6 +33,11 @@ func TestToolErrorNamesInputsNotFlags(t *testing.T) {
 			want: `decodo template "amazon_search" takes a query; scrape only takes URLs`,
 		},
 		{
+			name: "pass --opt and --opt in one message",
+			in:   `--opt needs --provider to be set; pass --opt geo=<value> to choose`,
+			want: `options needs provider to be set; set options.geo to choose`,
+		},
+		{
 			name: "a flag name inside a quoted value is kept",
 			in:   `acme has no option "a--css"; unknown template "amazn--proxy"`,
 			want: `acme has no option "a--css"; unknown template "amazn--proxy"`,

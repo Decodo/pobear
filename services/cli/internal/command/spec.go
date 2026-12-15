@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -50,15 +52,23 @@ func stringMapToAny(m map[string]string) map[string]any {
 	return out
 }
 
+var extractValues = []string{"raw", "markdown", "markdown-only-main"}
+
 func buildStages(extract string, css []string) ([]jobspec.Stage, *cliError) {
 	var stages []jobspec.Stage
 	if extract != "" {
+		if !slices.Contains(extractValues, extract) {
+			return nil, newCLIError(exitcode.UsageError, "--extract must be one of %s, got %q", strings.Join(extractValues, ", "), extract)
+		}
 		stages = append(stages, jobspec.Stage{Use: extract})
 	}
 	if len(css) > 0 {
 		fields, cerr := parseCSS(css)
 		if cerr != nil {
 			return nil, cerr
+		}
+		if _, ok := fields[extract]; ok {
+			return nil, newCLIError(exitcode.UsageError, "--css field %q clashes with --extract %s; rename the field", extract, extract)
 		}
 		stages = append(stages, jobspec.Stage{Use: "css", Fields: fields})
 	}
@@ -217,10 +227,47 @@ func buildErrorToCLIError(err error) *cliError {
 	return newCLIError(exitcode.Fatal, "%v", err)
 }
 
+var specFlags = map[string]string{
+	"fetch.timeout":              "--timeout",
+	"fetch.expect":               "--expect",
+	"fetch.profile":              "--profile",
+	"limits.concurrency":         "--concurrency",
+	"limits.rps":                 "--rps",
+	"limits.retries":             "--retries",
+	"limits.maxProviderRequests": "--max-provider-requests",
+	"source.crawl.depth":         "--depth",
+	"source.crawl.maxPages":      "--max-pages",
+	"source.crawl.maxDuration":   "--max-duration",
+	"source.crawl.scope":         "--scope",
+	"source.crawl.include":       "--include",
+	"source.crawl.exclude":       "--exclude",
+}
+
+var cssFieldPath = regexp.MustCompile(`^stages\[\d+\]\.fields\.(.+)$`)
+
+func flagErrorToCLIError(err error) *cliError {
+	verr, ok := errors.AsType[*jobspec.ValidationError](err)
+	if !ok {
+		return buildErrorToCLIError(err)
+	}
+	flag, ok := specFlags[verr.Field]
+	if m := cssFieldPath.FindStringSubmatch(verr.Field); m != nil {
+		flag, ok = fmt.Sprintf("--css field %q", m[1]), true
+	}
+	if !ok {
+		return buildErrorToCLIError(err)
+	}
+	rest, ok := strings.CutPrefix(verr.Message, "`"+verr.Field+"`")
+	if !ok {
+		return buildErrorToCLIError(err)
+	}
+	return newCLIError(exitcode.UsageError, "%s%s", flag, strings.ReplaceAll(rest, "`", ""))
+}
+
 func printSpecOrRun(ctx context.Context, runner JobRunner, resolvedIn, defaultsIn jobgen.Input, printSpec, printSpecVerbose, bare, failOnEmpty bool, rawField, outPath string, stdout, stderr io.Writer) (int, *cliError) {
 	resolved, err := jobgen.Build(resolvedIn)
 	if err != nil {
-		return 0, buildErrorToCLIError(err)
+		return 0, flagErrorToCLIError(err)
 	}
 
 	if printSpecVerbose {
@@ -229,7 +276,7 @@ func printSpecOrRun(ctx context.Context, runner JobRunner, resolvedIn, defaultsI
 	if printSpec {
 		defaults, err := jobgen.Build(defaultsIn)
 		if err != nil {
-			return 0, buildErrorToCLIError(err)
+			return 0, flagErrorToCLIError(err)
 		}
 		data, err := jobgen.MinimalJSON(resolved, defaults)
 		if err != nil {

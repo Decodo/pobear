@@ -47,11 +47,11 @@ type CrawlInput struct {
 }
 
 type CrawlOutput struct {
-	Pages     []Page   `json:"pages"`
-	Succeeded int      `json:"succeeded"`
-	Failed    int      `json:"failed"`
-	Skipped   int      `json:"skipped"`
-	Warnings  []string `json:"warnings,omitempty"`
+	Pages     []CrawledPage `json:"pages"`
+	Succeeded int           `json:"succeeded"`
+	Failed    int           `json:"failed"`
+	Skipped   int           `json:"skipped"`
+	Warnings  []string      `json:"warnings,omitempty"`
 }
 
 func crawlHandler(jobs *command.Jobs) mcp.ToolHandlerFor[CrawlInput, CrawlOutput] {
@@ -92,23 +92,28 @@ func (in CrawlInput) crawl() jobgen.CrawlInput {
 	}
 }
 
-func crawledPages(extract string, maxChars int, records []command.Record, result jobresult.Result) []Page {
-	pages := make([]Page, 0, len(records)+result.Failed)
+type CrawledPage struct {
+	Page
+	Depth int `json:"depth"`
+}
+
+func crawledPages(extract string, maxChars int, records []command.Record, result jobresult.Result) []CrawledPage {
+	pages := make([]CrawledPage, 0, len(records)+result.Failed)
 	for _, r := range records {
-		pages = append(pages, recordPage(r, extract, maxChars))
+		pages = append(pages, CrawledPage{Page: recordPage(r, extract, maxChars), Depth: r.Depth})
 	}
 	slices.SortFunc(pages, byDepthThenURL)
 
-	var failed []Page
+	var failed []CrawledPage
 	for _, item := range result.Items {
 		if item.Outcome == jobresult.Failed {
-			failed = append(failed, failedPage(item))
+			failed = append(failed, CrawledPage{Page: failedPage(item), Depth: item.Depth})
 		}
 	}
 	slices.SortFunc(failed, byDepthThenURL)
 	return append(pages, failed...)
 }
 
-func byDepthThenURL(a, b Page) int {
+func byDepthThenURL(a, b CrawledPage) int {
 	return cmp.Or(cmp.Compare(a.Depth, b.Depth), strings.Compare(a.URL, b.URL))
 }

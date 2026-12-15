@@ -1,0 +1,7 @@
+args: scrape {{base}}/page.html --css title=[[
+stdout: ""
+stderr: |
+    pobear: --css field "title" is not a valid CSS selector: expected identifier, found [ instead
+exit: 3
+fixtures:
+    page.html: <h1>Hello</h1><p>world</p>

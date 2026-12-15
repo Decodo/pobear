@@ -38,6 +38,9 @@ func buildJobInput(p JobParams, providers *providerator.Providerator, credential
 	if cerr != nil {
 		return jobgen.Input{}, nil, cerr
 	}
+	if cerr := requireProvider(p); cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
 
 	opts := mergeOptions(p.Render, p.Geo, p.Opts)
 	var fetchOptions map[string]any

@@ -1,0 +1,5 @@
+args: crawl ftp://example.com/
+stdout: ""
+stderr: |
+    pobear: crawl requires an absolute http or https URL, got "ftp://example.com/"
+exit: 3

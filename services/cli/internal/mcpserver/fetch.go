@@ -68,7 +68,6 @@ type Page struct {
 	URL         string              `json:"url"`
 	FinalURL    string              `json:"finalUrl,omitempty"`
 	ParentURL   string              `json:"parentUrl,omitempty"`
-	Depth       int                 `json:"depth,omitempty"`
 	OK          bool                `json:"ok"`
 	Status      int                 `json:"status,omitempty"`
 	Tier        string              `json:"tier,omitempty"`
@@ -84,7 +83,7 @@ type Page struct {
 
 func recordPage(r command.Record, extract string, maxChars int) Page {
 	p := Page{
-		URL: r.URL, FinalURL: r.FinalURL, ParentURL: r.ParentURL, Depth: r.Depth, OK: true, Status: r.Status,
+		URL: r.URL, FinalURL: r.FinalURL, ParentURL: r.ParentURL, OK: true, Status: r.Status,
 		Tier: r.Tier, BlockReason: r.BlockReason, Attempts: r.Attempts, Body: r.Body,
 	}
 	data := r.Data
@@ -109,7 +108,7 @@ func recordPage(r command.Record, extract string, maxChars int) Page {
 
 func failedPage(item jobresult.Item) Page {
 	return Page{
-		URL: item.URL, ParentURL: item.ParentURL, Depth: item.Depth, Status: item.Status, Tier: item.Tier, BlockReason: item.Reason,
+		URL: item.URL, ParentURL: item.ParentURL, Status: item.Status, Tier: item.Tier, BlockReason: item.Reason,
 		Attempts: item.Attempts, Error: item.Err, Kind: string(item.Kind),
 	}
 }

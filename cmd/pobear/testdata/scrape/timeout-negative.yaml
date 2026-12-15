@@ -1,0 +1,7 @@
+args: scrape {{base}}/page.html --timeout -1s
+stdout: ""
+stderr: |
+    pobear: --timeout must be > 0, got "-1s"
+exit: 3
+fixtures:
+    page.html: <h1>Hello</h1><p>world</p>

@@ -149,6 +149,26 @@ func resolveFetchUse(p JobParams) (string, *cliError) {
 	return fetchUse, nil
 }
 
+func requireProvider(p JobParams) *cliError {
+	if p.Provider != "" {
+		return nil
+	}
+	var flag string
+	switch {
+	case p.Template != "":
+		flag = "--template"
+	case p.Render:
+		flag = "--render"
+	case p.Geo != "":
+		flag = "--geo"
+	case len(p.Opts) > 0:
+		flag = "--opt"
+	default:
+		return nil
+	}
+	return newCLIError(exitcode.UsageError, "%s needs --provider to be set", flag)
+}
+
 func validateExpect(p JobParams) *cliError {
 	if p.Expect == "" && p.ExpectSet {
 		return newCLIError(exitcode.UsageError, "--expect needs a CSS selector")

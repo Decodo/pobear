@@ -99,7 +99,7 @@
         server.go                  // NewServer: registers the scrape and crawl tools
         fetch.go                   // FetchInput (the fetch inputs both tools share) -> command.JobParams, and Page (one page of a tool result) built from a Record or a failed jobresult.Item, with the maxChars cut
         scrape.go                  // the `scrape` tool: one URL -> command.Jobs ScrapeSpec + Collect -> one Page
-        crawl.go                   // the `crawl` tool: one start URL -> CrawlSpec + Collect -> pages, sorted, plus counts
+        crawl.go                   // the `crawl` tool: one start URL -> CrawlSpec + Collect -> CrawledPages (a Page plus its always-present depth), sorted, plus counts
         // note: these are MCP *tools* — distinct from /command's scrape.go/crawl.go (CLI subcommands) and core's workers of the same names. Same names, different layer. The core service mcpserver runs on writes to io.Discard, and Collect forces a file sink, so nothing but the protocol ever reaches stdout.
 
   /rpc                           // "RPC" container in the diagram — now drawn nested inside a larger "SDK" frame together with SDK bindings, with an explicit SDK bindings -> RPC arrow; still lives in the `pobear` binary (services/rpc), not in /sdk's per-language packages, since it's the hidden `pobear __rpc` subcommand SDKs spawn; a distinct adapter pair from the CLI's, not a re-use of it

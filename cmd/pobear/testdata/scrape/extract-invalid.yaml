@@ -1,0 +1,7 @@
+args: scrape {{base}}/page.html --extract css
+stdout: ""
+stderr: |
+    pobear: --extract must be one of raw, markdown, markdown-only-main, got "css"
+exit: 3
+fixtures:
+    page.html: <h1>Hello</h1><p>world</p>

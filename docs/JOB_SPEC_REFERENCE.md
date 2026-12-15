@@ -504,7 +504,7 @@ a crawl:
   or not > 0; `scope`/`robots` outside their enums; malformed `include`/`exclude`
   globs.
 - `fetch`: a field set for a tier that doesn't support it (§4); `profile`/`use`
-  outside their enums; `timeout` not a valid duration.
+  outside their enums; `timeout` not a valid duration or not > 0.
 - `fetch.headers`: not a mapping; a value that isn't a string (an unquoted
   number or boolean, or null); two names that differ only in letter case.
 - `fetch.expect`: not a string (including an unquoted `#…`, which YAML reads as a
@@ -523,9 +523,11 @@ a crawl:
   value of the wrong type; an `enum` value outside `values`; a `string` value
   that doesn't match `pattern`; an `int` value outside `min`/`max`.
 - `limits`: any field `<= 0` where the rule requires `> 0`; `backoff` not
-  `exponential`; negative `rps` or `maxProviderRequests`.
+  `exponential`; negative `rps` or `maxProviderRequests`; `pluginTimeout` not a
+  valid duration or not > 0.
 - `stages[].use` not one of the five known extraction-method names; a stage using
-  `plugin` outside `__rpc` mode; a stage using `css` with no `fields`.
+  `plugin` outside `__rpc` mode; a stage using `css` with no `fields`, or with a
+  field whose selector (the part before any `@attr`) isn't valid CSS.
 - `sink.use` outside its enum; `path` missing when required, or present when
   forbidden; `sink.use: stream` outside `__rpc` mode; `sink.body` not a bool.
 
@@ -536,8 +538,8 @@ a crawl:
 - **Durations** (`timeout`, `maxDuration`, `pluginTimeout`) use Go's
   `time.ParseDuration` syntax: an optional sign, then one or more decimal numbers
   each followed by a unit — `ms`, `s`, `m`, `h` — e.g. `"500ms"`, `"30s"`, `"10m"`,
-  `"1h30m"`. An empty string means "no limit" wherever that's meaningful
-  (`maxDuration`); it is never valid for `timeout`.
+  `"1h30m"`. Each must be > 0. An empty string means "no limit" wherever that's
+  meaningful (`maxDuration`); it is never valid for `timeout`.
 - **Globs** (`include`, `exclude`) match against the **full URL** — scheme, host,
   path, and query string together as one string — not just the path. `**` matches
   across `/` (e.g. `**/blog/**` matches any depth under `/blog/` on any host), and

@@ -152,8 +152,8 @@ func TestScrapeSpec(t *testing.T) {
 
 func TestScrapeSpecErrors(t *testing.T) {
 	jobs := &command.Jobs{Providers: providerator.New(t.TempDir())}
-	unknownExtract := command.DefaultScrapeParams()
-	unknownExtract.Extract = "pdf"
+	badTimeout := command.DefaultScrapeParams()
+	badTimeout.Timeout = "soon"
 
 	tests := []struct {
 		name    string
@@ -163,7 +163,7 @@ func TestScrapeSpecErrors(t *testing.T) {
 		wantMsg string
 	}{
 		{"query without a provider", command.DefaultScrapeParams(), nil, []string{"iphone"}, "--query needs --provider"},
-		{"spec rule from jobgen.Build", unknownExtract, []string{"https://a.test"}, nil, "spec: "},
+		{"spec rule from jobgen.Build", badTimeout, []string{"https://a.test"}, nil, "--timeout is not a valid duration: \"soon\""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

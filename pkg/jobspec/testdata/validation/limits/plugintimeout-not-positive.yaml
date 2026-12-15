@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  limits: {pluginTimeout: "0"}
+wantErr: true
+wantField: limits.pluginTimeout
+wantMessage: "`limits.pluginTimeout` must be > 0, got \"0\""
