@@ -7,11 +7,21 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Decodo/pobear/pkg/provider"
+	"github.com/Decodo/pobear/services/cli/internal/providerator"
 )
 
 const (
-	tierScreenBackHint   = "enter: save   esc: cancel"
-	tierScreenFooterHint = "↑/↓ move   ←/→ change   enter save   esc cancel"
+	tierScreenBackHint      = "esc: cancel"
+	tierScreenDirtyBackHint = "unsaved changes · esc: discard"
+	tierScreenFooterHint    = "↑/↓ move   ←/→ change   enter next   esc cancel"
+	providerRowFooterHint   = "↑/↓ move   enter choose provider   esc cancel"
+	templateRowFooterHint   = "↑/↓ move   enter choose template   esc cancel"
+	saveRowFooterHint       = "↑/↓ move   enter save changes   esc cancel"
+	clearRowFooterHint      = "↑/↓ move   enter clear   esc cancel"
+	closeRowFooterHint      = "↑/↓ move   enter close   esc cancel"
+	saveChangesAction       = "saveChanges"
+	clearAction             = "clear"
+	closeAction             = "close"
 )
 
 func tierScreenTitle(tier string) string {
@@ -26,20 +36,27 @@ func tierScreenTitle(tier string) string {
 }
 
 func tierScreenFields(tier string, fc fetchConfig, manifests []*provider.Manifest) []field {
+	var fields []field
 	switch tier {
 	case "local":
-		return localTierFields(fc)
+		fields = localTierFields(fc)
 	case "proxy":
-		return proxyTierFields(fc)
+		fields = proxyTierFields(fc)
 	default:
-		return providerTierFields(fc, manifests)
+		fields = providerTierFields(fc, manifests)
 	}
+	return append(fields,
+		field{name: saveChangesAction, label: "[ Save changes ]", kind: fieldChoice, options: []string{""}},
+		field{name: clearAction, label: "[ Clear ]", kind: fieldChoice, options: []string{""}},
+		field{name: closeAction, label: "[ Close ]", kind: fieldChoice, options: []string{""}},
+	)
 }
 
 type tierScreen struct {
 	tier      string
 	target    *fetchConfig
 	draft     fetchConfig
+	baseline  fetchConfig
 	manifests []*provider.Manifest
 	onDone    func()
 
@@ -53,7 +70,19 @@ func newTierScreen(tier string, fc *fetchConfig, manifests []*provider.Manifest,
 	draft.providerOptions = maps.Clone(fc.providerOptions)
 	s := &tierScreen{tier: tier, target: fc, draft: draft, manifests: manifests, onDone: onDone}
 	s.rebuild()
+	s.baseline = s.synced()
 	return s
+}
+
+func (s *tierScreen) synced() fetchConfig {
+	snap := *s
+	snap.draft.providerOptions = maps.Clone(s.draft.providerOptions)
+	snap.syncToDraft()
+	return snap.draft
+}
+
+func (s *tierScreen) dirty() bool {
+	return !s.synced().equal(s.baseline)
 }
 
 func (s *tierScreen) rebuild() {
@@ -86,13 +115,16 @@ func (s *tierScreen) refocus() {
 }
 
 func (s *tierScreen) syncToDraft() {
-	if s.tier == "local" {
-		s.draft.localConfigured = true
-	}
 	skipOptions := s.tier == "provider" && syncProviderOrTemplateChanged(s.fields, &s.draft)
 
 	for _, fld := range s.fields {
 		switch {
+		case fld.name == "profile" && s.tier == "local":
+			s.draft.localConfigured = fld.value() != localOff
+			s.draft.profile = fld.value()
+			if !s.draft.localConfigured {
+				s.draft.profile = s.target.profile
+			}
 		case fld.name == "profile":
 			s.draft.profile = fld.value()
 		case fld.name == "proxyURL":
@@ -119,12 +151,12 @@ func (s *tierScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return s, nil
 
 	case tea.KeyMsg:
+		if cmd, ok := s.openPicker(msg); ok {
+			return s, cmd
+		}
 		switch msg.String() {
 		case "enter":
-			s.syncToDraft()
-			*s.target = s.draft
-			s.onDone()
-			return s, popScreen()
+			return s, s.enter()
 		case "esc":
 			return s, popScreen()
 		case "up", "down":
@@ -167,6 +199,121 @@ func (s *tierScreen) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return s, nil
 }
 
+func (s *tierScreen) openPicker(key tea.KeyMsg) (tea.Cmd, bool) {
+	if s.cursor >= len(s.fields) {
+		return nil, false
+	}
+	row := s.fields[s.cursor].name
+	if row != "provider" && row != "template" {
+		return nil, false
+	}
+	filter := ""
+	switch key.Type {
+	case tea.KeyEnter, tea.KeyRight:
+	case tea.KeyRunes:
+		filter = string(key.Runes)
+	default:
+		return nil, false
+	}
+
+	s.syncToDraft()
+	if row == "provider" {
+		return s.providerPicker(filter), true
+	}
+	return s.templatePicker(filter), true
+}
+
+func (s *tierScreen) providerPicker(filter string) tea.Cmd {
+	if len(s.manifests) == 0 {
+		return nil
+	}
+	items := make([]pickerItem, len(s.manifests))
+	for i, m := range s.manifests {
+		items[i] = pickerItem{name: m.Name}
+	}
+	return pushScreen(newListPicker("Provider", providersNoun, items, s.draft.providerName, filter, s.pickProvider))
+}
+
+func (s *tierScreen) templatePicker(filter string) tea.Cmd {
+	m, ok := providerator.Lookup(s.manifests, s.draft.providerName)
+	if !ok {
+		return nil
+	}
+	current := effectiveTemplateName(m, s.draft.templateName)
+	return pushScreen(newListPicker("Template", templatesNoun, templateItems(m.Templates), current, filter, s.pickTemplate))
+}
+
+func (s *tierScreen) pickProvider(name string) {
+	if name != s.draft.providerName {
+		s.draft.providerName = name
+		s.draft.templateName = ""
+		s.draft.providerOptions = nil
+	}
+	s.rebuild()
+	s.moveToNextRow()
+}
+
+func (s *tierScreen) pickTemplate(name string) {
+	if name != s.draft.templateName {
+		s.draft.templateName = name
+		s.draft.providerOptions = nil
+	}
+	s.rebuild()
+	s.moveToNextRow()
+}
+
+func (s *tierScreen) moveToNextRow() {
+	s.cursor = (s.cursor + 1) % len(s.fields)
+	s.refocus()
+}
+
+func (s *tierScreen) enter() tea.Cmd {
+	if s.cursor >= len(s.fields) {
+		return nil
+	}
+	switch s.fields[s.cursor].name {
+	case saveChangesAction:
+		s.syncToDraft()
+		*s.target = s.draft
+		s.onDone()
+		return popScreen()
+	case clearAction:
+		s.draft.clearTier(s.tier)
+		s.rebuild()
+		s.cursor = 0
+		s.refocus()
+		return nil
+	case closeAction:
+		return popScreen()
+	default:
+		s.syncToDraft()
+		s.moveToNextRow()
+		return nil
+	}
+}
+
+func (s *tierScreen) footerHint() string {
+	if s.cursor < len(s.fields) {
+		switch s.fields[s.cursor].name {
+		case "provider":
+			return providerRowFooterHint
+		case "template":
+			return templateRowFooterHint
+		case saveChangesAction:
+			return saveRowFooterHint
+		case clearAction:
+			return clearRowFooterHint
+		case closeAction:
+			return closeRowFooterHint
+		}
+	}
+	return tierScreenFooterHint
+}
+
 func (s *tierScreen) View() string {
-	return renderForm(s.width, s.height, tierScreenTitle(s.tier), s.fields, s.cursor, "", tierScreenBackHint, tierScreenFooterHint)
+	backHint := tierScreenBackHint
+	if s.dirty() {
+		backHint = tierScreenDirtyBackHint
+	}
+	return renderForm(s.width, s.height, tierScreenTitle(s.tier), s.fields, s.cursor, "", backHint, s.footerHint())
 }

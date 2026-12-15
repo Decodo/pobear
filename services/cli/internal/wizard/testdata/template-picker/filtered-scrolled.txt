@@ -1,0 +1,14 @@
+width=100 height=12 cursor=6 filter=a
+---
+       ┌─ Template ───────────────────────────────────────────── enter: pick   esc: cancel ─┐       
+       │Filter  a                                                                           │       
+       │                                                                                    │       
+       │  amazon_product           (query)                                                  │       
+       │  amazon_search            (query)                                                  │       
+       │  bing_search              (query)                                                  │       
+       │  google_search            (query)                                                  │       
+       │› google_travel_hotels                                                              │       
+       │                                                                                    │       
+       │3-7 shown · 9 of 10 templates                                                       │       
+       └────────────────────────────────────────────────────────────────────────────────────┘       
+       ↑/↓ move   type to filter   enter pick   esc cancel                                          

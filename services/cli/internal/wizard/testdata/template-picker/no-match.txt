@@ -1,0 +1,22 @@
+width=100 height=20 cursor=0 filter=zzz
+---
+                                                                                                    
+       ┌─ Template ───────────────────────────────────────────── enter: pick   esc: cancel ─┐       
+       │Filter  zzz                                                                         │       
+       │                                                                                    │       
+       │no templates match "zzz"                                                            │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │0 of 10 templates                                                                   │       
+       └────────────────────────────────────────────────────────────────────────────────────┘       
+       ↑/↓ move   type to filter   enter pick   esc cancel                                          
+                                                                                                    
+                                                                                                    
