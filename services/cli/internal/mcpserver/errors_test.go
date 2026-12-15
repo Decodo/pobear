@@ -38,14 +38,29 @@ func TestToolErrorNamesInputsNotFlags(t *testing.T) {
 			want: `options needs provider to be set; set options.geo to choose`,
 		},
 		{
+			name: "provider option error passes through",
+			in:   `acme option "device" must be one of desktop, mobile, got "--geo tablet"`,
+			want: `acme option "device" must be one of desktop, mobile, got "--geo tablet"`,
+		},
+		{
+			name: "ambiguous template names the input",
+			in:   `acme has more than one template and none is marked default; --template is required`,
+			want: `acme has more than one template and none is marked default; template is required`,
+		},
+		{
 			name: "a flag name inside a quoted value is kept",
 			in:   `acme has no option "a--css"; unknown template "amazn--proxy"`,
 			want: `acme has no option "a--css"; unknown template "amazn--proxy"`,
 		},
 		{
-			name: "a flag name followed by a space inside a quoted value is still rewritten",
+			name: "a flag name followed by a space inside a quoted value is kept",
 			in:   `acme has no option "x --css y"`,
-			want: `acme has no option "x css y"`,
+			want: `acme has no option "x --css y"`,
+		},
+		{
+			name: "a flag outside quotes is renamed while the same text inside them is kept",
+			in:   `--header "--css x" duplicates "Accept"; header names are case-insensitive`,
+			want: `headers "--css x" duplicates "Accept"; header names are case-insensitive`,
 		},
 	}
 	for _, tt := range tests {

@@ -74,6 +74,12 @@ func TestFlagErrorToCLIError(t *testing.T) {
 			wantMsg:  `--css field "title" is not a valid CSS selector: expected identifier, found [ instead`,
 		},
 		{
+			name:     "backtick inside the quoted value is kept",
+			err:      &jobspec.ValidationError{Field: "source.crawl.include", Message: "`source.crawl.include` is not a valid `glob` pattern: \"[`\""},
+			wantCode: exitcode.UsageError,
+			wantMsg:  "--include is not a valid glob pattern: \"[`\"",
+		},
+		{
 			name:     "field not in the table",
 			err:      &jobspec.ValidationError{Field: "sink.path", Message: "`sink.path` is required"},
 			wantCode: exitcode.UsageError,

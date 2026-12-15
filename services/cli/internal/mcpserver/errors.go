@@ -3,6 +3,8 @@ package mcpserver
 import (
 	"errors"
 	"strings"
+
+	"github.com/Decodo/pobear/services/cli/internal/command"
 )
 
 var flagNames = strings.NewReplacer(
@@ -30,12 +32,12 @@ var flagNames = strings.NewReplacer(
 )
 
 func toolError(err error) error {
-	return errors.New(flagNames.Replace(err.Error()))
+	return errors.New(command.MapUnquoted(err.Error(), flagNames.Replace))
 }
 
 func toolWarnings(warnings []string) []string {
 	for i, w := range warnings {
-		warnings[i] = flagNames.Replace(w)
+		warnings[i] = command.MapUnquoted(w, flagNames.Replace)
 	}
 	return warnings
 }

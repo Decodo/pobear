@@ -1,0 +1,15 @@
+args: scrape https://example.com --provider acme --opt device=tablet
+stdout: ""
+stderr: |
+    pobear: acme option "device" must be one of desktop, mobile, got "tablet"
+exit: 3
+providers:
+    acme.yaml: |
+        name: acme
+        endpoint: http://127.0.0.1:1/api
+        auth: {type: bearer, credential: token}
+        options:
+          - {name: render, type: bool}
+          - {name: device, type: enum, values: [desktop, mobile]}
+        request: {body: {url: "{{ .URL }}"}}
+        response: {body: "$.content"}

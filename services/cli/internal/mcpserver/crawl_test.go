@@ -184,6 +184,16 @@ func TestCrawlErrorsAreToolErrors(t *testing.T) {
 			wantText: `exclude is not a valid glob pattern: "["`,
 		},
 		{
+			name:     "a flag name inside a scope value is echoed unchanged",
+			args:     map[string]any{"url": "https://a.test/", "scope": "a --depth b"},
+			wantText: `scope must be one of same-host, same-domain, any, got "a --depth b"`,
+		},
+		{
+			name:     "a backtick inside an include glob is echoed unchanged",
+			args:     map[string]any{"url": "https://a.test/", "include": []any{"[`"}},
+			wantText: "include is not a valid glob pattern: \"[`\"",
+		},
+		{
 			name:     "zero maxDuration",
 			args:     map[string]any{"url": "https://a.test/", "maxDuration": "0"},
 			wantText: `maxDuration must be > 0, got "0"`,

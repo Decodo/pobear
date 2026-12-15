@@ -46,7 +46,7 @@ func resolveProviderOptions(fc fetchConfig, providersDir string, urlTemplatesOnl
 			set[name] = value
 		}
 	}
-	options, err = providerator.ValidateOptions(declared, set)
+	options, err = providerator.ValidateOptions(m.Name, declared, set)
 	if err != nil {
 		return "", nil, err
 	}

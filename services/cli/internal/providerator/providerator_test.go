@@ -138,8 +138,9 @@ func TestResolveTemplateRequiredWhenNoneDefault(t *testing.T) {
 	}
 
 	_, err := providerator.ResolveTemplate(m, "")
-	if err == nil {
-		t.Fatalf("expected an error (template required, none marked default), got nil")
+	want := "acme has more than one template and none is marked default; --template is required"
+	if err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 }
 
@@ -168,15 +169,15 @@ func TestResolveTemplateUnknownNameErrors(t *testing.T) {
 	}
 
 	_, err := providerator.ResolveTemplate(m, "bogus")
-	if err == nil {
-		t.Fatalf("expected an error (unknown template name), got nil")
+	if want := `acme has no template "bogus"`; err == nil || err.Error() != want {
+		t.Fatalf("err = %v, want %q", err, want)
 	}
 }
 
 func TestValidateOptionsBoolCoercion(t *testing.T) {
 	declared := []provider.Option{{Name: "render", Type: "bool", Default: false}}
 
-	got, err := providerator.ValidateOptions(declared, map[string]string{"render": "true"})
+	got, err := providerator.ValidateOptions("acme", declared, map[string]string{"render": "true"})
 	if err != nil {
 		t.Fatalf("ValidateOptions: %v", err)
 	}
@@ -189,7 +190,7 @@ func TestValidateOptionsIntCoercionAndRange(t *testing.T) {
 	minV, maxV := 0, 60000
 	declared := []provider.Option{{Name: "maxWait", Type: "int", Min: &minV, Max: &maxV}}
 
-	got, err := providerator.ValidateOptions(declared, map[string]string{"maxWait": "5000"})
+	got, err := providerator.ValidateOptions("acme", declared, map[string]string{"maxWait": "5000"})
 	if err != nil {
 		t.Fatalf("ValidateOptions: %v", err)
 	}
@@ -198,40 +199,45 @@ func TestValidateOptionsIntCoercionAndRange(t *testing.T) {
 	}
 }
 
-func TestValidateOptionsIntOutOfRangeErrors(t *testing.T) {
+func TestValidateOptionsErrors(t *testing.T) {
 	minV, maxV := 0, 60000
-	declared := []provider.Option{{Name: "maxWait", Type: "int", Min: &minV, Max: &maxV}}
-
-	_, err := providerator.ValidateOptions(declared, map[string]string{"maxWait": "70000"})
-	if err == nil {
-		t.Fatalf("expected an error (70000 > max 60000), got nil")
+	declared := []provider.Option{
+		{Name: "render", Type: "bool"},
+		{Name: "maxWait", Type: "int", Min: &minV, Max: &maxV},
+		{Name: "geo", Type: "string", Pattern: "^[a-z]{2}$"},
+		{Name: "device", Type: "enum", Values: []string{"desktop", "mobile"}},
+	}
+	tests := []struct {
+		name string
+		opts map[string]string
+		want string
+	}{
+		{"unknown option", map[string]string{"sessionId": "abc"}, `acme has no option "sessionId"`},
+		{"bool", map[string]string{"render": "yes"}, `acme option "render" must be a bool, got "yes"`},
+		{"int", map[string]string{"maxWait": "soon"}, `acme option "maxWait" must be an int, got "soon"`},
+		{"int below min", map[string]string{"maxWait": "-1"}, `acme option "maxWait" must be >= 0, got -1`},
+		{"int above max", map[string]string{"maxWait": "70000"}, `acme option "maxWait" must be <= 60000, got 70000`},
+		{"pattern", map[string]string{"geo": "USA"}, `acme option "geo" must match pattern "^[a-z]{2}$", got "USA"`},
+		{"enum", map[string]string{"device": "tablet"}, `acme option "device" must be one of desktop, mobile, got "tablet"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := providerator.ValidateOptions("acme", declared, tt.opts)
+			if err == nil || err.Error() != tt.want {
+				t.Errorf("err = %v, want %q", err, tt.want)
+			}
+		})
 	}
 }
 
-func TestValidateOptionsPatternMismatchErrors(t *testing.T) {
-	declared := []provider.Option{{Name: "geo", Type: "string", Pattern: "^[a-z]{2}$"}}
-
-	_, err := providerator.ValidateOptions(declared, map[string]string{"geo": "USA"})
-	if err == nil {
-		t.Fatalf("expected an error (USA doesn't match ^[a-z]{2}$), got nil")
-	}
-}
-
-func TestValidateOptionsEnumOutsideValuesErrors(t *testing.T) {
-	declared := []provider.Option{{Name: "device", Type: "enum", Values: []string{"desktop", "mobile"}}}
-
-	_, err := providerator.ValidateOptions(declared, map[string]string{"device": "tablet"})
-	if err == nil {
-		t.Fatalf("expected an error (tablet not in [desktop, mobile]), got nil")
-	}
-}
-
-func TestValidateOptionsUnknownNameErrors(t *testing.T) {
+func TestValidateOptionsReportsTheFirstBadOptionByName(t *testing.T) {
 	declared := []provider.Option{{Name: "render", Type: "bool"}}
-
-	_, err := providerator.ValidateOptions(declared, map[string]string{"sessionId": "abc"})
-	if err == nil {
-		t.Fatalf("expected an error (sessionId not declared), got nil")
+	opts := map[string]string{"render": "yes", "a": "1", "b": "1", "c": "1", "d": "1"}
+	for range 20 {
+		_, err := providerator.ValidateOptions("acme", declared, opts)
+		if want := `acme has no option "a"`; err == nil || err.Error() != want {
+			t.Fatalf("err = %v, want %q", err, want)
+		}
 	}
 }
 

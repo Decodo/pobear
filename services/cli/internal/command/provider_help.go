@@ -3,6 +3,8 @@ package command
 import (
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -115,11 +117,7 @@ func findUnknownOption(declared []provider.Option, opts map[string]string) (stri
 	for _, o := range declared {
 		byName[o.Name] = true
 	}
-	keys := make([]string, 0, len(opts))
-	for k := range opts {
-		keys = append(keys, k)
-	}
-	for _, k := range keys {
+	for _, k := range slices.Sorted(maps.Keys(opts)) {
 		if !byName[k] {
 			return k, true
 		}
@@ -163,7 +161,7 @@ func resolveProviderOptions(providers *providerator.Providerator, credentialsPat
 		return nil, nil, newCLIError(exitcode.UsageError, "%s has no option %q", m.Name, badName)
 	}
 
-	validated, verr := providerator.ValidateOptions(declared, opts)
+	validated, verr := providerator.ValidateOptions(m.Name, declared, opts)
 	if verr != nil {
 		return nil, nil, newCLIError(exitcode.UsageError, "%v", verr)
 	}

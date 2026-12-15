@@ -1,0 +1,7 @@
+args: crawl {{base}}/page.html --include [`
+stdout: ""
+stderr: |
+    pobear: --include is not a valid glob pattern: "[`"
+exit: 3
+fixtures:
+    page.html: <h1>Hello</h1><p>world</p>

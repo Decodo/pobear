@@ -318,8 +318,8 @@ The `provider` tier takes no `profile` and sends no default headers; its
 | `rps` | `int` | `0` (scrape CLI) / `16` (crawl CLI); `0` in a bare spec | `0` = unlimited; negative rejected; caps total requests/sec across every host combined, not per host |
 | `retries` | `int` | `3` | `>= 1` (the first attempt counts) |
 | `backoff` | enum | `exponential` (CLI default) | only `exponential` is currently a valid value — anything else rejected, not silently substituted |
-| `pluginConcurrency` | `int` | `0` | `__rpc` mode only; ignored elsewhere |
-| `pluginTimeout` | duration string | `30s` | `__rpc` mode only; ignored elsewhere |
+| `pluginConcurrency` | `int` | `0` | used only in `__rpc` mode, but validated in every mode |
+| `pluginTimeout` | duration string | `30s` | used only in `__rpc` mode, but validated in every mode (must be > 0) |
 | `maxProviderRequests` | `int` | `0` | `0` = no cap; negative rejected; caps the HTTP requests sent to the provider across the whole job, retries included |
 
 `concurrency` genuinely bounds how many fetches run at once, for both a plain

@@ -261,7 +261,11 @@ func flagErrorToCLIError(err error) *cliError {
 	if !ok {
 		return buildErrorToCLIError(err)
 	}
-	return newCLIError(exitcode.UsageError, "%s%s", flag, strings.ReplaceAll(rest, "`", ""))
+	return newCLIError(exitcode.UsageError, "%s%s", flag, MapUnquoted(rest, removeBackticks))
+}
+
+func removeBackticks(s string) string {
+	return strings.ReplaceAll(s, "`", "")
 }
 
 func printSpecOrRun(ctx context.Context, runner JobRunner, resolvedIn, defaultsIn jobgen.Input, printSpec, printSpecVerbose, bare, failOnEmpty bool, rawField, outPath string, stdout, stderr io.Writer) (int, *cliError) {

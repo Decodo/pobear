@@ -884,7 +884,8 @@ Both tools take these fetch inputs:
 | `maxChars` | — | `40000` for `scrape`, `2000` for `crawl` |
 
 A `css` or `options` key can't contain `=`, and a `headers` key can't contain
-`:`; either is a tool error.
+`:`; any of these keys that is empty or only spaces is refused too. Each is a
+tool error.
 
 `crawl` also takes:
 
@@ -932,7 +933,7 @@ and `skipped` counts. A page has these fields, each left out when empty except
 | `truncated` | `markdown` or `body` was cut at `maxChars` characters |
 | `data` | the `css` fields |
 | `error`, `kind` | on a failed page, the error and its class (`blocked`, `rateLimit`, `timeout`, `network`, `http`, …) |
-| `warnings` | top level, not per page: the same warnings the CLI prints to stderr (for example a provider option left unset) |
+| `warnings` | top level, not per page: the warnings the CLI prints to stderr, naming tool inputs instead of flags (for example a provider option left unset: `set options.geo to choose`) |
 
 A blocked or failed page is a normal result with `ok: false`, not a tool
 error, so it still carries its tier, status and block reason:

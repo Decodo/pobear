@@ -148,6 +148,11 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 			wantText: "headers key can't be empty",
 		},
 		{
+			name:     "header name of only spaces",
+			args:     map[string]any{"url": "https://a.test", "headers": map[string]any{"  ": "v"}},
+			wantText: "headers key can't be empty",
+		},
+		{
 			name:     "header names that differ only in case",
 			args:     map[string]any{"url": "https://a.test", "headers": map[string]any{"Accept": "a", "accept": "b"}},
 			wantText: `headers "accept" duplicates "Accept"; header names are case-insensitive`,

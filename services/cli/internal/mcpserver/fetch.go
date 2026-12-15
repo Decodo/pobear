@@ -53,7 +53,7 @@ func pairs(field string, m map[string]string, cut, sep string) ([]string, error)
 	}
 	out := make([]string, 0, len(m))
 	for _, k := range slices.Sorted(maps.Keys(m)) {
-		if k == "" {
+		if strings.TrimSpace(k) == "" {
 			return nil, fmt.Errorf("%s key can't be empty", field)
 		}
 		if strings.Contains(k, cut) {

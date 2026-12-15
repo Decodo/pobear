@@ -2,9 +2,11 @@ package providerator
 
 import (
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Decodo/pobear/pkg/provider"
 	"github.com/Decodo/pobear/providers"
@@ -42,27 +44,28 @@ func ResolveTemplate(m *provider.Manifest, templateName string) ([]provider.Opti
 func wrapTemplateSelectionError(err error) error {
 	switch e := err.(type) {
 	case *provider.ErrTemplateNotFound:
-		return fmt.Errorf("providerator: %s has no template %q", e.Manifest, e.Name)
+		return fmt.Errorf("%s has no template %q", e.Manifest, e.Name)
 	case *provider.ErrTemplateAmbiguous:
-		return fmt.Errorf("providerator: %s has more than one template and none is marked default; --template is required", e.Manifest)
+		return fmt.Errorf("%s has more than one template and none is marked default; --template is required", e.Manifest)
 	default:
 		return err
 	}
 }
 
-func ValidateOptions(declared []provider.Option, opts map[string]string) (map[string]any, error) {
+func ValidateOptions(providerName string, declared []provider.Option, opts map[string]string) (map[string]any, error) {
 	byName := make(map[string]provider.Option, len(declared))
 	for _, o := range declared {
 		byName[o.Name] = o
 	}
 
 	result := make(map[string]any, len(opts))
-	for name, raw := range opts {
+	for _, name := range slices.Sorted(maps.Keys(opts)) {
+		raw := opts[name]
 		opt, ok := byName[name]
 		if !ok {
-			return nil, fmt.Errorf("providerator: no option %q", name)
+			return nil, fmt.Errorf("%s has no option %q", providerName, name)
 		}
-		v, err := coerceOption(opt, raw)
+		v, err := coerceOption(providerName, opt, raw)
 		if err != nil {
 			return nil, err
 		}
@@ -71,29 +74,29 @@ func ValidateOptions(declared []provider.Option, opts map[string]string) (map[st
 	return result, nil
 }
 
-func coerceOption(opt provider.Option, raw string) (any, error) {
+func coerceOption(providerName string, opt provider.Option, raw string) (any, error) {
 	switch opt.Type {
 	case "bool":
 		b, err := strconv.ParseBool(raw)
 		if err != nil {
-			return nil, fmt.Errorf("providerator: option %q must be a bool, got %q", opt.Name, raw)
+			return nil, fmt.Errorf("%s option %q must be a bool, got %q", providerName, opt.Name, raw)
 		}
 		return b, nil
 	case "int":
 		n, err := strconv.Atoi(raw)
 		if err != nil {
-			return nil, fmt.Errorf("providerator: option %q must be an int, got %q", opt.Name, raw)
+			return nil, fmt.Errorf("%s option %q must be an int, got %q", providerName, opt.Name, raw)
 		}
 		if opt.Min != nil && n < *opt.Min {
-			return nil, fmt.Errorf("providerator: option %q must be >= %d, got %d", opt.Name, *opt.Min, n)
+			return nil, fmt.Errorf("%s option %q must be >= %d, got %d", providerName, opt.Name, *opt.Min, n)
 		}
 		if opt.Max != nil && n > *opt.Max {
-			return nil, fmt.Errorf("providerator: option %q must be <= %d, got %d", opt.Name, *opt.Max, n)
+			return nil, fmt.Errorf("%s option %q must be <= %d, got %d", providerName, opt.Name, *opt.Max, n)
 		}
 		return n, nil
 	case "enum":
 		if !slices.Contains(opt.Values, raw) {
-			return nil, fmt.Errorf("providerator: option %q must be one of %v, got %q", opt.Name, opt.Values, raw)
+			return nil, fmt.Errorf("%s option %q must be one of %s, got %q", providerName, opt.Name, strings.Join(opt.Values, ", "), raw)
 		}
 		return raw, nil
 	case "string":
@@ -103,7 +106,7 @@ func coerceOption(opt provider.Option, raw string) (any, error) {
 				return nil, err
 			}
 			if !matched {
-				return nil, fmt.Errorf("providerator: option %q must match pattern %q, got %q", opt.Name, opt.Pattern, raw)
+				return nil, fmt.Errorf("%s option %q must match pattern %q, got %q", providerName, opt.Name, opt.Pattern, raw)
 			}
 		}
 		return raw, nil
