@@ -136,6 +136,7 @@ func (p *listPicker) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		p.width, p.height = msg.Width, msg.Height
+		p.filter.Width = p.innerWidth() - len(listPickerFilterLabel) - 1
 		p.clampScroll()
 		return p, nil
 

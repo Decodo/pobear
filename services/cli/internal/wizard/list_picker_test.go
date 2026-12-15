@@ -1,10 +1,13 @@
 package wizard
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Decodo/pobear/pkg/provider"
 )
@@ -233,6 +236,45 @@ func TestListPickerCountLine(t *testing.T) {
 			end := min(p.offset+p.visibleRows(), len(p.matches))
 			if got := p.countLine(p.offset, end); got != tt.want {
 				t.Errorf("countLine = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestListPickerLongFilterKeepsTheBoxHeight(t *testing.T) {
+	names := make([]string, 34)
+	for i := range names {
+		names[i] = fmt.Sprintf("template_%02d", i)
+	}
+	tests := []struct {
+		name string
+		typ  func(p *listPicker, text string)
+	}{
+		{"typed", func(p *listPicker, text string) {
+			for _, r := range text {
+				p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+			}
+		}},
+		{"pasted", func(p *listPicker, text string) {
+			p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text), Paste: true})
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newTestPicker(pickerItems(names...), "", "", nil)
+			p.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+
+			tt.typ(p, strings.Repeat("a", 116)+"wxyz")
+
+			view := ansi.Strip(p.View())
+			if got := strings.Count(view, "\n") + 1; got != 30 {
+				t.Errorf("View() has %d lines, want 30 (the terminal height)", got)
+			}
+			if !strings.Contains(view, "Template ─") {
+				t.Errorf("View() lost the title; first line %q", strings.SplitN(view, "\n", 2)[0])
+			}
+			if !strings.Contains(view, "awxyz") {
+				t.Errorf("View() doesn't show the end of the filter, want it scrolled to the cursor:\n%s", view)
 			}
 		})
 	}
