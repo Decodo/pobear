@@ -38,12 +38,19 @@ type docContract struct {
 	Summary string `json:"summary"`
 }
 
+type docRecipe struct {
+	ID      string   `json:"id"`
+	Summary string   `json:"summary"`
+	Steps   []string `json:"steps"`
+}
+
 type docPayload struct {
 	Version   string        `json:"version"`
 	Commands  []docCommand  `json:"commands"`
 	ExitCodes []docExitCode `json:"exitCodes"`
 	Output    docOutput     `json:"output"`
 	Contracts []docContract `json:"contracts"`
+	Recipes   []docRecipe   `json:"recipes"`
 }
 
 func (d *Docs) Run(_ context.Context, args []string, _ io.Reader, stdout, stderr io.Writer) int {
@@ -139,6 +146,17 @@ func (d *Docs) payload() docPayload {
 				Summary: "`blockReason` and `attempts` (tier, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. Reasons: `status-<code>`, `block-page:<vendor>`, `challenge-header:<vendor>`, `vendor-cookie:<vendor>`, `empty-page`, `expect`, or the fault kind",
 			},
 		},
+		Recipes: []docRecipe{
+			{
+				ID:      "find-by-name",
+				Summary: "find a site or page by name: search Google through the decodo provider with parsed results, take the first organic result's URL, then scrape it. Run the steps in order and stop at the first that exits non-zero: step 1 exits with pobear's exit code, step 2 when the search has no organic result. Needs a decodo credential (`pobear auth decodo`); the search is one provider request",
+				Steps: []string{
+					`json=$(pobear scrape --provider decodo --template google_search --query '<name>' --opt parse=true --bare)`,
+					`url=$(printf '%s\n' "$json" | jq -er '.results.results.organic[0].url // empty')`,
+					`pobear scrape "$url" -e markdown-only-main --ladder --provider decodo`,
+				},
+			},
+		},
 	}
 }
 
@@ -169,6 +187,14 @@ func printDocs(stdout io.Writer, p docPayload) {
 	fmt.Fprintln(stdout, "\nContracts:")
 	for _, c := range p.Contracts {
 		fmt.Fprintf(stdout, "  %s\n    %s\n", c.ID, c.Summary)
+	}
+
+	fmt.Fprintln(stdout, "\nRecipes:")
+	for _, r := range p.Recipes {
+		fmt.Fprintf(stdout, "  %s\n    %s\n", r.ID, r.Summary)
+		for _, step := range r.Steps {
+			fmt.Fprintf(stdout, "    $ %s\n", step)
+		}
 	}
 
 	fmt.Fprintln(stdout, "\nRun `pobear docs --json` for the same content as a parseable document.")

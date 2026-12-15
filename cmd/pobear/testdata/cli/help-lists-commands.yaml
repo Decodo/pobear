@@ -15,5 +15,7 @@ stdout: |
       scrape     Scrape a single URL, or every URL listed in a file
       version    Print the version pobear was built from
       wizard     Launch the interactive full-screen wizard
+    
+    Scripts and agents: run `pobear docs --json` for the output contract, exit codes and recipes.
 stderr: ""
 exit: 0
