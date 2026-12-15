@@ -279,3 +279,50 @@ func TestListPickerLongFilterKeepsTheBoxHeight(t *testing.T) {
 		})
 	}
 }
+
+func TestListPickerLongFilterSurvivesAResize(t *testing.T) {
+	names := make([]string, 34)
+	for i := range names {
+		names[i] = fmt.Sprintf("template_%02d", i)
+	}
+	filter := strings.Repeat("a", 60) + "MIDDLE" + strings.Repeat("b", 50) + "wxyz"
+	tests := []struct {
+		name           string
+		from, to       tea.WindowSizeMsg
+		left           int
+		wantNearCursor string
+	}{
+		{"narrower, cursor at the end", tea.WindowSizeMsg{Width: 100, Height: 30}, tea.WindowSizeMsg{Width: 70, Height: 20}, 0, "bwxyz"},
+		{"narrower, cursor in the middle", tea.WindowSizeMsg{Width: 100, Height: 30}, tea.WindowSizeMsg{Width: 70, Height: 20}, 54, "MIDDLE"},
+		{"wider", tea.WindowSizeMsg{Width: 70, Height: 20}, tea.WindowSizeMsg{Width: 100, Height: 30}, 0, "bwxyz"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			p := newTestPicker(pickerItems(names...), "", "", nil)
+			p.Update(tt.from)
+			p.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(filter), Paste: true})
+			for range tt.left {
+				p.Update(tea.KeyMsg{Type: tea.KeyLeft})
+			}
+
+			p.Update(tt.to)
+
+			view := ansi.Strip(p.View())
+			if got := strings.Count(view, "\n") + 1; got != tt.to.Height {
+				t.Errorf("View() has %d lines after resizing to %dx%d, want %d", got, tt.to.Width, tt.to.Height, tt.to.Height)
+			}
+			if !strings.Contains(view, "Template ─") {
+				t.Errorf("View() lost the title; first line %q", strings.SplitN(view, "\n", 2)[0])
+			}
+			if !strings.Contains(view, tt.wantNearCursor) {
+				t.Errorf("View() doesn't show %q near the cursor:\n%s", tt.wantNearCursor, view)
+			}
+			if p.filter.Value() != filter {
+				t.Errorf("filter = %q, want it unchanged by the resize", p.filter.Value())
+			}
+			if want := len(filter) - tt.left; p.filter.Position() != want {
+				t.Errorf("cursor at %d after the resize, want it kept at %d", p.filter.Position(), want)
+			}
+		})
+	}
+}
