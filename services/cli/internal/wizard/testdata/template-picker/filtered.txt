@@ -1,0 +1,22 @@
+width=100 height=20 cursor=1 filter=search
+---
+                                                                                                    
+       ┌─ Template ───────────────────────────────────────────── enter: pick   esc: cancel ─┐       
+       │Filter  search                                                                      │       
+       │                                                                                    │       
+       │  amazon_search            (query)                                                  │       
+       │› bing_search              (query)                                                  │       
+       │  google_search            (query)                                                  │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │                                                                                    │       
+       │3 of 10 templates                                                                   │       
+       └────────────────────────────────────────────────────────────────────────────────────┘       
+       ↑/↓ move   type to filter   enter pick   esc cancel                                          
+                                                                                                    
+                                                                                                    

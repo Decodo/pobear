@@ -1050,103 +1050,170 @@ defaults to `bare` (no extraction stage; the scraped page is returned as-is, sam
 as CLI's default `--extract ""`).
 
 ```
-┌─ Scrape ───────────────────────────────────────────────────────── esc: back to menu ─┐
-│                                                                                      │
-│      URL           (one per line)                                                    │
-│                                                                                      │
-│   › Local          — not set     (enter to configure)                                │
-│      Proxy          — not set     (enter to configure)                               │
-│      Provider        — not set     (enter to configure)                              │
-│      Extract       bare        (the fetched body, no envelope)                       │
-│      Concurrency   8                                                                 │
-│      Retries       3                                                                 │
-│                                                                                      │
-│   [ Save as job.yaml ]   [ Run ]                                                     │
-│                                                                                      │
-└──────────────────────────────────────────────────────────────────────────────────────┘
+┌─ Scrape ─────────────────────────────────────────────────────── esc: back to menu ─┐
+│                                                                                    │
+│› URL            (one per line)                                                     │
+│  Local          — not set      (enter to configure)                                │
+│  Proxy          — not set      (enter to configure)                                │
+│  Provider       — not set      (enter to configure)                                │
+│  Extract        bare           (the fetched body, no envelope)                     │
+│  Concurrency    8                                                                  │
+│  Retries        3                                                                  │
+│  [ Save as job.yaml ]                                                              │
+│  [ Run ]                                                                           │
+│                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────┘
   ↑/↓ move   enter edit   esc back
 ```
 
 ### Each tier row opens its own screen
 
 Pressing `enter` on `Local`, `Proxy`, or `Provider` pushes a dedicated screen for
-that tier, instead of expanding fields inline the way the old single `Fetch via`
-choice did — each tier's own fields live there and nowhere else: `Profile` for
+that tier; each tier's own fields live there and nowhere else: `Profile` for
 `Local`; `Proxy URL` and `Profile` for `Proxy`; `Provider`, `Template`, and that
-provider's declared options for `Provider`. `enter` on a tier screen saves its
-fields and returns to the main form; `esc` returns without saving, so the tier
-keeps its previous values — including its provider, template and options after
-changing the provider or template. Since `enter` saves, a choice field such as
-`Profile` changes with `←`/`→` on these screens. Opening `Local` and pressing
-`enter` straight away is enough to configure it, since it takes no required
-field of its own:
+provider's declared options for `Provider`. Every tier screen ends with three
+buttons: `[ Save changes ]`, `[ Clear ]` and `[ Close ]`.
+
+On these screens `enter` on a field moves to the next row, and `←`/`→` change a
+choice field such as `Profile`. `enter` on `[ Save changes ]` saves the screen's
+fields and returns to the main form. `[ Close ]` and `esc` return without saving,
+so the tier keeps its previous values — including its provider, template and
+options after picking others. While the screen differs from how it opened, the
+border hint reads `unsaved changes · esc: discard` instead of `esc: cancel`;
+undoing the edit brings `esc: cancel` back. `[ Clear ]` stays on the screen and empties the
+tier there: `Profile` goes to `off` on `Local`, `Proxy URL` is emptied on
+`Proxy`, and `Provider` goes back to `— not set`; the cursor moves to the first
+row. `[ Save changes ]` then unsets the tier, and `[ Close ]` keeps it as it was.
+On `Provider` and `Template`, `enter` opens a picker instead (see "Choosing a
+provider or template" below). The footer follows the cursor: `enter next` on a
+field, `enter choose provider` / `enter choose template` on those two rows, and
+`enter save changes`, `enter clear` and `enter close` on the buttons.
+
+`Local`'s `Profile` starts with `off`, and shows `off` until the tier is
+configured. Picking a browser profile and choosing `[ Save changes ]` configures
+it; saving with `off` leaves it unset. `Local` and `Proxy` share the profile, so
+saving `Local` as `off` keeps the profile `Proxy` uses; `Proxy`'s `Profile` has
+no `off`. A fresh `Local` screen:
 
 ```
-┌─ Local ────────────────────────────────────────────────── enter: save   esc: cancel ─┐
-│                                                                                      │
-│   › Profile       chrome      (TLS fingerprint + headers)                            │
-│                                                                                      │
-└──────────────────────────────────────────────────────────────────────────────────────┘
-  ↑/↓ move   ←/→ change   enter save   esc cancel
+┌─ Local ────────────────────────────────────────────────────────────── esc: cancel ─┐
+│                                                                                    │
+│› Profile        off            (don't fetch directly)                              │
+│  [ Save changes ]                                                                  │
+│  [ Clear ]                                                                         │
+│  [ Close ]                                                                         │
+│                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────┘
+  ↑/↓ move   ←/→ change   enter next   esc cancel
 ```
 
 Back on the main form, the row shows a `✓` and a short summary of that tier's own
-configuration once it's been saved — `Local` now reads `✓ chrome`, and stays
-`— not set` for any tier never saved:
+configuration once it's been saved — after `→` to `chrome` and `[ Save changes ]`,
+`Local` reads `✓ chrome`; a tier never saved, or saved empty, reads `— not set`:
 
 ```
-│   › Local          ✓ chrome        (enter to configure)                              │
-│      Proxy          — not set     (enter to configure)                               │
-│      Provider        — not set     (enter to configure)                              │
+│› Local          ✓ chrome       (enter to configure)                                │
+│  Proxy          — not set      (enter to configure)                                │
+│  Provider       — not set      (enter to configure)                                │
 ```
 
 ### Provider — same fields as before, now on their own screen
 
 Selecting `Provider` and pressing `enter` opens a screen with `Provider` plus
 whatever fields **that provider's manifest declares** (`PROVIDER_REFERENCE.md`
-§6) below it. Decodo's `universal` template declares `headless`, `proxy_pool`,
-`geo`, `locale`, and `device_type`, so those are what show up — a provider with a
-`device` option instead would show `Device`, not those. The form isn't hardcoded
-to any provider's fields; it reads them the same way `--opt` validation does.
-An option field left empty isn't sent at all, the same as leaving out `--opt`;
-clearing a field that shows a default (such as `Geo`) sends no value instead, the
-same as `--opt geo=`. The
-real Decodo manifest declares many templates, so `Provider` here is immediately
-followed by a `Template` field:
+§6) below it. Until a provider is chosen, `Provider` reads `— not set` and is the
+only field; with no provider installed at all it reads `(none configured)`.
+Decodo's `universal` template declares options such as `render`, `headless`,
+`proxy_pool` and `geo`, so those are what show up — a provider with a `device`
+option instead would show `Device`, not those. The form isn't hardcoded to any
+provider's fields; it reads them the same way `--opt` validation does. An option
+field left empty isn't sent at all, the same as leaving out `--opt`; clearing a
+field that shows a default (such as `Geo`) sends no value instead, the same as
+`--opt geo=`. The real Decodo manifest declares many templates, so `Provider`
+here is immediately followed by a `Template` field:
 
 ```
-┌─ Provider ─────────────────────────────────────────────── enter: save   esc: cancel ─┐
-│                                                                                      │
-│      Provider      decodo       (type to search)                                    │
-│   › Template      universal    (type to search)                                      │
-│      Headless      html        (universal option)                                    │
-│      Proxy pool    premium     (universal option)                                    │
-│      Geo           —           (universal option)                                    │
-│      Locale         —           (universal option)                                   │
-│      Device type    —           (universal option)                                   │
-│                                                                                      │
-└──────────────────────────────────────────────────────────────────────────────────────┘
+┌─ Provider ─────────────────────────────────────────────────────────── esc: cancel ─┐
+│                                                                                    │
+│  Provider       decodo         (enter to choose)                                   │
+│› Template       universal      (enter to choose)                                   │
+│  Render         false          (universal option)                                  │
+│  Headless       html           (universal option)                                  │
+│  Proxy pool     premium        (universal option)                                  │
+│  Geo            us             (universal option)                                  │
+│  Locale                        (universal option)                                  │
+│  Device type                   (universal option)                                  │
+│  Http method                   (universal option)                                  │
+│  Payload                       (universal option)                                  │
+│  Session id                    (universal option)                                  │
+│  [ Save changes ]                                                                  │
+│  [ Clear ]                                                                         │
+│  [ Close ]                                                                         │
+│                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────┘
+  ↑/↓ move   enter choose template   esc cancel
 ```
 
-Both `Provider` and `Template` support typing to jump straight to a match, not
-just cycling one at a time with the arrow keys — useful once either list grows
-past a handful of entries. If `Provider` has no stored credential, pressing
-`enter` on `[ Run ]` back on the main form shows an error naming the provider and
-pointing at `Manage providers` (or `pobear auth <name>`) instead of starting the
-run — `Save` never checks, since writing a spec to disk doesn't call the provider
-at all. Changing `Provider` to a different one re-reads that provider's manifest
-and swaps the field list below it accordingly, resetting `Template` and its
-options. Back on the main form, `Provider`'s summary combines both: `✓ decodo /
-universal`.
+If `Provider` has no stored credential, pressing `enter` on `[ Run ]` back on the
+main form shows an error naming the provider and pointing at `Manage providers`
+(or `pobear auth <name>`) instead of starting the run — `Save` never checks,
+since writing a spec to disk doesn't call the provider at all. Picking a
+different provider re-reads that provider's manifest and swaps the field list
+below it accordingly, resetting `Template` and its options. Back on the main
+form, `Provider`'s summary combines both: `✓ decodo / universal`.
 
 Any provider that declares two or more templates gets this `Template` field —
 regardless of whether one is marked `default` — so every template the CLI's
 `--template` flag can reach is reachable from the wizard too, not just the
 default. It defaults to the manifest's `default: true` template if one exists,
-otherwise the first declared template. Changing `Template` re-reads that
+otherwise the first declared template. Picking a different template re-reads that
 template's declared options and swaps the field list below it, the same way
-changing `Provider` does. If the manifest has only one template, the `Template`
+picking a provider does. If the manifest has only one template, the `Template`
 field never appears at all — there's nothing to choose.
+
+### Choosing a provider or template
+
+On the `Provider` or `Template` row, `enter`, `→`, or typing a character opens a
+list of every installed provider, or every template the provider declares, with
+the current one highlighted. A typed character becomes the start of the filter.
+Typing filters the list to names that contain the text anywhere, ignoring case,
+so `search` finds `amazon_search`, `google_search` and the rest. `backspace`
+widens it again. Templates that take a query instead of a URL are marked
+`(query)`. The box keeps its height while you filter, and the line at the bottom
+counts the matches:
+
+```
+┌─ Template ───────────────────────────────────────────── enter: pick   esc: cancel ─┐
+│Filter  amazon                                                                      │
+│                                                                                    │
+│› amazon                                                                            │
+│  amazon_bestsellers       (query)                                                  │
+│  amazon_pricing           (query)                                                  │
+│  amazon_product           (query)                                                  │
+│  amazon_search            (query)                                                  │
+│  amazon_sellers           (query)                                                  │
+│                                                                                    │
+│                                                                                    │
+│                                                                                    │
+│                                                                                    │
+│                                                                                    │
+│6 of 34 templates                                                                   │
+└────────────────────────────────────────────────────────────────────────────────────┘
+  ↑/↓ move   type to filter   enter pick   esc cancel
+```
+
+When the list is longer than the box, it scrolls with the cursor and the bottom
+line shows which part is visible, for example `1-10 shown · 34 templates`. With
+no match the list reads `no templates match "<text>"` (or `providers`), and
+`enter` does nothing.
+
+`enter` picks the highlighted entry and returns to the `Provider` screen with the
+cursor on the next row: `Template` after a provider, the template's first option
+after a template, or `[ Save changes ]` when there are no more fields. Picking a
+different provider or template resets the options to the manifest's defaults;
+picking the current one again keeps them. `esc` returns without changing
+anything. A pick is part of the `Provider` screen's edits: `[ Save changes ]`
+saves it, and `[ Close ]` or `esc` there discards it along with everything else.
 
 ### A template that takes a query
 
@@ -1160,10 +1227,10 @@ configured on `Local` or `Proxy` is kept, not cleared: switching back to a
 template that takes a URL brings both rows back as they were.
 
 On the results screen, each row shows its query where a URL would be, and the
-item detail's JSON carries `query` instead of `url`/`finalUrl`. The Crawl form's
-`Template` list leaves templates that take a query out (a crawl only follows
-URLs), and a provider with no template that takes a URL isn't offered there at
-all.
+item detail's JSON carries `query` instead of `url`/`finalUrl`. On the Crawl
+form, the template picker leaves templates that take a query out (a crawl only
+follows URLs), and a provider with no template that takes a URL isn't offered
+there at all.
 
 ```
 │› Query          (one per line)                                                     │
@@ -1211,25 +1278,26 @@ hint next to `Extract` describes the current choice and changes as you cycle:
 ### Crawl — same form model, different fields and defaults
 
 ```
-┌─ Crawl ────────────────────────────────────────────────────────── esc: back to menu ─┐
-│                                                                                      │
-│      Starting URL                                                                    │
-│      Local           — not set     (enter to configure)                              │
-│      Proxy           — not set     (enter to configure)                              │
-│      Provider         — not set     (enter to configure)                             │
-│   › Depth           1           (0 = seeds only)                                    │
-│      Max pages       100         (stop after this many pages)                        │
-│      Scope           same-host   (same-host / same-domain / any)                     │
-│      Sitemap         true        (also seed from /sitemap.xml)                       │
-│      Robots          respect     (respect / ignore robots.txt)                       │
-│      Extract         bare        (the fetched body, no envelope)                     │
-│      Per-host rps    16          (0 = unlimited; default differs from Scrape)        │
-│      Concurrency     8                                                               │
-│      Retries         3                                                               │
-│                                                                                      │
-│   [ Save as job.yaml ]   [ Run ]                                                     │
-│                                                                                      │
-└──────────────────────────────────────────────────────────────────────────────────────┘
+┌─ Crawl ──────────────────────────────────────────────────────── esc: back to menu ─┐
+│                                                                                    │
+│› Starting URL                                                                      │
+│  Local          — not set      (enter to configure)                                │
+│  Proxy          — not set      (enter to configure)                                │
+│  Provider       — not set      (enter to configure)                                │
+│  Depth          1              (0 = seeds only)                                    │
+│  Max pages      100            (stop after this many pages)                        │
+│  Scope          same-host      (same-host / same-domain / any)                     │
+│  Sitemap        true           (also seed from /sitemap.xml)                       │
+│  Robots         respect        (respect / ignore robots.txt)                       │
+│  Extract        bare           (the fetched body, no envelope)                     │
+│  Per-host rps   16             (0 = unlimited)                                     │
+│  Concurrency    8                                                                  │
+│  Retries        3                                                                  │
+│  [ Save as job.yaml ]                                                              │
+│  [ Run ]                                                                           │
+│                                                                                    │
+└────────────────────────────────────────────────────────────────────────────────────┘
+  ↑/↓ move   enter edit   esc back
 ```
 
 `Local`/`Proxy`/`Provider` behave exactly as in `Scrape`'s form above — same tier

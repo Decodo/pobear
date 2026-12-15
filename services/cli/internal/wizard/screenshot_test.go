@@ -9,9 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/Decodo/pobear/pkg/fault"
+	"github.com/Decodo/pobear/pkg/provider"
 )
 
 var updateScreenshots = flag.Bool("update", false, "regenerate testdata screenshots from the current render output")
@@ -462,4 +464,51 @@ func writeItemDetailScreenshot(t *testing.T, path string, width, height int, wra
 	}
 	header := fmt.Sprintf("width=%d height=%d wrap=%s kind=%s", width, height, wrapTok, kind)
 	writeScreenshotFile(t, path, header, view)
+}
+
+func sampleTemplates() []provider.Template {
+	names := []string{"universal", "amazon", "amazon_product", "amazon_search", "bing_search", "google", "google_search", "google_travel_hotels", "walmart", "walmart_product"}
+	out := make([]provider.Template, len(names))
+	for i, n := range names {
+		out[i] = provider.Template{Name: n}
+		if strings.HasSuffix(n, "_search") || strings.HasSuffix(n, "_product") {
+			out[i].Input = provider.InputQuery
+		}
+	}
+	return out
+}
+
+func TestTemplatePickerScreenshotScenarios(t *testing.T) {
+	paths, err := filepath.Glob("testdata/template-picker/*.txt")
+	if err != nil {
+		t.Fatalf("globbing testdata/template-picker: %v", err)
+	}
+	if len(paths) == 0 {
+		t.Fatal("no screenshot files found under testdata/template-picker")
+	}
+
+	for _, path := range paths {
+		t.Run(filepath.Base(path), func(t *testing.T) {
+			tokens, want := readScreenshotFile(t, path)
+			width := mustAtoi(t, path, tokens, "width")
+			height := mustAtoi(t, path, tokens, "height")
+			cursor := mustAtoi(t, path, tokens, "cursor")
+			filter := tokens["filter"]
+
+			p := newListPicker("Template", templatesNoun, templateItems(sampleTemplates()), "", filter, nil)
+			p.Update(tea.WindowSizeMsg{Width: width, Height: height})
+			p.cursor = cursor
+			p.clampScroll()
+			got := ansi.Strip(p.View())
+
+			if *updateScreenshots {
+				header := fmt.Sprintf("width=%d height=%d cursor=%d filter=%s", width, height, cursor, filter)
+				writeScreenshotFile(t, path, header, got)
+				return
+			}
+			if got != want {
+				t.Errorf("listPicker.View() doesn't match %s (run with -update to regenerate)\n--- want ---\n%s\n--- got ---\n%s", path, want, got)
+			}
+		})
+	}
 }

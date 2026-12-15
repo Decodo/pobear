@@ -17,7 +17,6 @@ const (
 	fieldChoice
 	fieldNumber
 	fieldTextArea
-	fieldSearch
 )
 
 var bareEasterEgg bool
@@ -38,8 +37,6 @@ type field struct {
 	options         []string
 	choice          int
 	filter          string
-	searchDefault   string
-	resolved        string
 	displayOverride string
 }
 
@@ -93,42 +90,31 @@ func choiceField(name, label, hint string, options []string, current string) fie
 	return field{name: name, label: label, hint: hint, kind: fieldChoice, options: options, choice: idx}
 }
 
-func templateSearchField(options []string, def, query string) field {
-	ti := textinput.New()
-	ti.Prompt = ""
-	ti.SetValue(query)
-	resolved := def
-	if match, ok := matchSearch(options, query); ok {
-		resolved = match
+func providerPickerRow(current string, available bool) field {
+	f := field{name: "provider", label: "Provider", hint: "(enter to choose)", kind: fieldChoice, options: []string{current}}
+	switch {
+	case !available:
+		f.hint = ""
+		f.displayOverride = "(none configured)"
+	case current == "":
+		f.displayOverride = "— not set"
 	}
-	return field{name: "template", label: "Template", kind: fieldSearch, input: ti, options: options, searchDefault: def, resolved: resolved}
+	return f
 }
 
-func matchSearch(options []string, query string) (string, bool) {
-	if query == "" {
-		return "", false
-	}
-	if idx, ok := firstMatchIndex(options, query); ok {
-		return options[idx], true
-	}
-	return "", false
+func templatePickerRow(current string) field {
+	return field{name: "template", label: "Template", hint: "(enter to choose)", kind: fieldChoice, options: []string{current}}
 }
 
 func (f field) value() string {
 	switch f.kind {
 	case fieldChoice:
 		return f.options[f.choice]
-	case fieldSearch:
-		return f.resolved
 	case fieldTextArea:
 		return f.textarea.Value()
 	default:
 		return f.input.Value()
 	}
-}
-
-func (f field) rawText() string {
-	return f.input.Value()
 }
 
 func (f field) focus() field {
@@ -155,7 +141,7 @@ func (f field) blur() field {
 }
 
 func (f field) isStructural() bool {
-	return f.kind == fieldChoice || f.kind == fieldSearch
+	return f.kind == fieldChoice
 }
 
 func (f field) capturesVerticalNav(dir string) bool {
@@ -204,19 +190,6 @@ func (f field) update(msg tea.Msg) (field, bool) {
 		f.input, cmd = f.input.Update(msg)
 		_ = cmd
 		return f, true
-
-	case fieldSearch:
-		before := f.resolved
-		var cmd tea.Cmd
-		f.input, cmd = f.input.Update(msg)
-		_ = cmd
-		query := f.input.Value()
-		if query == "" {
-			f.resolved = f.searchDefault
-		} else if match, ok := matchSearch(f.options, query); ok {
-			f.resolved = match
-		}
-		return f, f.resolved != before
 
 	case fieldTextArea:
 		f.textarea.SetHeight(f.textareaMaxVisible)
@@ -280,8 +253,6 @@ func (f field) render(cursor bool, valueWidth int) string {
 	switch f.kind {
 	case fieldTextArea:
 		return f.renderTextArea(cursor, valueWidth)
-	case fieldSearch:
-		return f.renderSearch(cursor, valueWidth)
 	}
 
 	marker := " "
@@ -303,21 +274,6 @@ func (f field) render(cursor bool, valueWidth int) string {
 		line += " " + f.hint
 	}
 	return line
-}
-
-func (f field) renderSearch(cursor bool, valueWidth int) string {
-	marker := " "
-	if cursor {
-		marker = "›"
-	}
-	value := f.input.Value()
-	if cursor {
-		value = f.input.View()
-	}
-	value = padRightPlain(value, valueWidth)
-	label := padRightPlain(f.label, formLabelWidth)
-
-	return marker + " " + label + " " + value + " (" + f.resolved + ")"
 }
 
 func (f field) renderTextArea(cursor bool, valueWidth int) string {

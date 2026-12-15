@@ -2,6 +2,7 @@ package wizard
 
 import (
 	"fmt"
+	"maps"
 	"strconv"
 	"strings"
 
@@ -19,12 +20,17 @@ type fetchConfig struct {
 	proxyURL        string
 	providerName    string
 	templateName    string
-	templateQuery   string
 	providerOptions map[string]string
 }
 
 func newFetchConfig() fetchConfig {
 	return fetchConfig{profile: "chrome"}
+}
+
+func (c fetchConfig) equal(o fetchConfig) bool {
+	return c.localConfigured == o.localConfigured && c.profile == o.profile && c.proxyURL == o.proxyURL &&
+		c.providerName == o.providerName && c.templateName == o.templateName &&
+		maps.Equal(c.providerOptions, o.providerOptions)
 }
 
 type extractConfig struct {
@@ -46,8 +52,14 @@ func cssFieldName(i int, part string) string {
 	return "css." + part + "." + strconv.Itoa(i)
 }
 
+const localOff = "off"
+
 func localTierFields(c fetchConfig) []field {
-	return []field{choiceField("profile", "Profile", "(TLS fingerprint + headers)", []string{"chrome", "firefox", "safari"}, c.profile)}
+	current, hint := c.profile, "(TLS fingerprint + headers)"
+	if !c.localConfigured {
+		current, hint = localOff, "(don't fetch directly)"
+	}
+	return []field{choiceField("profile", "Profile", hint, []string{localOff, "chrome", "firefox", "safari"}, current)}
 }
 
 func proxyTierFields(c fetchConfig) []field {
@@ -69,32 +81,51 @@ func tierRowField(name, label string, configured bool, summary string) field {
 	return field{name: name, label: label, hint: "(enter to configure)", kind: fieldChoice, options: []string{value}, choice: 0}
 }
 
+func (c fetchConfig) tierConfigured(tier string) bool {
+	switch tier {
+	case "local":
+		return c.localConfigured
+	case "proxy":
+		return c.proxyURL != ""
+	case "provider":
+		return c.providerName != ""
+	}
+	return false
+}
+
+func (c *fetchConfig) clearTier(tier string) {
+	switch tier {
+	case "local":
+		c.localConfigured = false
+	case "proxy":
+		c.proxyURL = ""
+	case "provider":
+		c.providerName, c.templateName, c.providerOptions = "", "", nil
+	}
+}
+
 func fetchTierRows(c fetchConfig, queryInput bool) []field {
 	providerSummary := c.providerName
 	if providerSummary != "" && c.templateName != "" {
 		providerSummary += " / " + c.templateName
 	}
-	providerRow := tierRowField("providerTier", "Provider", c.providerName != "", providerSummary)
+	providerRow := tierRowField("providerTier", "Provider", c.tierConfigured("provider"), providerSummary)
 	if queryInput {
 		return []field{providerRow}
 	}
 	return []field{
-		tierRowField("localTier", "Local", c.localConfigured, c.profile),
-		tierRowField("proxyTier", "Proxy", c.proxyURL != "", c.proxyURL),
+		tierRowField("localTier", "Local", c.tierConfigured("local"), c.profile),
+		tierRowField("proxyTier", "Proxy", c.tierConfigured("proxy"), c.proxyURL),
 		providerRow,
 	}
 }
 
 func ladderTiers(c fetchConfig) []string {
 	var tiers []string
-	if c.localConfigured {
-		tiers = append(tiers, "local")
-	}
-	if c.proxyURL != "" {
-		tiers = append(tiers, "proxy")
-	}
-	if c.providerName != "" {
-		tiers = append(tiers, "provider")
+	for _, tier := range []string{"local", "proxy", "provider"} {
+		if c.tierConfigured(tier) {
+			tiers = append(tiers, tier)
+		}
 	}
 	return tiers
 }
@@ -191,24 +222,10 @@ func manifestNames(manifests []*provider.Manifest) []string {
 	return names
 }
 
-func effectiveChoice(current string, options []string) string {
-	if current != "" || len(options) == 0 {
-		return current
-	}
-	return options[0]
-}
-
 func providerAndOptionFields(c fetchConfig, manifests []*provider.Manifest) []field {
-	names := manifestNames(manifests)
-	displayNames := names
-	if len(displayNames) == 0 {
-		displayNames = []string{"(none configured)"}
-	} else {
-		displayNames = append([]string{""}, names...)
-	}
-	fields := []field{choiceField("provider", "Provider", "(type to search)", displayNames, c.providerName)}
+	fields := []field{providerPickerRow(c.providerName, len(manifests) > 0)}
 
-	m, ok := providerator.Lookup(manifests, effectiveChoice(c.providerName, names))
+	m, ok := providerator.Lookup(manifests, c.providerName)
 	if !ok {
 		return fields
 	}
@@ -243,12 +260,8 @@ func providerFields(c fetchConfig, m *provider.Manifest) []field {
 		return optionFields(opts, m.Name, c)
 	}
 
-	templateNames := make([]string, len(m.Templates))
-	for i, t := range m.Templates {
-		templateNames[i] = t.Name
-	}
-	fields := []field{templateSearchField(templateNames, defaultTemplateName(m), c.templateQuery)}
 	selected := effectiveTemplateName(m, c.templateName)
+	fields := []field{templatePickerRow(selected)}
 	if opts, err := providerator.ResolveTemplate(m, selected); err == nil {
 		fields = append(fields, optionFields(opts, selected, c)...)
 	}
@@ -312,7 +325,6 @@ func syncProviderOrTemplateChanged(fields []field, fc *fetchConfig) bool {
 		if v := fld.value(); v != fc.providerName {
 			fc.providerName = v
 			fc.templateName = ""
-			fc.templateQuery = ""
 			fc.providerOptions = nil
 			return true
 		}
@@ -323,7 +335,6 @@ func syncProviderOrTemplateChanged(fields []field, fc *fetchConfig) bool {
 		if fld.name != "template" {
 			continue
 		}
-		fc.templateQuery = fld.rawText()
 		if v := fld.value(); v != fc.templateName {
 			fc.templateName = v
 			fc.providerOptions = nil

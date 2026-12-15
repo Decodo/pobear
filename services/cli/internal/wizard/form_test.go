@@ -162,23 +162,45 @@ func TestComputeFieldsRawOrMarkdownHasNoCSSEditor(t *testing.T) {
 	}
 }
 
-func TestComputeFieldsProfileIsAChoiceOfThree(t *testing.T) {
-	fields := localTierFields(fetchConfig{})
-	profile, ok := findField(fields, "profile")
-	if !ok {
-		t.Fatal("expected a \"profile\" field")
+func TestComputeFieldsProfileChoicesPerTier(t *testing.T) {
+	tests := []struct {
+		name   string
+		fields []field
+		want   []string
+	}{
+		{"local offers off", localTierFields(fetchConfig{}), []string{"off", "chrome", "firefox", "safari"}},
+		{"proxy has no off", proxyTierFields(fetchConfig{}), []string{"chrome", "firefox", "safari"}},
 	}
-	if profile.kind != fieldChoice {
-		t.Fatalf("expected profile to be a choice field, got kind %v", profile.kind)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			profile, ok := findField(tt.fields, "profile")
+			if !ok || profile.kind != fieldChoice {
+				t.Fatalf("expected a \"profile\" choice field, got %v", fieldNames(tt.fields))
+			}
+			if !slices.Equal(profile.options, tt.want) {
+				t.Errorf("profile options = %v, want %v", profile.options, tt.want)
+			}
+		})
 	}
-	want := []string{"chrome", "firefox", "safari"}
-	if len(profile.options) != len(want) {
-		t.Fatalf("profile options = %v, want %v", profile.options, want)
+}
+
+func TestLocalProfileShowsOffUntilConfigured(t *testing.T) {
+	tests := []struct {
+		name      string
+		fc        fetchConfig
+		wantValue string
+		wantHint  string
+	}{
+		{"not configured", fetchConfig{profile: "firefox"}, "off", "(don't fetch directly)"},
+		{"configured", fetchConfig{profile: "firefox", localConfigured: true}, "firefox", "(TLS fingerprint + headers)"},
 	}
-	for i := range want {
-		if profile.options[i] != want[i] {
-			t.Errorf("profile option %d = %q, want %q", i, profile.options[i], want[i])
-		}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			profile, _ := findField(localTierFields(tt.fc), "profile")
+			if profile.value() != tt.wantValue || profile.hint != tt.wantHint {
+				t.Errorf("profile = %q %s, want %q %s", profile.value(), profile.hint, tt.wantValue, tt.wantHint)
+			}
+		})
 	}
 }
 
@@ -256,26 +278,6 @@ func TestBareEasterEggOnlyChangesDisplayNeverTheRealValue(t *testing.T) {
 	}
 }
 
-func TestComputeFieldsProviderIsAChoiceOfKnownProviders(t *testing.T) {
-	fields := providerTierFields(fetchConfig{}, manifestsWithNames("acme", "decodo"))
-	provider, ok := findField(fields, "provider")
-	if !ok {
-		t.Fatal("expected a \"provider\" field")
-	}
-	if provider.kind != fieldChoice {
-		t.Fatalf("expected provider to be a choice field, got kind %v", provider.kind)
-	}
-	want := []string{"", "acme", "decodo"}
-	if len(provider.options) != len(want) {
-		t.Fatalf("provider options = %v, want %v", provider.options, want)
-	}
-	for i := range want {
-		if provider.options[i] != want[i] {
-			t.Errorf("provider option %d = %q, want %q", i, provider.options[i], want[i])
-		}
-	}
-}
-
 func TestComputeFieldsProviderStartsBlankNotFirstManifest(t *testing.T) {
 	fields := providerTierFields(fetchConfig{}, manifestsWithNames("acme", "decodo"))
 	provider, ok := findField(fields, "provider")
@@ -285,6 +287,12 @@ func TestComputeFieldsProviderStartsBlankNotFirstManifest(t *testing.T) {
 	if provider.value() != "" {
 		t.Errorf("provider field value = %q, want \"\" (opening the screen must not silently select a provider)", provider.value())
 	}
+	if got := fieldNames(fields); !slices.Equal(got, []string{"provider"}) {
+		t.Errorf("fields = %v, want only provider (no template or options until a provider is chosen)", got)
+	}
+	if got := provider.render(false, formValueWidth); !strings.Contains(got, "— not set") {
+		t.Errorf("provider row = %q, want it to show \"— not set\"", got)
+	}
 }
 
 func TestComputeFieldsProviderWithNoneConfiguredStillRenders(t *testing.T) {
@@ -293,8 +301,8 @@ func TestComputeFieldsProviderWithNoneConfiguredStillRenders(t *testing.T) {
 	if !ok {
 		t.Fatal("expected a \"provider\" field even with no providers configured")
 	}
-	if len(provider.options) == 0 {
-		t.Fatal("expected a placeholder option when no providers are configured")
+	if got := provider.render(false, formValueWidth); !strings.Contains(got, "(none configured)") {
+		t.Errorf("provider row = %q, want it to show \"(none configured)\"", got)
 	}
 }
 
@@ -362,9 +370,8 @@ func TestComputeFieldsProviderWithAmbiguousTemplatesShowsTemplateField(t *testin
 	if !ok {
 		t.Fatal("expected a \"template\" field when the manifest has 2+ templates and none is default")
 	}
-	want := []string{"product", "search"}
-	if len(tmpl.options) != len(want) || tmpl.options[0] != want[0] || tmpl.options[1] != want[1] {
-		t.Errorf("template options = %v, want %v", tmpl.options, want)
+	if tmpl.value() != "product" {
+		t.Errorf("template value = %q, want \"product\" (the first declared template)", tmpl.value())
 	}
 	if !containsName(fields, "opt.domain") {
 		t.Errorf("expected the first template's (product) options to show by default, got %v", fieldNames(fields))
@@ -415,7 +422,7 @@ func TestComputeFieldsProviderWithSingleTemplateHidesTemplateField(t *testing.T)
 	}
 }
 
-func TestTierScreenTypingIntoTemplateSwitchesToNonDefaultOptions(t *testing.T) {
+func TestTierScreenPickingATemplateSwitchesToItsOptions(t *testing.T) {
 	m := &provider.Manifest{
 		Name: "decodo",
 		Templates: []provider.Template{
@@ -426,19 +433,10 @@ func TestTierScreenTypingIntoTemplateSwitchesToNonDefaultOptions(t *testing.T) {
 	fc := &fetchConfig{providerName: "decodo"}
 	s := newTierScreen("provider", fc, []*provider.Manifest{m}, func() {})
 
-	for i, fld := range s.fields {
-		if fld.name == "template" {
-			s.cursor = i
-			break
-		}
-	}
-	s.refocus()
-	for _, r := range "goo" {
-		s.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-	}
+	pickViaPicker(t, s, "goo")
 
 	if s.draft.templateName != "google" {
-		t.Fatalf("templateName after typing \"goo\" = %q, want \"google\"", s.draft.templateName)
+		t.Fatalf("templateName after picking \"goo\" = %q, want \"google\"", s.draft.templateName)
 	}
 	if !containsName(s.fields, "opt.page_count") || containsName(s.fields, "opt.geo") {
 		t.Errorf("expected google's options after switching away from the default, got %v", fieldNames(s.fields))
@@ -449,28 +447,17 @@ func TestTierScreenChangingProviderResetsTemplateAndOptions(t *testing.T) {
 	fc := &fetchConfig{
 		providerName:    "acme",
 		templateName:    "search",
-		templateQuery:   "sea",
 		providerOptions: map[string]string{"query": "shoes"},
 	}
 	s := newTierScreen("provider", fc, []*provider.Manifest{templatedManifestFixture(), flatOptionsManifestFixture()}, func() {})
 
-	for i, fld := range s.fields {
-		if fld.name == "provider" {
-			s.cursor = i
-			break
-		}
-	}
-	s.refocus()
-	s.Update(tea.KeyMsg{Type: tea.KeyRight})
+	pickProviderViaPicker(t, s, "decodo")
 
 	if s.draft.providerName != "decodo" {
-		t.Fatalf("providerName after cycling = %q, want \"decodo\"", s.draft.providerName)
+		t.Fatalf("providerName after picking = %q, want \"decodo\"", s.draft.providerName)
 	}
 	if s.draft.templateName != "" {
 		t.Errorf("templateName after switching provider = %q, want reset to \"\"", s.draft.templateName)
-	}
-	if s.draft.templateQuery != "" {
-		t.Errorf("templateQuery after switching provider = %q, want reset to \"\"", s.draft.templateQuery)
 	}
 	if len(s.draft.providerOptions) != 0 {
 		t.Errorf("providerOptions after switching provider = %v, want reset to empty", s.draft.providerOptions)
@@ -783,90 +770,6 @@ func TestChoiceFieldArrowsStillCycleAndResetFilter(t *testing.T) {
 	updated, changed := f.update(tea.KeyMsg{Type: tea.KeyRight})
 	if !changed || updated.value() != "bing" {
 		t.Fatalf("right arrow after typing: value = %q, changed = %v, want \"bing\", true", updated.value(), changed)
-	}
-}
-
-func TestSearchFieldStartsResolvedToTheDefaultWhenEmpty(t *testing.T) {
-	f := templateSearchField([]string{"universal", "google", "bing"}, "universal", "")
-	if got := f.value(); got != "universal" {
-		t.Fatalf("value() on an empty search field = %q, want the default %q", got, "universal")
-	}
-	if got := f.render(true, 20); !strings.Contains(got, "(universal)") {
-		t.Fatalf("render() = %q, want it to show the resolved default in the hint even with nothing typed", got)
-	}
-}
-
-func TestSearchFieldTypingResolvesToTheMatchingOption(t *testing.T) {
-	f := templateSearchField([]string{"universal", "google", "bing"}, "universal", "")
-	f = f.focus()
-
-	for _, r := range "goo" {
-		f, _ = f.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-	}
-	if f.value() != "google" {
-		t.Fatalf("value() after typing \"goo\" = %q, want \"google\"", f.value())
-	}
-	if got := f.render(true, 20); !strings.Contains(got, "goo") || !strings.Contains(got, "(google)") {
-		t.Fatalf("render() = %q, want the typed text \"goo\" and the resolved \"(google)\" hint", got)
-	}
-}
-
-func TestSearchFieldNonMatchingTextKeepsThePreviousMatch(t *testing.T) {
-	f := templateSearchField([]string{"universal", "google", "bing"}, "universal", "")
-	f = f.focus()
-	for _, r := range "goo" {
-		f, _ = f.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-	}
-
-	updated, changed := f.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("z")})
-	if changed || updated.value() != "google" {
-		t.Fatalf(`typing "z" after "goo" (no match for "gooz"): value = %q, changed = %v, want unchanged "google", false`, updated.value(), changed)
-	}
-}
-
-func TestSearchFieldClearingTheTextRevertsToTheDefault(t *testing.T) {
-	f := templateSearchField([]string{"universal", "google", "bing"}, "universal", "")
-	f = f.focus()
-	for _, r := range "goo" {
-		f, _ = f.update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-	}
-
-	for range 3 {
-		f, _ = f.update(tea.KeyMsg{Type: tea.KeyBackspace})
-	}
-	if got := f.value(); got != "universal" {
-		t.Fatalf("value() after clearing the typed text = %q, want reverted to the default %q", got, "universal")
-	}
-}
-
-func TestSearchFieldQueryTextSurvivesARebuild(t *testing.T) {
-	m := &provider.Manifest{
-		Name: "decodo",
-		Templates: []provider.Template{
-			{Name: "universal", Default: true, Options: []provider.Option{{Name: "geo", Type: "string"}}},
-			{Name: "google", Options: []provider.Option{{Name: "page_count", Type: "int"}}},
-		},
-	}
-	fc := &fetchConfig{providerName: "decodo"}
-	s := newTierScreen("provider", fc, []*provider.Manifest{m}, func() {})
-
-	for i, fld := range s.fields {
-		if fld.name == "template" {
-			s.cursor = i
-			break
-		}
-	}
-	s.refocus()
-	for _, r := range "goo" {
-		s.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-	}
-
-	tmpl, ok := findField(s.fields, "template")
-	if !ok {
-		t.Fatal("expected a \"template\" field after typing")
-	}
-	if got := tmpl.rawText(); got != "goo" {
-		t.Fatalf("template field's typed text after the rebuild triggered by resolving to google = %q, want \"goo\" preserved", got)
 	}
 }
 
