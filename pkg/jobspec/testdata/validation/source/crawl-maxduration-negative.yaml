@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {crawl: {seeds: [https://a.test], maxDuration: "-1s"}}
+  fetch: {use: local}
+wantErr: true
+wantField: source.crawl.maxDuration
+wantMessage: "`source.crawl.maxDuration` must be > 0, got \"-1s\""

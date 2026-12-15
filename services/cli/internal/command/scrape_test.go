@@ -286,6 +286,22 @@ func TestScrapeBareWithMultipleURLsErrorsBeforeFetching(t *testing.T) {
 	}
 }
 
+func TestScrapeReportsBadCSSBeforeBare(t *testing.T) {
+	args := cliArgs("scrape https://example.com --css =h1 --css link=a@href --bare")
+
+	cmd := &command.Scrape{Runner: &fakeRunner{}, Providers: providerator.New(t.TempDir())}
+
+	var stderr bytes.Buffer
+	got := cmd.Run(context.Background(), args, bytes.NewReader(nil), &bytes.Buffer{}, &stderr)
+
+	if got != 3 {
+		t.Fatalf("Run() = %d, want 3", got)
+	}
+	if want := "pobear: invalid --css \"=h1\", field name is empty\n"; stderr.String() != want {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
 func TestScrapeProviderTierOmitsProfile(t *testing.T) {
 	args := cliArgs("scrape https://example.com --provider decodo")
 

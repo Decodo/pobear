@@ -1,8 +1,11 @@
 package cli
 
 import (
+	"io"
+
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/cli/internal/command"
+	"github.com/Decodo/pobear/services/cli/internal/mcpserver"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
 	"github.com/Decodo/pobear/services/cli/internal/wizard"
 	"github.com/Decodo/pobear/services/core"
@@ -19,6 +22,11 @@ func DefaultProvidersDir() (string, error) {
 func New(providersDir string, coreService *core.Service, credentialsPath, version string, prompt func(label string) (string, error)) *Service {
 	providers := providerator.New(providersDir)
 	runner := command.NewJobRunner(coreService)
+	mcpJobs := &command.Jobs{
+		Runner:          command.NewJobRunner(core.New(providersDir, credentialsPath, io.Discard)),
+		Providers:       providers,
+		CredentialsPath: credentialsPath,
+	}
 
 	commands := map[string]command.Command{
 		"version":   &command.Version{Version: version},
@@ -28,6 +36,7 @@ func New(providersDir string, coreService *core.Service, credentialsPath, versio
 		"crawl":     &command.Crawl{Runner: runner, Providers: providers, CredentialsPath: credentialsPath},
 		"run":       &command.Run{Parser: jobspecParser{}, Runner: runner, Providers: providers},
 		"wizard":    &wizard.Wizard{Providers: providers, CredentialsPath: credentialsPath},
+		"mcp":       &mcpserver.Command{Jobs: mcpJobs, Version: version},
 	}
 
 	summaries := make(map[string]string, len(commands)+1)

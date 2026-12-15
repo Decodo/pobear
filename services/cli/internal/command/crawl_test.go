@@ -91,6 +91,22 @@ func TestCrawlBareWithNonZeroDepthErrorsBeforeFetching(t *testing.T) {
 	}
 }
 
+func TestCrawlReportsBadCSSBeforeBare(t *testing.T) {
+	args := cliArgs("crawl https://example.com --css =h1 --bare")
+
+	cmd := &command.Crawl{Runner: &fakeRunner{}, Providers: providerator.New(t.TempDir())}
+
+	var stderr bytes.Buffer
+	got := cmd.Run(context.Background(), args, bytes.NewReader(nil), &bytes.Buffer{}, &stderr)
+
+	if got != 3 {
+		t.Fatalf("Run() = %d, want 3", got)
+	}
+	if want := "pobear: invalid --css \"=h1\", field name is empty\n"; stderr.String() != want {
+		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
+	}
+}
+
 func TestCrawlUnknownProviderOptionErrors(t *testing.T) {
 	args := cliArgs("crawl https://example.com --provider bogus-provider")
 

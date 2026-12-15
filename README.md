@@ -173,7 +173,19 @@ Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot
 
 ## Automate web scraping with AI agents
 
-Run pobear as a subprocess from an agent or script. The binary exposes its commands, output contract, and exit codes as machine-readable documentation:
+### Use pobear as an MCP server
+
+Add pobear to Claude Code, or any other MCP client, and your agent gets `scrape` and `crawl` as tools:
+
+```sh
+claude mcp add pobear -- pobear mcp
+```
+
+Each tool returns pages as Markdown, with the HTTP status and the fetching method that served them. A blocked page comes back with the method that was tried and the reason it was blocked. See [`pobear mcp`](docs/CLI_REFERENCE.md#pobear-mcp) for every input and result field.
+
+### Run pobear as a subprocess
+
+For an agent or script without MCP support, run pobear as a subprocess. The binary exposes its commands, output contract, and exit codes as machine-readable documentation:
 
 ```sh
 pobear docs --json
@@ -259,7 +271,7 @@ Only when escalation is enabled. For CLI commands, add `--ladder` with your prox
 
 ### Can I use pobear with an AI agent?
 
-Yes. Agents can invoke the CLI as a subprocess, discover its contract with `pobear docs --json`, and process structured output and exit codes. See [agent automation](#automate-web-scraping-with-ai-agents) for an example.
+Yes. An agent that supports MCP can add pobear as a server with `pobear mcp` and call its `scrape` and `crawl` tools. Other agents can invoke the CLI as a subprocess, discover its contract with `pobear docs --json`, and process structured output and exit codes. See [agent automation](#automate-web-scraping-with-ai-agents) for examples.
 
 ## Documentation
 
