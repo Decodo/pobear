@@ -279,6 +279,87 @@ func TestBuildJobSpecMarkdownOnlyMainAddsItsStage(t *testing.T) {
 	}
 }
 
+func TestBuildJobSpecSendsTagFiltersForMarkdownExtracts(t *testing.T) {
+	for _, extract := range []string{"markdown", "markdown-only-main"} {
+		t.Run(extract, func(t *testing.T) {
+			s := newFormState()
+			s.url = "https://example.com"
+			s.localConfigured = true
+			s.extract = extract
+			s.includeTags = ".post\n\n  #main, article  \n"
+			s.excludeTags = "   \n.promo"
+
+			spec, err := buildJobSpec(s, "")
+			if err != nil {
+				t.Fatalf("buildJobSpec: %v", err)
+			}
+			got := spec.Stages[0]
+			if want := []string{".post", "#main, article"}; !slices.Equal(got.IncludeTags, want) {
+				t.Errorf("IncludeTags = %q, want %q", got.IncludeTags, want)
+			}
+			if want := []string{".promo"}; !slices.Equal(got.ExcludeTags, want) {
+				t.Errorf("ExcludeTags = %q, want %q", got.ExcludeTags, want)
+			}
+		})
+	}
+}
+
+func TestBuildJobSpecKeepsTagFiltersOffOtherExtracts(t *testing.T) {
+	s := newFormState()
+	s.url = "https://example.com"
+	s.localConfigured = true
+	s.extract = "raw"
+	s.includeTags = ".post"
+	s.excludeTags = ".promo"
+
+	spec, err := buildJobSpec(s, "")
+	if err != nil {
+		t.Fatalf("buildJobSpec: %v", err)
+	}
+	if got := spec.Stages[0]; got.IncludeTags != nil || got.ExcludeTags != nil {
+		t.Fatalf("raw stage = %+v, want no tag filters", got)
+	}
+}
+
+func TestDoSaveNamesTheFormRowInSelectorErrors(t *testing.T) {
+	t.Chdir(t.TempDir())
+	cases := []struct {
+		name   string
+		modify func(*formState)
+		want   string
+	}{
+		{
+			name:   "include tags",
+			modify: func(s *formState) { s.extract = "markdown"; s.includeTags = "div[" },
+			want:   `✗ Include tags has an invalid CSS selector "div[": expected identifier, found EOF instead`,
+		},
+		{
+			name:   "exclude tags",
+			modify: func(s *formState) { s.extract = "markdown-only-main"; s.excludeTags = ".ok\n[[" },
+			want:   `✗ Exclude tags has an invalid CSS selector "[[": expected identifier, found [ instead`,
+		},
+		{
+			name: "css field",
+			modify: func(s *formState) {
+				s.extract = "css fields"
+				s.cssFields = []cssFieldPair{{name: "title", selector: "[["}}
+			},
+			want: `✗ CSS field "title" is not a valid CSS selector: expected identifier, found [ instead`,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			s := newFormState()
+			s.url = "https://example.com"
+			s.localConfigured = true
+			c.modify(&s)
+			if got := doSave(s, ""); got != c.want {
+				t.Errorf("doSave = %q\nwant      %q", got, c.want)
+			}
+		})
+	}
+}
+
 func TestBuildJobSpecNoTierConfiguredErrors(t *testing.T) {
 	s := newFormState()
 	s.url = "https://example.com"

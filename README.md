@@ -66,7 +66,7 @@ pobear crawl https://go.dev/doc/ --depth 1 --max-pages 20 \
 
 Each record includes the page URL and its Markdown in `data.markdown`. Use the output for search, summarization, or a knowledge base. Crawls stay on the same host by default; use the [crawl options](docs/CLI_REFERENCE.md#pobear-crawl-url) to control scope and filter links.
 
-Use `--extract markdown-only-main` instead to drop navigation, headers, footers and cookie banners and keep only the page's main content.
+Use `--extract markdown-only-main` instead to drop navigation, headers, footers and cookie banners and keep only the page's main content. Narrow either one to parts of the page with `--include-tags` and `--exclude-tags`, which take CSS selectors.
 
 For a single page without the result envelope:
 

@@ -160,7 +160,23 @@ func readFormScreenshot(t *testing.T, path string) (width, height, cursor int, s
 	if v, ok := tokens["cssFields"]; ok && v != "" {
 		state.cssFields = parseCSSFields(t, path, v)
 	}
+	state.includeTags = decodeTagLines(tokens["includeTags"])
+	state.excludeTags = decodeTagLines(tokens["excludeTags"])
 	return width, height, cursor, state, body
+}
+
+func decodeTagLines(encoded string) string {
+	return strings.ReplaceAll(strings.ReplaceAll(encoded, "|", "\n"), "_", " ")
+}
+
+func encodeTagTokens(c extractConfig) string {
+	var out string
+	for _, tok := range [][2]string{{"includeTags", c.includeTags}, {"excludeTags", c.excludeTags}} {
+		if tok[1] != "" {
+			out += " " + tok[0] + "=" + strings.ReplaceAll(strings.ReplaceAll(tok[1], "\n", "|"), " ", "_")
+		}
+	}
+	return out
 }
 
 func parseCSSFields(t *testing.T, path, encoded string) []cssFieldPair {
@@ -196,6 +212,7 @@ func writeFormScreenshot(t *testing.T, path string, width, height, cursor int, s
 	}
 	header := fmt.Sprintf("width=%d height=%d cursor=%d localConfigured=%s proxyURL=%s providerName=%s templateName=%s queryInput=%s extract=%s cssFields=%s",
 		width, height, cursor, localConfigured, state.proxyURL, state.providerName, state.templateName, queryInput, strings.ReplaceAll(state.extract, " ", "_"), encodeCSSFields(state.cssFields))
+	header += encodeTagTokens(state.extractConfig)
 	writeScreenshotFile(t, path, header, view)
 }
 

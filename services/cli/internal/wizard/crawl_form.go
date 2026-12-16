@@ -149,6 +149,10 @@ func (f *crawlForm) syncStateFromFields() {
 			f.state.robots = fld.value()
 		case fld.name == "extract":
 			f.state.extract = fld.value()
+		case fld.name == includeTagsName:
+			f.state.includeTags = fld.value()
+		case fld.name == excludeTagsName:
+			f.state.excludeTags = fld.value()
 		case fld.name == "rps":
 			f.state.rps = fld.value()
 		case fld.name == "concurrency":

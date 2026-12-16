@@ -1,0 +1,27 @@
+args: "scrape {{base}}/x --extract markdown-only-main --include-tags .post --exclude-tags .promo --exclude-tags #related --print-spec"
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "urls": [
+          "{{base}}/x"
+        ]
+      },
+      "fetch": {
+        "use": "local"
+      },
+      "stages": [
+        {
+          "use": "markdown-only-main",
+          "includeTags": [
+            ".post"
+          ],
+          "excludeTags": [
+            ".promo",
+            "#related"
+          ]
+        }
+      ]
+    }
+stderr: ""
+exit: 0

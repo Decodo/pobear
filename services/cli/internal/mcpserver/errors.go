@@ -16,6 +16,8 @@ var flagNames = strings.NewReplacer(
 	"--header ", "headers ",
 	"--expect ", "expect ",
 	"--extract ", "extract ",
+	"--include-tags ", "includeTags ",
+	"--exclude-tags ", "excludeTags ",
 	"--render ", "render ",
 	"--geo ", "geo ",
 	"--timeout ", "timeout ",

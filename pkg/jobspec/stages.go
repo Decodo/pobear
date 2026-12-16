@@ -25,7 +25,7 @@ func parseStages(root map[string]any, mode Mode) ([]Stage, *ValidationError) {
 	stages := make([]Stage, 0, len(list))
 	for i, item := range list {
 		field := fmt.Sprintf("stages[%d]", i)
-		m, err := utils.AsMapping(item, field, "use", "fields", "id")
+		m, err := utils.AsMapping(item, field, "use", "fields", "id", "includeTags", "excludeTags")
 		if err != nil {
 			return nil, err
 		}
@@ -60,6 +60,12 @@ func parseStages(root map[string]any, mode Mode) ([]Stage, *ValidationError) {
 		}
 		if idRaw, ok := m["id"]; ok {
 			stage.ID, _ = idRaw.(string)
+		}
+		if stage.IncludeTags, err = parseTagFilter(m, "includeTags", field, use); err != nil {
+			return nil, err
+		}
+		if stage.ExcludeTags, err = parseTagFilter(m, "excludeTags", field, use); err != nil {
+			return nil, err
 		}
 
 		stages = append(stages, stage)
@@ -96,6 +102,36 @@ func checkCSSSelectors(fields map[string]string, field string) *ValidationError 
 		}
 	}
 	return nil
+}
+
+func parseTagFilter(m map[string]any, key, stageField, use string) ([]string, *ValidationError) {
+	raw, ok := m[key]
+	if !ok {
+		return nil, nil
+	}
+	field := stageField + "." + key
+	if use != "markdown" && use != "markdown-only-main" {
+		return nil, utils.Errorf(field, "`%s` is only allowed on `markdown` and `markdown-only-main` stages", field)
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return nil, utils.Errorf(field, "`%s` must be a list of CSS selectors", field)
+	}
+	if len(list) == 0 {
+		return nil, nil
+	}
+	selectors := make([]string, 0, len(list))
+	for _, item := range list {
+		s, ok := item.(string)
+		if !ok {
+			return nil, utils.Errorf(field, "`%s` entries must be strings, got %v", field, item)
+		}
+		if _, err := cascadia.Compile(s); err != nil {
+			return nil, utils.Errorf(field, "`%s` has an invalid CSS selector %q: %v", field, s, err)
+		}
+		selectors = append(selectors, s)
+	}
+	return selectors, nil
 }
 
 func stageDataKeys(s Stage) []string {

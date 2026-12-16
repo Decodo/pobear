@@ -52,9 +52,11 @@ type Limits struct {
 }
 
 type Stage struct {
-	Use    string            `yaml:"use" json:"use"`
-	Fields map[string]string `yaml:"fields,omitempty" json:"fields,omitempty"`
-	ID     string            `yaml:"id,omitempty" json:"id,omitempty"`
+	Use         string            `yaml:"use" json:"use"`
+	Fields      map[string]string `yaml:"fields,omitempty" json:"fields,omitempty"`
+	ID          string            `yaml:"id,omitempty" json:"id,omitempty"`
+	IncludeTags []string          `yaml:"includeTags,omitempty" json:"includeTags,omitempty"`
+	ExcludeTags []string          `yaml:"excludeTags,omitempty" json:"excludeTags,omitempty"`
 }
 
 type Sink struct {

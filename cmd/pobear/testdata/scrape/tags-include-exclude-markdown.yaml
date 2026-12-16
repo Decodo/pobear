@@ -1,0 +1,14 @@
+args: scrape {{base}}/page.html --extract markdown --include-tags .post --exclude-tags .promo --bare
+stdout: |-
+    ## First post
+
+    The first story.
+
+    ## Second post
+
+    The second story.
+stderr: |
+    fetched 1, errors 0, skipped 0
+exit: 0
+fixtures:
+    page.html: '<nav><a href="/a">Menu</a></nav><div class="post"><h2>First post</h2><p>The first story.</p><div class="promo">Buy now</div></div><div class="post"><h2>Second post</h2><p>The second story.</p></div><footer>Legal notice</footer>'

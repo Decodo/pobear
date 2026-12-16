@@ -1,0 +1,10 @@
+args: "scrape {{base}}/page.html --extract markdown-only-main --exclude-tags .promo --exclude-tags #related --bare"
+stdout: |-
+    # Title
+
+    The whole story, told in full.
+stderr: |
+    fetched 1, errors 0, skipped 0
+exit: 0
+fixtures:
+    page.html: '<nav><a href="/a">Menu</a></nav><main><h1>Title</h1><p>The whole story, told in full.</p><div class="promo">Buy now</div><div id="related">Read more</div></main><footer>Legal</footer>'

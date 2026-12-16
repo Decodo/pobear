@@ -48,6 +48,11 @@ func TestToolErrorNamesInputsNotFlags(t *testing.T) {
 			want: `acme has more than one template and none is marked default; template is required`,
 		},
 		{
+			name: "tag flags next to the crawl include and exclude flags",
+			in:   `--include-tags needs --extract markdown or markdown-only-main; --include and --exclude are URL globs, --exclude-tags is not`,
+			want: `includeTags needs extract markdown or markdown-only-main; include and exclude are URL globs, excludeTags is not`,
+		},
+		{
 			name: "a flag name inside a quoted value is kept",
 			in:   `acme has no option "a--css"; unknown template "amazn--proxy"`,
 			want: `acme has no option "a--css"; unknown template "amazn--proxy"`,

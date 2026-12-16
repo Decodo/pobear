@@ -167,6 +167,12 @@ func buildStagesDoc(stages []jobspec.Stage) []map[string]any {
 		if s.ID != "" {
 			doc["id"] = s.ID
 		}
+		if len(s.IncludeTags) > 0 {
+			doc["includeTags"] = s.IncludeTags
+		}
+		if len(s.ExcludeTags) > 0 {
+			doc["excludeTags"] = s.ExcludeTags
+		}
 		docs[i] = doc
 	}
 	return docs

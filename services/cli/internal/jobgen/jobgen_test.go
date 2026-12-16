@@ -2,6 +2,7 @@ package jobgen_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -198,6 +199,30 @@ func TestBuildInvalidSpecReturnsError(t *testing.T) {
 	var verr *jobspec.ValidationError
 	if !errors.As(err, &verr) {
 		t.Fatalf("expected *jobspec.ValidationError, got %T: %v", err, err)
+	}
+}
+
+func TestBuildKeepsStageTagFilters(t *testing.T) {
+	stage := jobspec.Stage{Use: "markdown-only-main", IncludeTags: []string{".post", "#main, article"}, ExcludeTags: []string{".promo"}}
+	spec, err := jobgen.Build(jobgen.Input{URLs: []string{"https://a.test"}, FetchUse: "local", Stages: []jobspec.Stage{stage}})
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	got := spec.Stages[0]
+	if !slices.Equal(got.IncludeTags, stage.IncludeTags) || !slices.Equal(got.ExcludeTags, stage.ExcludeTags) {
+		t.Fatalf("stage = %+v, want includeTags %q and excludeTags %q", got, stage.IncludeTags, stage.ExcludeTags)
+	}
+}
+
+func TestBuildRejectsInvalidStageTagSelector(t *testing.T) {
+	stage := jobspec.Stage{Use: "markdown", IncludeTags: []string{"div["}}
+	_, err := jobgen.Build(jobgen.Input{URLs: []string{"https://a.test"}, FetchUse: "local", Stages: []jobspec.Stage{stage}})
+	verr, ok := errors.AsType[*jobspec.ValidationError](err)
+	if !ok {
+		t.Fatalf("expected *jobspec.ValidationError, got %T: %v", err, err)
+	}
+	if verr.Field != "stages[0].includeTags" {
+		t.Fatalf("Field = %q, want %q", verr.Field, "stages[0].includeTags")
 	}
 }
 

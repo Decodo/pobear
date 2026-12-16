@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  stages: [{use: markdown-only-main, excludeTags: [".promo", 42]}]
+wantErr: true
+wantField: stages[0].excludeTags
+wantMessage: "`stages[0].excludeTags` entries must be strings, got 42"

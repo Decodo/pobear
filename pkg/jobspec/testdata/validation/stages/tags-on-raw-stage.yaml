@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  stages: [{use: markdown}, {use: raw, excludeTags: [".promo"]}]
+wantErr: true
+wantField: stages[1].excludeTags
+wantMessage: "`stages[1].excludeTags` is only allowed on `markdown` and `markdown-only-main` stages"

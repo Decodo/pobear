@@ -81,6 +81,10 @@ It lists the commands, the record fields, the exit codes, the rules for reading 
 # One page as Markdown, main content only (drops navigation, footers, cookie banners)
 pobear scrape https://example.com/article -e markdown-only-main --bare
 
+# The same, without the comments and related links (CSS selectors; repeatable)
+pobear scrape https://example.com/article -e markdown-only-main \
+  --exclude-tags '.comments, .related' --bare
+
 # Specific fields; --bare prints just the value when there is one field
 pobear scrape https://example.com/product --css 'price=.price' --bare
 

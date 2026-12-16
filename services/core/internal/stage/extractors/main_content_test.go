@@ -160,7 +160,11 @@ func TestMainContent(t *testing.T) {
 			if err != nil {
 				t.Fatalf("expected no error, got %v", err)
 			}
-			got := mainContent(doc).Text()
+			root, err := mainContent(doc, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := root.Text()
 			for _, s := range c.kept {
 				if !strings.Contains(got, s) {
 					t.Errorf("%q missing from %q", s, got)

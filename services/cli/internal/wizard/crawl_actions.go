@@ -77,7 +77,7 @@ func buildCrawlJobSpec(state crawlFormState, providersDir string) (*jobspec.Spec
 func doCrawlSave(state crawlFormState, providersDir string) string {
 	spec, err := buildCrawlJobSpec(state, providersDir)
 	if err != nil {
-		return "✗ " + err.Error()
+		return formError(err)
 	}
 	data, err := yaml.Marshal(spec)
 	if err != nil {
@@ -92,7 +92,7 @@ func doCrawlSave(state crawlFormState, providersDir string) string {
 func doCrawlRun(ctx context.Context, state crawlFormState, providersDir, credentialsPath string, progress *runProgress) (string, []resultRow) {
 	spec, err := buildCrawlJobSpec(state, providersDir)
 	if err != nil {
-		return "✗ " + err.Error(), nil
+		return formError(err), nil
 	}
 	data, err := yaml.Marshal(spec)
 	if err != nil {

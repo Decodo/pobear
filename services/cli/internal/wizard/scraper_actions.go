@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"strconv"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"gopkg.in/yaml.v3"
@@ -93,20 +92,13 @@ func buildQueryJobSpec(state formState, providersDir string, concurrency, retrie
 }
 
 func urlList(state formState) []string {
-	lines := strings.Split(state.url, "\n")
-	urls := make([]string, 0, len(lines))
-	for _, line := range lines {
-		if line = strings.TrimSpace(line); line != "" {
-			urls = append(urls, line)
-		}
-	}
-	return urls
+	return nonBlankLines(state.url)
 }
 
 func doSave(state formState, providersDir string) string {
 	spec, err := buildJobSpec(state, providersDir)
 	if err != nil {
-		return "✗ " + err.Error()
+		return formError(err)
 	}
 	data, err := yaml.Marshal(spec)
 	if err != nil {
@@ -121,7 +113,7 @@ func doSave(state formState, providersDir string) string {
 func doRun(ctx context.Context, state formState, providersDir, credentialsPath string, progress *runProgress) (string, []resultRow) {
 	spec, err := buildJobSpec(state, providersDir)
 	if err != nil {
-		return "✗ " + err.Error(), nil
+		return formError(err), nil
 	}
 	data, err := yaml.Marshal(spec)
 	if err != nil {

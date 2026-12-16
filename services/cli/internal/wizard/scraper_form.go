@@ -32,7 +32,7 @@ func computeFields(s formState) []field {
 	if s.queryInput {
 		label = "Query"
 	}
-	fields := []field{textAreaField(label, "(one per line)", s.url, urlAreaHeight, urlAreaWidth)}
+	fields := []field{textAreaField("url", label, "(one per line)", s.url, textAreaWidth)}
 	fields = append(fields, fetchTierRows(s.fetchConfig, s.queryInput)...)
 	fields = append(fields, extractFields(s.extractConfig)...)
 
@@ -126,6 +126,10 @@ func (f *scrapeForm) syncStateFromFields() {
 			f.state.providerOptions[strings.TrimPrefix(fld.name, "opt.")] = fld.value()
 		case fld.name == "extract":
 			f.state.extract = fld.value()
+		case fld.name == includeTagsName:
+			f.state.includeTags = fld.value()
+		case fld.name == excludeTagsName:
+			f.state.excludeTags = fld.value()
 		case fld.name == "concurrency":
 			f.state.concurrency = fld.value()
 		case fld.name == "retries":
