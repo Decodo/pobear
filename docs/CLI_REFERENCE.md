@@ -444,6 +444,8 @@ Every provider manifest declares its own set of accepted fields (types, allowed
 values, defaults). `--render`/`--geo` are just the two common ones promoted to
 dedicated flags; anything else a provider accepts goes through `--opt`, validated
 against that provider's own declared options — not a fixed list built into the CLI.
+`--template`, `--render`, `--geo` and `--opt` all need `--provider`, with or
+without `--ladder`; without it they're a usage error.
 
 ```
 $ pobear scrape https://example.com --provider decodo --opt geo=us --print-spec
@@ -461,7 +463,7 @@ $ echo $?
 3
 
 $ pobear scrape https://example.com --opt render=true          # no --provider set
-pobear: spec: `fetch.options` requires `fetch.use: provider`, got "local"
+pobear: --opt needs --provider to be set
 $ echo $?
 3
 ```
@@ -616,7 +618,8 @@ driving `pobear` should call this once per provider it plans to use, not parse
 
 ## `pobear crawl <url>`
 
-Takes exactly one starting URL — there's no CLI flag to add extra seeds. A crawl
+Takes exactly one starting URL, which must be an absolute `http`/`https` URL (a
+list file, as `scrape` takes, isn't accepted) — there's no CLI flag to add extra seeds. A crawl
 with multiple seeds (`source.crawl.seeds` with 2+ entries) is only reachable by
 writing the job spec directly and running it with `pobear run`.
 
@@ -881,7 +884,8 @@ Both tools take these fetch inputs:
 | `maxChars` | — | `40000` for `scrape`, `2000` for `crawl` |
 
 A `css` or `options` key can't contain `=`, and a `headers` key can't contain
-`:`; either is a tool error.
+`:`; any of these keys that is empty or only spaces is refused too. Each is a
+tool error.
 
 `crawl` also takes:
 
@@ -912,12 +916,13 @@ Concurrency, retries, rps and the provider request cap stay at the `scrape` and
 ### Tool results
 
 `scrape` returns one page; `crawl` returns `pages` plus `succeeded`, `failed`
-and `skipped` counts. A page has these fields, each left out when empty:
+and `skipped` counts. A page has these fields, each left out when empty except
+`depth`, which every crawl page has (`0` for the starting URL):
 
 | Field | Meaning |
 |---|---|
 | `url`, `finalUrl` | the requested URL, and where redirects ended |
-| `parentUrl`, `depth` | crawl only: the page the link was found on, and its depth |
+| `parentUrl`, `depth` | crawl only: the page the link was found on, and how many links away from the starting URL it is |
 | `ok` | `true` if the page was fetched and its stages ran |
 | `status` | HTTP status of the last attempt |
 | `tier` | the fetch tier that served the page, or the last one tried if it failed |
@@ -928,7 +933,7 @@ and `skipped` counts. A page has these fields, each left out when empty:
 | `truncated` | `markdown` or `body` was cut at `maxChars` characters |
 | `data` | the `css` fields |
 | `error`, `kind` | on a failed page, the error and its class (`blocked`, `rateLimit`, `timeout`, `network`, `http`, …) |
-| `warnings` | top level, not per page: the same warnings the CLI prints to stderr (for example a provider option left unset) |
+| `warnings` | top level, not per page: the warnings the CLI prints to stderr, naming tool inputs instead of flags (for example a provider option left unset: `set options.geo to choose`) |
 
 A blocked or failed page is a normal result with `ok: false`, not a tool
 error, so it still carries its tier, status and block reason:
@@ -951,10 +956,16 @@ error, so it still carries its tier, status and block reason:
 
 A tool error (`isError: true`, the message as text, no structured content) means
 nothing was fetched: an invalid input (a relative `url`, an unknown extractor,
-`proxy` and `provider` without `ladder`), a spec the input can't produce, a
+`proxy` and `provider` without `ladder`, `template` or `options` without
+`provider`, an invalid `css` selector), a spec the input can't produce, a
 provider with no saved credential (`missing credential for provider "decodo"
 (run: pobear auth decodo)`), or a job that couldn't run at all. Messages name
-the tool input (`css`, `headers`, `proxy`), not the CLI flag.
+the tool input, not the CLI flag or the job spec field:
+
+```
+extract must be one of raw, markdown, markdown-only-main, got "css"
+maxDuration must be > 0, got "0s"
+```
 
 In `crawl`, pages that were fetched come first, sorted by depth then URL, then
 the failed pages, sorted the same way. Skipped URLs (out of scope, excluded, disallowed
@@ -1377,6 +1388,18 @@ $ pobear scrape --nope
 pobear: unknown flag: --nope
 $ echo $?
 3
+```
+
+An invalid flag value is reported in terms of the flag, even when the rule it
+breaks is a job spec rule. `pobear run` reports the spec path instead, since
+that's what the file contains:
+
+```
+$ pobear scrape https://example.com --timeout soon
+pobear: --timeout is not a valid duration: "soon"
+
+$ pobear run job.yaml      # fetch.timeout: soon
+pobear: spec: `fetch.timeout` is not a valid duration: "soon"
 ```
 
 A command called without an argument it requires prints that error, then the

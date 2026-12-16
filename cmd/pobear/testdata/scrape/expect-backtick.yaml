@@ -1,0 +1,5 @@
+args: scrape https://example.com --expect `
+stdout: ""
+stderr: |
+    pobear: --expect is not a valid CSS selector: expected identifier, found ` instead
+exit: 3

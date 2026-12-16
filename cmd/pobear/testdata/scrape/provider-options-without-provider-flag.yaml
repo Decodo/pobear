@@ -1,5 +1,5 @@
 args: scrape https://example.com --opt render=true
 stdout: ""
 stderr: |
-    pobear: spec: `fetch.options` requires `fetch.use: provider`, got "local"
+    pobear: --opt needs --provider to be set
 exit: 3

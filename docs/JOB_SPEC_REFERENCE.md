@@ -318,8 +318,8 @@ The `provider` tier takes no `profile` and sends no default headers; its
 | `rps` | `int` | `0` (scrape CLI) / `16` (crawl CLI); `0` in a bare spec | `0` = unlimited; negative rejected; caps total requests/sec across every host combined, not per host |
 | `retries` | `int` | `3` | `>= 1` (the first attempt counts) |
 | `backoff` | enum | `exponential` (CLI default) | only `exponential` is currently a valid value — anything else rejected, not silently substituted |
-| `pluginConcurrency` | `int` | `0` | `__rpc` mode only; ignored elsewhere |
-| `pluginTimeout` | duration string | `30s` | `__rpc` mode only; ignored elsewhere |
+| `pluginConcurrency` | `int` | `0` | used only in `__rpc` mode, but validated in every mode |
+| `pluginTimeout` | duration string | `30s` | used only in `__rpc` mode, but validated in every mode (must be > 0) |
 | `maxProviderRequests` | `int` | `0` | `0` = no cap; negative rejected; caps the HTTP requests sent to the provider across the whole job, retries included |
 
 `concurrency` genuinely bounds how many fetches run at once, for both a plain
@@ -504,7 +504,7 @@ a crawl:
   or not > 0; `scope`/`robots` outside their enums; malformed `include`/`exclude`
   globs.
 - `fetch`: a field set for a tier that doesn't support it (§4); `profile`/`use`
-  outside their enums; `timeout` not a valid duration.
+  outside their enums; `timeout` not a valid duration or not > 0.
 - `fetch.headers`: not a mapping; a value that isn't a string (an unquoted
   number or boolean, or null); two names that differ only in letter case.
 - `fetch.expect`: not a string (including an unquoted `#…`, which YAML reads as a
@@ -523,9 +523,11 @@ a crawl:
   value of the wrong type; an `enum` value outside `values`; a `string` value
   that doesn't match `pattern`; an `int` value outside `min`/`max`.
 - `limits`: any field `<= 0` where the rule requires `> 0`; `backoff` not
-  `exponential`; negative `rps` or `maxProviderRequests`.
+  `exponential`; negative `rps` or `maxProviderRequests`; `pluginTimeout` not a
+  valid duration or not > 0.
 - `stages[].use` not one of the five known extraction-method names; a stage using
-  `plugin` outside `__rpc` mode; a stage using `css` with no `fields`.
+  `plugin` outside `__rpc` mode; a stage using `css` with no `fields`, or with a
+  field whose selector (the part before any `@attr`) isn't valid CSS.
 - `sink.use` outside its enum; `path` missing when required, or present when
   forbidden; `sink.use: stream` outside `__rpc` mode; `sink.body` not a bool.
 
@@ -536,8 +538,8 @@ a crawl:
 - **Durations** (`timeout`, `maxDuration`, `pluginTimeout`) use Go's
   `time.ParseDuration` syntax: an optional sign, then one or more decimal numbers
   each followed by a unit — `ms`, `s`, `m`, `h` — e.g. `"500ms"`, `"30s"`, `"10m"`,
-  `"1h30m"`. An empty string means "no limit" wherever that's meaningful
-  (`maxDuration`); it is never valid for `timeout`.
+  `"1h30m"`. Each must be > 0. An empty string means "no limit" wherever that's
+  meaningful (`maxDuration`); it is never valid for `timeout`.
 - **Globs** (`include`, `exclude`) match against the **full URL** — scheme, host,
   path, and query string together as one string — not just the path. `**` matches
   across `/` (e.g. `**/blog/**` matches any depth under `/blog/` on any host), and

@@ -4,7 +4,18 @@ import (
 	"testing"
 
 	"github.com/Decodo/pobear/pkg/exitcode"
+	"github.com/Decodo/pobear/pkg/provider"
 )
+
+func TestFindUnknownOptionReportsTheFirstByName(t *testing.T) {
+	declared := []provider.Option{{Name: "render", Type: "bool"}}
+	opts := map[string]string{"render": "true", "a": "1", "b": "1", "c": "1", "d": "1"}
+	for range 20 {
+		if got, _ := findUnknownOption(declared, opts); got != "a" {
+			t.Fatalf("findUnknownOption() = %q, want %q", got, "a")
+		}
+	}
+}
 
 func TestResolveFetchUseLadderAlwaysStartsAtLocal(t *testing.T) {
 	tests := []struct {

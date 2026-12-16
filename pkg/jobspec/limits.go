@@ -1,6 +1,10 @@
 package jobspec
 
-import "github.com/Decodo/pobear/pkg/utils"
+import (
+	"time"
+
+	"github.com/Decodo/pobear/pkg/utils"
+)
 
 func parseLimits(root map[string]any) (Limits, *ValidationError) {
 	raw, ok := root["limits"]
@@ -42,8 +46,12 @@ func parseLimits(root map[string]any) (Limits, *ValidationError) {
 	}
 
 	pluginTimeout := utils.GetString(m, "pluginTimeout", "30s")
-	if !utils.ValidDuration(pluginTimeout) {
+	d, perr := time.ParseDuration(pluginTimeout)
+	if perr != nil {
 		return Limits{}, utils.Errorf("limits.pluginTimeout", "`limits.pluginTimeout` is not a valid duration: %q", pluginTimeout)
+	}
+	if d <= 0 {
+		return Limits{}, utils.Errorf("limits.pluginTimeout", "`limits.pluginTimeout` must be > 0, got %q", pluginTimeout)
 	}
 
 	pluginConcurrency, err := utils.GetInt(m, "pluginConcurrency", "limits.pluginConcurrency", 0)

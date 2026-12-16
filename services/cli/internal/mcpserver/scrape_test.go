@@ -35,7 +35,7 @@ func TestScrapeReturnsMarkdown(t *testing.T) {
 	out := scrapeOutput(t, res)
 
 	want := mcpserver.Page{URL: "https://a.test", FinalURL: "https://a.test/home", OK: true, Status: 200, Tier: "local", Markdown: "# A"}
-	if !pageEqual(out.Page, want) {
+	if !jsonEqual(out.Page, want) {
 		t.Errorf("page = %+v, want %+v", out.Page, want)
 	}
 	if got := runner.spec.Stages; len(got) != 1 || got[0].Use != "markdown-only-main" {
@@ -64,7 +64,7 @@ func TestScrapeBlockedPageCarriesTierAndReason(t *testing.T) {
 		URL: "https://a.test", Status: 403, Tier: "proxy", BlockReason: "cf-challenge",
 		Attempts: attempts, Error: "blocked: cf-challenge", Kind: "blocked",
 	}
-	if !pageEqual(out.Page, want) {
+	if !jsonEqual(out.Page, want) {
 		t.Errorf("page = %+v, want %+v", out.Page, want)
 	}
 }
@@ -130,12 +130,12 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 		{
 			name:     "proxy and provider without ladder",
 			args:     map[string]any{"url": "https://a.test", "proxy": "http://proxy.test", "provider": "acme"},
-			wantText: "both proxy and provider are set",
+			wantText: "both proxy and provider are set -- add ladder to escalate between them, or remove one",
 		},
 		{
 			name:     "unknown extractor",
 			args:     map[string]any{"url": "https://a.test", "extract": "pdf"},
-			wantText: "pdf",
+			wantText: `extract must be one of raw, markdown, markdown-only-main, got "pdf"`,
 		},
 		{
 			name:     "empty css field name",
@@ -145,6 +145,11 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 		{
 			name:     "empty header name",
 			args:     map[string]any{"url": "https://a.test", "headers": map[string]any{"": "v"}},
+			wantText: "headers key can't be empty",
+		},
+		{
+			name:     "header name of only spaces",
+			args:     map[string]any{"url": "https://a.test", "headers": map[string]any{"  ": "v"}},
 			wantText: "headers key can't be empty",
 		},
 		{
@@ -170,7 +175,47 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 		{
 			name:     "options without a provider",
 			args:     map[string]any{"url": "https://a.test", "options": map[string]any{"session": "7"}},
-			wantText: "`fetch.options` requires `fetch.use: provider`",
+			wantText: "options needs provider to be set",
+		},
+		{
+			name:     "extract css",
+			args:     map[string]any{"url": "https://a.test", "extract": "css"},
+			wantText: `extract must be one of raw, markdown, markdown-only-main, got "css"`,
+		},
+		{
+			name:     "css field named after extract",
+			args:     map[string]any{"url": "https://a.test", "extract": "raw", "css": map[string]any{"raw": "h1"}},
+			wantText: `css field "raw" clashes with extract raw; rename the field`,
+		},
+		{
+			name:     "invalid css selector",
+			args:     map[string]any{"url": "https://a.test", "css": map[string]any{"title": "[["}},
+			wantText: `css field "title" is not a valid CSS selector: expected identifier, found [ instead`,
+		},
+		{
+			name:     "template without a provider",
+			args:     map[string]any{"url": "https://a.test", "template": "universal"},
+			wantText: "template needs provider to be set",
+		},
+		{
+			name:     "geo without a provider",
+			args:     map[string]any{"url": "https://a.test", "geo": "us"},
+			wantText: "geo needs provider to be set",
+		},
+		{
+			name:     "render without a provider",
+			args:     map[string]any{"url": "https://a.test", "render": true},
+			wantText: "render needs provider to be set",
+		},
+		{
+			name:     "negative timeout",
+			args:     map[string]any{"url": "https://a.test", "timeout": "-1s"},
+			wantText: `timeout must be > 0, got "-1s"`,
+		},
+		{
+			name:     "invalid timeout",
+			args:     map[string]any{"url": "https://a.test", "timeout": "soon"},
+			wantText: `timeout is not a valid duration: "soon"`,
 		},
 		{
 			name:      "runner failure",
@@ -192,8 +237,8 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 			if !res.IsError {
 				t.Fatalf("IsError = false, want a tool error; content = %s", resultText(res))
 			}
-			if !strings.Contains(resultText(res), tt.wantText) {
-				t.Errorf("text = %q, want it to contain %q", resultText(res), tt.wantText)
+			if got := resultText(res); got != tt.wantText {
+				t.Errorf("text = %q, want %q", got, tt.wantText)
 			}
 			if runner.calls != tt.wantCalls {
 				t.Errorf("runner calls = %d, want %d", runner.calls, tt.wantCalls)

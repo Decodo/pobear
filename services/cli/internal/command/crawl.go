@@ -6,6 +6,8 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/Decodo/pobear/pkg/exitcode"
+	"github.com/Decodo/pobear/pkg/utils"
 	"github.com/Decodo/pobear/services/cli/internal/jobgen"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
 )
@@ -66,6 +68,9 @@ func (c *Crawl) Run(ctx context.Context, args []string, stdin io.Reader, stdout,
 }
 
 func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Providerator, credentialsPath, target string, f *commonFlags, crawlIn *jobgen.CrawlInput, noRedirects bool, stdout, stderr io.Writer) (int, *cliError) {
+	if !utils.IsAbsoluteHTTPURL(target) {
+		return 0, newCLIError(exitcode.UsageError, "crawl requires an absolute http or https URL, got %q", target)
+	}
 	if _, cerr := parseCSS(f.css); cerr != nil {
 		return 0, cerr
 	}

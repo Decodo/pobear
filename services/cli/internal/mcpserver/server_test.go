@@ -127,7 +127,7 @@ func resultText(res *mcp.CallToolResult) string {
 	return strings.Join(parts, "\n")
 }
 
-func pageEqual(a, b mcpserver.Page) bool {
+func jsonEqual[T any](a, b T) bool {
 	ja, _ := json.Marshal(a)
 	jb, _ := json.Marshal(b)
 	return string(ja) == string(jb)

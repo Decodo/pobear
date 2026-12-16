@@ -1,0 +1,7 @@
+args: crawl {{base}}/page.html --max-duration 0s
+stdout: ""
+stderr: |
+    pobear: --max-duration must be > 0, got "0s"
+exit: 3
+fixtures:
+    page.html: <h1>Hello</h1><p>world</p>

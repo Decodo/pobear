@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/andybalholm/cascadia"
 
@@ -59,8 +60,12 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	}
 
 	timeout := utils.GetString(m, "timeout", "30s")
-	if !utils.ValidDuration(timeout) {
+	d, perr := time.ParseDuration(timeout)
+	if perr != nil {
 		return Fetch{}, utils.Errorf("fetch.timeout", "`fetch.timeout` is not a valid duration: %q", timeout)
+	}
+	if d <= 0 {
+		return Fetch{}, utils.Errorf("fetch.timeout", "`fetch.timeout` must be > 0, got %q", timeout)
 	}
 	fetch.Timeout = timeout
 

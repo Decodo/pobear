@@ -2,7 +2,12 @@ package jobspec
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"sort"
+	"strings"
+
+	"github.com/andybalholm/cascadia"
 
 	"github.com/Decodo/pobear/pkg/utils"
 )
@@ -46,6 +51,11 @@ func parseStages(root map[string]any, mode Mode) ([]Stage, *ValidationError) {
 			if err != nil {
 				return nil, err
 			}
+			if use == "css" {
+				if err := checkCSSSelectors(fields, field+".fields"); err != nil {
+					return nil, err
+				}
+			}
 			stage.Fields = fields
 		}
 		if idRaw, ok := m["id"]; ok {
@@ -73,6 +83,16 @@ func checkStageDataKeyCollisions(stages []Stage) *ValidationError {
 					field, s.Use, key, prev, stages[prev].Use)
 			}
 			claimedBy[key] = i
+		}
+	}
+	return nil
+}
+
+func checkCSSSelectors(fields map[string]string, field string) *ValidationError {
+	for _, name := range slices.Sorted(maps.Keys(fields)) {
+		selector, _, _ := strings.Cut(fields[name], "@")
+		if _, err := cascadia.Compile(selector); err != nil {
+			return utils.Errorf(field+"."+name, "`%s.%s` is not a valid CSS selector: %v", field, name, err)
 		}
 	}
 	return nil

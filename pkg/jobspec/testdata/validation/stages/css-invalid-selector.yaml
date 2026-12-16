@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  stages: [{use: css, fields: {price: ".price", title: "[["}}]
+wantErr: true
+wantField: stages[0].fields.title
+wantMessage: "`stages[0].fields.title` is not a valid CSS selector: expected identifier, found [ instead"

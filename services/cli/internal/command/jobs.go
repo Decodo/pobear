@@ -76,7 +76,7 @@ func (j *Jobs) CrawlSpec(p JobParams, seed string, crawl jobgen.CrawlInput, noRe
 func buildSpec(in jobgen.Input, warnings []string) (*jobspec.Spec, []string, error) {
 	spec, err := jobgen.Build(in)
 	if err != nil {
-		return nil, nil, buildErrorToCLIError(err)
+		return nil, nil, flagErrorToCLIError(err)
 	}
 	return spec, warnings, nil
 }

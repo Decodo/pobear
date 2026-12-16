@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, timeout: "0s"}
+wantErr: true
+wantField: fetch.timeout
+wantMessage: "`fetch.timeout` must be > 0, got \"0s\""

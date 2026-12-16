@@ -6,7 +6,6 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"time"
 )
 
 type ValidationError struct {
@@ -101,11 +100,6 @@ func BacktickList(values []string) string {
 		parts[i] = "`" + v + "`"
 	}
 	return strings.Join(parts, ", ")
-}
-
-func ValidDuration(s string) bool {
-	_, err := time.ParseDuration(s)
-	return err == nil
 }
 
 func IsAbsoluteHTTPURL(s string) bool {

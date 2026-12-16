@@ -37,6 +37,16 @@ func TestBuildJobInputErrors(t *testing.T) {
 		{"expect set but empty", JobParams{ExpectSet: true}, "--expect needs a CSS selector"},
 		{"unknown provider", JobParams{Provider: "nope"}, `unknown provider "nope"`},
 		{"css field without a selector", JobParams{CSS: []string{"price"}}, `invalid --css "price", want name=selector`},
+		{"unknown extract", JobParams{Extract: "bogus"}, `--extract must be one of raw, markdown, markdown-only-main, got "bogus"`},
+		{"extract css", JobParams{Extract: "css"}, `--extract must be one of raw, markdown, markdown-only-main, got "css"`},
+		{"extract plugin", JobParams{Extract: "plugin"}, `--extract must be one of raw, markdown, markdown-only-main, got "plugin"`},
+		{"template without a provider", JobParams{Template: "universal"}, "--template needs --provider to be set"},
+		{"render without a provider", JobParams{Render: true}, "--render needs --provider to be set"},
+		{"geo without a provider", JobParams{Geo: "us"}, "--geo needs --provider to be set"},
+		{"opt without a provider", JobParams{Opts: []string{"session=7"}}, "--opt needs --provider to be set"},
+		{"opt without = and without a provider", JobParams{Opts: []string{"session"}}, "--opt needs --provider to be set"},
+		{"template on a ladder without a provider", JobParams{Ladder: true, Proxy: "http://p.test", Template: "universal"}, "--template needs --provider to be set"},
+		{"css field named after extract", JobParams{Extract: "raw", CSS: []string{"raw=h1"}}, `--css field "raw" clashes with --extract raw; rename the field`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

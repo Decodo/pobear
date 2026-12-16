@@ -40,14 +40,14 @@ func TestCrawlReturnsPagesInOrder(t *testing.T) {
 
 	out := crawlOutput(t, callTool(t, runner, "crawl", map[string]any{"url": "https://a.test/"}))
 
-	want := []mcpserver.Page{
-		{URL: "https://a.test/", OK: true, Status: 200, Tier: "local", Markdown: "# Home"},
-		{URL: "https://a.test/a", ParentURL: "https://a.test/", Depth: 1, OK: true, Status: 200, Tier: "local", Markdown: "# A"},
-		{URL: "https://a.test/b", ParentURL: "https://a.test/", Depth: 1, OK: true, Status: 200, Tier: "local", Markdown: "# B"},
-		{URL: "https://a.test/c", ParentURL: "https://a.test/", Depth: 1, Status: 403, Tier: "local", BlockReason: "status-403", Error: "blocked: status-403", Kind: "blocked"},
-		{URL: "https://a.test/a/deep", ParentURL: "https://a.test/a", Depth: 2, Tier: "local", Error: "timed out", Kind: "timeout"},
+	want := []mcpserver.CrawledPage{
+		{Page: mcpserver.Page{URL: "https://a.test/", OK: true, Status: 200, Tier: "local", Markdown: "# Home"}, Depth: 0},
+		{Page: mcpserver.Page{URL: "https://a.test/a", ParentURL: "https://a.test/", OK: true, Status: 200, Tier: "local", Markdown: "# A"}, Depth: 1},
+		{Page: mcpserver.Page{URL: "https://a.test/b", ParentURL: "https://a.test/", OK: true, Status: 200, Tier: "local", Markdown: "# B"}, Depth: 1},
+		{Page: mcpserver.Page{URL: "https://a.test/c", ParentURL: "https://a.test/", Status: 403, Tier: "local", BlockReason: "status-403", Error: "blocked: status-403", Kind: "blocked"}, Depth: 1},
+		{Page: mcpserver.Page{URL: "https://a.test/a/deep", ParentURL: "https://a.test/a", Tier: "local", Error: "timed out", Kind: "timeout"}, Depth: 2},
 	}
-	if !slices.EqualFunc(out.Pages, want, pageEqual) {
+	if !slices.EqualFunc(out.Pages, want, jsonEqual) {
 		t.Errorf("pages =\n%+v\nwant\n%+v", out.Pages, want)
 	}
 	if out.Succeeded != 3 || out.Failed != 2 || out.Skipped != 4 {
@@ -156,7 +156,7 @@ func TestCrawlErrorsAreToolErrors(t *testing.T) {
 		{
 			name:     "unknown scope",
 			args:     map[string]any{"url": "https://a.test/", "scope": "planet"},
-			wantText: "planet",
+			wantText: `scope must be one of same-host, same-domain, any, got "planet"`,
 		},
 		{
 			name:     "header name with a colon",
@@ -164,9 +164,39 @@ func TestCrawlErrorsAreToolErrors(t *testing.T) {
 			wantText: `headers key "X-A:B" can't contain ":"`,
 		},
 		{
+			name:     "negative maxPages",
+			args:     map[string]any{"url": "https://a.test/", "maxPages": -1},
+			wantText: "maxPages must be > 0, got -1",
+		},
+		{
+			name:     "negative depth",
+			args:     map[string]any{"url": "https://a.test/", "depth": -1},
+			wantText: "depth must be >= 0, got -1",
+		},
+		{
+			name:     "malformed include glob",
+			args:     map[string]any{"url": "https://a.test/", "include": []any{"["}},
+			wantText: `include is not a valid glob pattern: "["`,
+		},
+		{
+			name:     "malformed exclude glob",
+			args:     map[string]any{"url": "https://a.test/", "exclude": []any{"["}},
+			wantText: `exclude is not a valid glob pattern: "["`,
+		},
+		{
+			name:     "a flag name inside a scope value is echoed unchanged",
+			args:     map[string]any{"url": "https://a.test/", "scope": "a --depth b"},
+			wantText: `scope must be one of same-host, same-domain, any, got "a --depth b"`,
+		},
+		{
+			name:     "a backtick inside an include glob is echoed unchanged",
+			args:     map[string]any{"url": "https://a.test/", "include": []any{"[`"}},
+			wantText: "include is not a valid glob pattern: \"[`\"",
+		},
+		{
 			name:     "zero maxDuration",
 			args:     map[string]any{"url": "https://a.test/", "maxDuration": "0"},
-			wantText: "`source.crawl.maxDuration` must be > 0, got \"0\"",
+			wantText: `maxDuration must be > 0, got "0"`,
 		},
 	}
 	for _, tt := range tests {
@@ -178,8 +208,8 @@ func TestCrawlErrorsAreToolErrors(t *testing.T) {
 			if !res.IsError {
 				t.Fatalf("IsError = false, want a tool error; content = %s", resultText(res))
 			}
-			if !strings.Contains(resultText(res), tt.wantText) {
-				t.Errorf("text = %q, want it to contain %q", resultText(res), tt.wantText)
+			if got := resultText(res); got != tt.wantText {
+				t.Errorf("text = %q, want %q", got, tt.wantText)
 			}
 			if runner.calls != 0 {
 				t.Errorf("runner calls = %d, want 0", runner.calls)
@@ -192,4 +222,23 @@ func crawlSourceEqual(a, b jobspec.CrawlSource) bool {
 	return slices.Equal(a.Seeds, b.Seeds) && a.Depth == b.Depth && a.MaxPages == b.MaxPages &&
 		a.MaxDuration == b.MaxDuration && a.Scope == b.Scope && slices.Equal(a.Include, b.Include) &&
 		slices.Equal(a.Exclude, b.Exclude) && a.Sitemap == b.Sitemap && a.Robots == b.Robots
+}
+
+func TestDepthIsOnCrawlPagesOnly(t *testing.T) {
+	line := `{"url":"https://a.test/","depth":0,"status":200,"tier":"local","data":{"markdown-only-main":"# Home"}}`
+
+	crawl := structured[struct {
+		Pages []map[string]any `json:"pages"`
+	}](t, callTool(t, &fakeRunner{lines: []string{line}}, "crawl", map[string]any{"url": "https://a.test/"}))
+	if len(crawl.Pages) != 1 {
+		t.Fatalf("crawl pages = %d, want 1", len(crawl.Pages))
+	}
+	if depth, ok := crawl.Pages[0]["depth"]; !ok || depth != float64(0) {
+		t.Errorf("crawl start page depth = %v (present: %v), want 0", depth, ok)
+	}
+
+	scrape := structured[map[string]any](t, callTool(t, &fakeRunner{lines: []string{line}}, "scrape", map[string]any{"url": "https://a.test/"}))
+	if depth, ok := scrape["depth"]; ok {
+		t.Errorf("scrape result has depth = %v, want no depth field", depth)
+	}
 }
