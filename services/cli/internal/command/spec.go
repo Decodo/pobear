@@ -245,6 +245,8 @@ var specFlags = map[string]string{
 
 var cssFieldPath = regexp.MustCompile(`^stages\[\d+\]\.fields\.(.+)$`)
 
+var backtickPair = regexp.MustCompile("`([^`]*)`")
+
 func flagErrorToCLIError(err error) *cliError {
 	verr, ok := errors.AsType[*jobspec.ValidationError](err)
 	if !ok {
@@ -265,7 +267,7 @@ func flagErrorToCLIError(err error) *cliError {
 }
 
 func removeBackticks(s string) string {
-	return strings.ReplaceAll(s, "`", "")
+	return backtickPair.ReplaceAllString(s, "$1")
 }
 
 func printSpecOrRun(ctx context.Context, runner JobRunner, resolvedIn, defaultsIn jobgen.Input, printSpec, printSpecVerbose, bare, failOnEmpty bool, rawField, outPath string, stdout, stderr io.Writer) (int, *cliError) {

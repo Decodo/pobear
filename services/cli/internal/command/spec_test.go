@@ -80,6 +80,12 @@ func TestFlagErrorToCLIError(t *testing.T) {
 			wantMsg:  "--include is not a valid glob pattern: \"[`\"",
 		},
 		{
+			name:     "a lone backtick from the CSS parser is kept",
+			err:      &jobspec.ValidationError{Field: "fetch.expect", Message: "`fetch.expect` is not a valid CSS selector: expected identifier, found ` instead"},
+			wantCode: exitcode.UsageError,
+			wantMsg:  "--expect is not a valid CSS selector: expected identifier, found ` instead",
+		},
+		{
 			name:     "field not in the table",
 			err:      &jobspec.ValidationError{Field: "sink.path", Message: "`sink.path` is required"},
 			wantCode: exitcode.UsageError,
