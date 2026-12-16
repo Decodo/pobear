@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  stages: [{use: css, fields: {title: h1}, includeTags: [".post"]}]
+wantErr: true
+wantField: stages[0].includeTags
+wantMessage: "`stages[0].includeTags` is only allowed on `markdown` and `markdown-only-main` stages"

@@ -28,14 +28,14 @@ func pressEnter(f field) field {
 }
 
 func TestTextAreaFieldStartsAtOneVisibleRow(t *testing.T) {
-	f := textAreaField("URL", "", "", 4, 60)
+	f := textAreaField("url", "URL", "", "", 60)
 	if got := f.textarea.Height(); got != 1 {
 		t.Fatalf("initial textarea height = %d, want 1", got)
 	}
 }
 
 func TestTextAreaFieldGrowsWithEachLineUpToMax(t *testing.T) {
-	f := textAreaField("URL", "", "", 4, 60).focus()
+	f := textAreaField("url", "URL", "", "", 60).focus()
 
 	for i := 1; i <= 3; i++ {
 		f = pressEnter(f)
@@ -54,7 +54,7 @@ func TestTextAreaFieldGrowsWithEachLineUpToMax(t *testing.T) {
 }
 
 func TestTextAreaFieldHasNoLimitOnLineCount(t *testing.T) {
-	f := textAreaField("URL", "", "", 4, 60).focus()
+	f := textAreaField("url", "URL", "", "", 60).focus()
 	for i := 0; i < 20; i++ {
 		f = typeTextArea(f, "https://a.test/"+strconv.Itoa(i))
 		f = pressEnter(f)
@@ -69,14 +69,14 @@ func TestTextAreaFieldHasNoLimitOnLineCount(t *testing.T) {
 
 func TestTextAreaFieldRebuildPreservesGrownHeight(t *testing.T) {
 	multiline := "https://a.test\nhttps://b.test\nhttps://c.test"
-	f := textAreaField("URL", "", multiline, 4, 60)
+	f := textAreaField("url", "URL", "", multiline, 60)
 	if got := f.textarea.Height(); got != 3 {
 		t.Fatalf("textarea height for a fresh field built from a 3-line value = %d, want 3", got)
 	}
 }
 
 func TestTextAreaFieldShowsFromTopWhileWithinMaxVisible(t *testing.T) {
-	f := textAreaField("URL", "", "https://a.test", 4, 60).focus()
+	f := textAreaField("url", "URL", "", "https://a.test", 60).focus()
 	f = pressEnter(f)
 	f = typeTextArea(f, "https://b.test")
 
@@ -90,7 +90,7 @@ func TestTextAreaFieldShowsFromTopWhileWithinMaxVisible(t *testing.T) {
 }
 
 func TestTextAreaFieldScrollsOnceContentExceedsMaxVisible(t *testing.T) {
-	f := textAreaField("URL", "", "", 4, 60).focus()
+	f := textAreaField("url", "URL", "", "", 60).focus()
 	for i := 0; i < 6; i++ {
 		f = typeTextArea(f, "https://a.test/"+strconv.Itoa(i))
 		f = pressEnter(f)
@@ -105,7 +105,7 @@ func TestTextAreaFieldScrollsOnceContentExceedsMaxVisible(t *testing.T) {
 }
 
 func TestTextAreaFieldShowsHintOnlyWhenEmpty(t *testing.T) {
-	f := textAreaField("URL", "(one per line)", "", 4, 60).focus()
+	f := textAreaField("url", "URL", "(one per line)", "", 60).focus()
 	if view := f.render(true, 60); !strings.Contains(view, "(one per line)") {
 		t.Fatalf("render() on an empty field = %q, want the hint visible", view)
 	}

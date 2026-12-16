@@ -17,6 +17,8 @@ type JobParams struct {
 	Timeout             string
 	Extract             string
 	CSS                 []string
+	IncludeTags         []string
+	ExcludeTags         []string
 	Headers             []string
 	Ladder              bool
 	Expect              string
@@ -29,7 +31,7 @@ type JobParams struct {
 }
 
 func buildJobInput(p JobParams, providers *providerator.Providerator, credentialsPath string, source itemSource, requireCredential bool) (jobgen.Input, []string, *cliError) {
-	stages, cerr := buildStages(p.Extract, p.CSS)
+	stages, cerr := buildStages(p)
 	if cerr != nil {
 		return jobgen.Input{}, nil, cerr
 	}

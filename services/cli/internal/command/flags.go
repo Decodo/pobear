@@ -72,6 +72,8 @@ type commonFlags struct {
 	timeout             string
 	extract             string
 	css                 []string
+	includeTags         []string
+	excludeTags         []string
 	headers             []string
 	out                 string
 	bare                bool
@@ -101,6 +103,8 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaults JobParams)
 	flags.StringVarP(&f.timeout, "timeout", "t", defaults.Timeout, "per-request timeout")
 	flags.StringVarP(&f.extract, "extract", "e", "", "add an extraction stage: raw, markdown or markdown-only-main")
 	flags.StringArrayVar(&f.css, "css", nil, "add a css extraction field as name=selector[@attr] (repeatable)")
+	flags.StringArrayVar(&f.includeTags, "include-tags", nil, "with --extract markdown or markdown-only-main, convert only elements matching this CSS selector (repeatable)")
+	flags.StringArrayVar(&f.excludeTags, "exclude-tags", nil, "with --extract markdown or markdown-only-main, leave out elements matching this CSS selector (repeatable)")
 	flags.StringArrayVarP(&f.headers, "header", "H", nil, "add a request header as \"name: value\" (repeatable)")
 	flags.StringVarP(&f.out, "out", "o", "", "write NDJSON to this file instead of stdout, or one file per target plus an index.json if this names a directory")
 	flags.BoolVarP(&f.bare, "bare", "b", false, "print just the extracted value, no envelope -- requires at most one field from --extract/--css (falls back to the raw fetched body if neither is set)")
@@ -125,6 +129,7 @@ func (f *commonFlags) jobParams() JobParams {
 		Profile: f.profile, ProfileSet: wasSet("profile"),
 		Render: f.render, Geo: f.geo, Opts: f.opts,
 		Timeout: f.timeout, Extract: f.extract, CSS: f.css, Headers: f.headers,
+		IncludeTags: f.includeTags, ExcludeTags: f.excludeTags,
 		Ladder: f.ladder, Expect: f.expect, ExpectSet: wasSet("expect"),
 		Concurrency: f.concurrency, Retries: f.retries, RPS: f.rps, MaxProviderRequests: f.maxProviderRequests,
 		KeepBody: f.keepBody,

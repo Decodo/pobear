@@ -3,7 +3,6 @@ width=100 height=30 cursor=2 localConfigured=0 proxyURL=http://p.test providerNa
                                                                                                     
                                                                                                     
                                                                                                     
-                                                                                                    
                                             __         __                                           
                                            (  \_______/  )                                          
                                            /   •     •   \                                          
@@ -18,6 +17,8 @@ width=100 height=30 cursor=2 localConfigured=0 proxyURL=http://p.test providerNa
        │› Proxy          ✓ http://p.test (enter to configure)                               │       
        │  Provider       — not set      (enter to configure)                                │       
        │  Extract        markdown       (the whole page as Markdown)                        │       
+       │    Include tags (CSS selectors, one per line)                                      │       
+       │    Exclude tags (CSS selectors, one per line)                                      │       
        │  Concurrency    8                                                                  │       
        │  Retries        3                                                                  │       
        │  [ Save as job.yaml ]                                                              │       
@@ -25,7 +26,6 @@ width=100 height=30 cursor=2 localConfigured=0 proxyURL=http://p.test providerNa
        │                                                                                    │       
        └────────────────────────────────────────────────────────────────────────────────────┘       
        ↑/↓ move   enter edit   esc back                                                             
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

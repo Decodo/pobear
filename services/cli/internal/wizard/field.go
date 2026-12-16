@@ -47,7 +47,7 @@ func textField(name, label, hint, value string) field {
 	return field{name: name, label: label, hint: hint, kind: fieldText, input: ti}
 }
 
-func textAreaField(label, hint, value string, maxVisible, width int) field { //nolint:unparam // general constructor; only the URL field uses it today
+func textAreaField(name, label, hint, value string, width int) field {
 	ta := textarea.New()
 	ta.Prompt = ""
 	ta.ShowLineNumbers = false
@@ -56,7 +56,7 @@ func textAreaField(label, hint, value string, maxVisible, width int) field { //n
 	ta.Placeholder = hint
 	ta.SetWidth(width)
 	ta.SetValue(value)
-	f := field{name: "url", label: label, kind: fieldTextArea, textarea: ta, textareaMaxVisible: maxVisible}
+	f := field{name: name, label: label, kind: fieldTextArea, textarea: ta, textareaMaxVisible: textAreaHeight}
 	f.resizeTextArea()
 	return f
 }

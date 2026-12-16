@@ -63,6 +63,8 @@ $ pobear scrape urls.txt --print-spec
 | `-t, --timeout <duration>` | `30s` | per-request timeout |
 | `-e, --extract raw\|markdown\|markdown-only-main` | — | add an extraction stage |
 | `--css name=selector[@attr]` | — | repeatable; each field name must be non-empty and set at most once |
+| `--include-tags <selector>` | — | repeatable; with `--extract markdown` or `markdown-only-main`, convert only the elements matching the CSS selector — see below |
+| `--exclude-tags <selector>` | — | repeatable; with `--extract markdown` or `markdown-only-main`, leave out the elements matching the CSS selector — see below |
 | `-H, --header "name: value"` | — | repeatable; sets `fetch.headers` (`JOB_SPEC_REFERENCE.md` §4) — each name must be non-empty and set at most once, ignoring case; replaces the `--profile` default of the same name |
 | `-o, --out <path>` | stdout | write NDJSON to a file, or one file per target plus an `index.json` if `<path>` is a directory — see below |
 | `-b, --bare` | off | print just the extracted value, no envelope — see below |
@@ -212,6 +214,24 @@ $ pobear scrape https://books.toscrape.com/ --extract markdown-only-main
 {"url":"https://books.toscrape.com/", …, "data":{"markdown-only-main":"# All products\n\n**1000** results…"},"tier":"local"}
 ```
 
+`--include-tags` and `--exclude-tags` narrow either Markdown type with CSS
+selectors: include converts only the matching elements, and exclude leaves out
+matching elements with everything inside them. Both are repeatable, and a comma inside one value
+is a selector list, not a separator. Set without `--extract markdown` or
+`--extract markdown-only-main`, or with a selector that isn't valid CSS, they
+exit `3`. How they combine with `markdown-only-main`'s own cleanup, and when the
+two types give different output, is in `JOB_SPEC_REFERENCE.md` §6.
+
+```
+$ pobear scrape https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html \
+    --extract markdown --include-tags '.product_main' --exclude-tags '.alert, hr, .star-rating' --bare
+# A Light in the Attic
+
+£51.77
+
+In stock (22 available)
+```
+
 ```
 $ pobear scrape https://example.com --css 'title=h1' --css 'link=a@href'
 {"url":"https://example.com", …, "data":{"title":["Example Domain"],"link":["https://www.iana.org/domains/example"]}}
@@ -290,7 +310,8 @@ $ echo $?
 ```
 
 It fires only when every fetched item was empty. A run where some items extracted
-data is a normal partial result, not a failure.
+data is a normal partial result, not a failure. It applies the same way with
+`--bare` and with `--out <dir>`: the output is still written, then pobear exits `5`.
 
 A near-empty page is not part of `empty N`. It is a failed fetch, counted in
 `errors N` with a `[blocked: empty-page]` line, so a run where some pages came
@@ -871,6 +892,8 @@ Both tools take these fetch inputs:
 | `url` | positional argument | — (required; one absolute `http`/`https` URL) |
 | `extract` | `--extract` | `markdown-only-main` (also `markdown` or `raw`) |
 | `css` | `--css`, as `{"name": "selector"}` | — |
+| `includeTags` | `--include-tags`, as a list | — |
+| `excludeTags` | `--exclude-tags`, as a list | — |
 | `ladder` | `--ladder` | off |
 | `proxy` | `--proxy` | — |
 | `provider` | `--provider` | — |
@@ -957,7 +980,8 @@ error, so it still carries its tier, status and block reason:
 A tool error (`isError: true`, the message as text, no structured content) means
 nothing was fetched: an invalid input (a relative `url`, an unknown extractor,
 `proxy` and `provider` without `ladder`, `template` or `options` without
-`provider`, an invalid `css` selector), a spec the input can't produce, a
+`provider`, an invalid `css`, `includeTags` or `excludeTags` selector,
+`includeTags` or `excludeTags` with `extract: raw`), a spec the input can't produce, a
 provider with no saved credential (`missing credential for provider "decodo"
 (run: pobear auth decodo)`), or a job that couldn't run at all. Messages name
 the tool input, not the CLI flag or the job spec field:
@@ -965,6 +989,7 @@ the tool input, not the CLI flag or the job spec field:
 ```
 extract must be one of raw, markdown, markdown-only-main, got "css"
 maxDuration must be > 0, got "0s"
+includeTags needs extract markdown or markdown-only-main
 ```
 
 In `crawl`, pages that were fetched come first, sorted by depth then URL, then
@@ -1276,7 +1301,7 @@ Moving `Extract` to `css fields` replaces the single-line field with an editable
 list; `bare` and `raw` return the fetched body untouched (`bare` adds no stage
 and strips the result envelope in item detail too; `raw` adds a `raw` stage, so
 the body is in `data.raw` inside the envelope), and `markdown` and
-`markdown-only-main` add a markdown-conversion stage with no further fields. The
+`markdown-only-main` add a markdown-conversion stage. The
 hint next to `Extract` describes the current choice and changes as you cycle:
 
 ```
@@ -1284,6 +1309,19 @@ hint next to `Extract` describes the current choice and changes as you cycle:
 │     title         h1                                                                 │
 │     price         .price@data-value                                                  │
 │     + add field                                                                      │
+```
+
+With `markdown` or `markdown-only-main`, two text areas appear under `Extract`,
+the form's version of `--include-tags` and `--exclude-tags`: one CSS selector per
+line, growing to four rows and then scrolling, like the URL field. Blank lines are
+ignored. Switching `Extract` to another type hides them and leaves them out of the
+job, and switching back brings back what you typed:
+
+```
+│  Extract        markdown-only-main (main content only, no nav/footer/banners)      │
+│    Include tags .post                                                              │
+│                 #main, article                                                     │
+│    Exclude tags .promo                                                             │
 ```
 
 ### Crawl — same form model, different fields and defaults
@@ -1363,6 +1401,7 @@ be deleted from here — there's no file to remove.
 | provider-declared fields (e.g. Headless / Geo, on the Provider tier screen) | `fetch.options.<name>` (provider only, per-manifest, per-template) |
 | Extract (`bare`) | no stage added; also strips the envelope in item detail (CLI equivalent: `--bare`) |
 | Extract (`raw`/`markdown`/`markdown-only-main`/`css fields`) | a stage in the pipeline (`raw` / `markdown` / `markdown-only-main` / `css`) |
+| Include tags / Exclude tags (with `markdown` or `markdown-only-main`) | that stage's `includeTags` / `excludeTags`, one entry per line |
 | Max pages (crawl only) | `source.crawl.maxPages` |
 | Sitemap (crawl only) | `source.crawl.sitemap` |
 | Robots (crawl only) | `source.crawl.robots` (`respect` / `ignore`) |

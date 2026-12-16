@@ -1,0 +1,7 @@
+args: scrape {{base}}/page.html --exclude-tags .promo
+stdout: ""
+stderr: |
+    pobear: --exclude-tags needs --extract markdown or markdown-only-main
+exit: 3
+fixtures:
+    page.html: <h1>Hello</h1><p>world</p>

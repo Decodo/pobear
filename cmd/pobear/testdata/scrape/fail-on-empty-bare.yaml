@@ -1,0 +1,8 @@
+args: scrape {{base}}/page.html --extract markdown-only-main --include-tags .missing --fail-on-empty --bare
+stdout: ""
+stderr: |
+    fetched 1, errors 0, skipped 0, empty 1
+    pobear: every fetched item extracted nothing (1 items)
+exit: 5
+fixtures:
+    page.html: '<main><h1>Title</h1><p>The whole story, told in full, long enough to count as a page.</p></main>'

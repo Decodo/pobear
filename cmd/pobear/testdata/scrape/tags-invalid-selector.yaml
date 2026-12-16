@@ -1,0 +1,7 @@
+args: scrape {{base}}/page.html --extract markdown --exclude-tags .promo --include-tags div[
+stdout: ""
+stderr: |
+    pobear: --include-tags has an invalid CSS selector "div[": expected identifier, found EOF instead
+exit: 3
+fixtures:
+    page.html: <h1>Hello</h1><p>world</p>

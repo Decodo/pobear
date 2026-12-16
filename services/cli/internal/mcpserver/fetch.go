@@ -14,18 +14,20 @@ import (
 const defaultExtract = "markdown-only-main"
 
 type FetchInput struct {
-	Extract  string            `json:"extract,omitempty" jsonschema:"what to return: markdown-only-main (default), markdown (whole page) or raw (the response body)"`
-	CSS      map[string]string `json:"css,omitempty" jsonschema:"extra fields to extract, as name to CSS selector; append @attr to take an attribute instead of the text"`
-	Ladder   bool              `json:"ladder,omitempty" jsonschema:"escalate through the configured tiers (local, proxy, provider) on a block, rate limit or timeout"`
-	Proxy    string            `json:"proxy,omitempty" jsonschema:"proxy URL to fetch through"`
-	Provider string            `json:"provider,omitempty" jsonschema:"name of an installed scraping provider to fetch through"`
-	Template string            `json:"template,omitempty" jsonschema:"provider template to use"`
-	Render   bool              `json:"render,omitempty" jsonschema:"ask the provider to render JavaScript"`
-	Geo      string            `json:"geo,omitempty" jsonschema:"ask the provider for this geo location"`
-	Options  map[string]string `json:"options,omitempty" jsonschema:"extra fetch options, passed to the provider"`
-	Headers  map[string]string `json:"headers,omitempty" jsonschema:"extra request headers"`
-	Expect   string            `json:"expect,omitempty" jsonschema:"CSS selector the page must match; otherwise it counts as blocked"`
-	Timeout  string            `json:"timeout,omitempty" jsonschema:"per-request timeout, e.g. 30s (default 30s)"`
+	Extract     string            `json:"extract,omitempty" jsonschema:"what to return: markdown-only-main (default), markdown (whole page) or raw (the response body)"`
+	CSS         map[string]string `json:"css,omitempty" jsonschema:"extra fields to extract, as name to CSS selector; append @attr to take an attribute instead of the text"`
+	IncludeTags []string          `json:"includeTags,omitempty" jsonschema:"with markdown or markdown-only-main, convert only elements matching these CSS selectors"`
+	ExcludeTags []string          `json:"excludeTags,omitempty" jsonschema:"with markdown or markdown-only-main, leave out elements matching these CSS selectors"`
+	Ladder      bool              `json:"ladder,omitempty" jsonschema:"escalate through the configured tiers (local, proxy, provider) on a block, rate limit or timeout"`
+	Proxy       string            `json:"proxy,omitempty" jsonschema:"proxy URL to fetch through"`
+	Provider    string            `json:"provider,omitempty" jsonschema:"name of an installed scraping provider to fetch through"`
+	Template    string            `json:"template,omitempty" jsonschema:"provider template to use"`
+	Render      bool              `json:"render,omitempty" jsonschema:"ask the provider to render JavaScript"`
+	Geo         string            `json:"geo,omitempty" jsonschema:"ask the provider for this geo location"`
+	Options     map[string]string `json:"options,omitempty" jsonschema:"extra fetch options, passed to the provider"`
+	Headers     map[string]string `json:"headers,omitempty" jsonschema:"extra request headers"`
+	Expect      string            `json:"expect,omitempty" jsonschema:"CSS selector the page must match; otherwise it counts as blocked"`
+	Timeout     string            `json:"timeout,omitempty" jsonschema:"per-request timeout, e.g. 30s (default 30s)"`
 }
 
 func (in FetchInput) params(p command.JobParams) (command.JobParams, error) {
@@ -40,6 +42,7 @@ func (in FetchInput) params(p command.JobParams) (command.JobParams, error) {
 		return p, err
 	}
 	p.Extract = cmp.Or(in.Extract, defaultExtract)
+	p.IncludeTags, p.ExcludeTags = in.IncludeTags, in.ExcludeTags
 	p.Ladder, p.Proxy, p.Provider, p.Template = in.Ladder, in.Proxy, in.Provider, in.Template
 	p.Render, p.Geo = in.Render, in.Geo
 	p.Expect, p.ExpectSet = in.Expect, in.Expect != ""

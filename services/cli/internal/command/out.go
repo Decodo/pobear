@@ -42,7 +42,7 @@ type rawItem struct {
 	Data   map[string]any `json:"data"`
 }
 
-func runJobRaw(ctx context.Context, runner JobRunner, spec *jobspec.Spec, fieldName, outPath string, stdout, stderr io.Writer) (int, *cliError) {
+func runJobRaw(ctx context.Context, runner JobRunner, spec *jobspec.Spec, failOnEmpty bool, fieldName, outPath string, stdout, stderr io.Writer) (int, *cliError) {
 	tmpDir, err := os.MkdirTemp("", "pobear-raw-*")
 	if err != nil {
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
@@ -58,7 +58,7 @@ func runJobRaw(ctx context.Context, runner JobRunner, spec *jobspec.Spec, fieldN
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
 	}
 
-	code, _, cerr := execAndSummarize(ctx, runner, data, stderr)
+	code, result, cerr := execAndSummarize(ctx, runner, data, stderr)
 	if cerr != nil {
 		return 0, cerr
 	}
@@ -74,9 +74,12 @@ func runJobRaw(ctx context.Context, runner JobRunner, spec *jobspec.Spec, fieldN
 		if err := os.WriteFile(outPath, []byte(value), 0o600); err != nil {
 			return 0, newCLIError(exitcode.Fatal, "%v", err)
 		}
-		return code, nil
+	} else {
+		fmt.Fprint(stdout, value)
 	}
-	fmt.Fprint(stdout, value)
+	if cerr := failIfAllEmpty(failOnEmpty, result); cerr != nil {
+		return 0, cerr
+	}
 	return code, nil
 }
 
@@ -125,7 +128,7 @@ type dirIndexEntry struct {
 	Error     string `json:"error,omitempty"`
 }
 
-func runJobToDir(ctx context.Context, runner JobRunner, spec *jobspec.Spec, bare bool, fieldName, outDir string, stderr io.Writer) (int, *cliError) {
+func runJobToDir(ctx context.Context, runner JobRunner, spec *jobspec.Spec, bare, failOnEmpty bool, fieldName, outDir string, stderr io.Writer) (int, *cliError) {
 	if err := os.MkdirAll(outDir, 0o750); err != nil {
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
 	}
@@ -157,7 +160,9 @@ func runJobToDir(ctx context.Context, runner JobRunner, spec *jobspec.Spec, bare
 	if err := writeDirIndex(outDir, entries); err != nil {
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
 	}
-
+	if cerr := failIfAllEmpty(failOnEmpty, result); cerr != nil {
+		return 0, cerr
+	}
 	return code, nil
 }
 

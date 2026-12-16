@@ -34,13 +34,21 @@ func (c fetchConfig) equal(o fetchConfig) bool {
 }
 
 type extractConfig struct {
-	extract   string
-	cssFields []cssFieldPair
+	extract     string
+	cssFields   []cssFieldPair
+	includeTags string
+	excludeTags string
 }
 
 func newExtractConfig() extractConfig {
 	return extractConfig{extract: "bare"}
 }
+
+const (
+	includeTagsName = "includeTags"
+	excludeTagsName = "excludeTags"
+	tagsHint        = "(CSS selectors, one per line)"
+)
 
 const (
 	addFieldName   = "addField"
@@ -194,7 +202,17 @@ func extractFields(c extractConfig) []field {
 		}
 		fields = append(fields, field{name: addFieldName, label: "  + add field", kind: fieldChoice, options: []string{""}})
 	}
+	if takesTagFilters(c.extract) {
+		fields = append(fields,
+			textAreaField(includeTagsName, "  Include tags", tagsHint, c.includeTags, textAreaWidth),
+			textAreaField(excludeTagsName, "  Exclude tags", tagsHint, c.excludeTags, textAreaWidth),
+		)
+	}
 	return fields
+}
+
+func takesTagFilters(extract string) bool {
+	return extract == "markdown" || extract == "markdown-only-main"
 }
 
 func extractHint(choice string) string {

@@ -54,25 +54,44 @@ func stringMapToAny(m map[string]string) map[string]any {
 
 var extractValues = []string{"raw", "markdown", "markdown-only-main"}
 
-func buildStages(extract string, css []string) ([]jobspec.Stage, *cliError) {
+func buildStages(p JobParams) ([]jobspec.Stage, *cliError) {
 	var stages []jobspec.Stage
-	if extract != "" {
-		if !slices.Contains(extractValues, extract) {
-			return nil, newCLIError(exitcode.UsageError, "--extract must be one of %s, got %q", strings.Join(extractValues, ", "), extract)
+	if p.Extract != "" {
+		if !slices.Contains(extractValues, p.Extract) {
+			return nil, newCLIError(exitcode.UsageError, "--extract must be one of %s, got %q", strings.Join(extractValues, ", "), p.Extract)
 		}
-		stages = append(stages, jobspec.Stage{Use: extract})
+		stages = append(stages, jobspec.Stage{Use: p.Extract, IncludeTags: p.IncludeTags, ExcludeTags: p.ExcludeTags})
 	}
-	if len(css) > 0 {
-		fields, cerr := parseCSS(css)
+	if cerr := requireMarkdownForTags(p); cerr != nil {
+		return nil, cerr
+	}
+	if len(p.CSS) > 0 {
+		fields, cerr := parseCSS(p.CSS)
 		if cerr != nil {
 			return nil, cerr
 		}
-		if _, ok := fields[extract]; ok {
-			return nil, newCLIError(exitcode.UsageError, "--css field %q clashes with --extract %s; rename the field", extract, extract)
+		if _, ok := fields[p.Extract]; ok {
+			return nil, newCLIError(exitcode.UsageError, "--css field %q clashes with --extract %s; rename the field", p.Extract, p.Extract)
 		}
 		stages = append(stages, jobspec.Stage{Use: "css", Fields: fields})
 	}
 	return stages, nil
+}
+
+func requireMarkdownForTags(p JobParams) *cliError {
+	if p.Extract == "markdown" || p.Extract == "markdown-only-main" {
+		return nil
+	}
+	var flag string
+	switch {
+	case len(p.IncludeTags) > 0:
+		flag = "--include-tags"
+	case len(p.ExcludeTags) > 0:
+		flag = "--exclude-tags"
+	default:
+		return nil
+	}
+	return newCLIError(exitcode.UsageError, "%s needs --extract markdown or markdown-only-main", flag)
 }
 
 func parseCSS(css []string) (map[string]string, *cliError) {
@@ -245,6 +264,8 @@ var specFlags = map[string]string{
 
 var cssFieldPath = regexp.MustCompile(`^stages\[\d+\]\.fields\.(.+)$`)
 
+var tagFilterPath = regexp.MustCompile(`^stages\[\d+\]\.(include|exclude)Tags$`)
+
 var backtickPair = regexp.MustCompile("`([^`]*)`")
 
 func flagErrorToCLIError(err error) *cliError {
@@ -255,6 +276,9 @@ func flagErrorToCLIError(err error) *cliError {
 	flag, ok := specFlags[verr.Field]
 	if m := cssFieldPath.FindStringSubmatch(verr.Field); m != nil {
 		flag, ok = fmt.Sprintf("--css field %q", m[1]), true
+	}
+	if m := tagFilterPath.FindStringSubmatch(verr.Field); m != nil {
+		flag, ok = "--"+m[1]+"-tags", true
 	}
 	if !ok {
 		return buildErrorToCLIError(err)
@@ -293,10 +317,10 @@ func printSpecOrRun(ctx context.Context, runner JobRunner, resolvedIn, defaultsI
 	}
 
 	if isDirOut(outPath) {
-		return runJobToDir(ctx, runner, resolved, bare, rawField, outPath, stderr)
+		return runJobToDir(ctx, runner, resolved, bare, failOnEmpty, rawField, outPath, stderr)
 	}
 	if bare {
-		return runJobRaw(ctx, runner, resolved, rawField, outPath, stdout, stderr)
+		return runJobRaw(ctx, runner, resolved, failOnEmpty, rawField, outPath, stdout, stderr)
 	}
 	return runJob(ctx, runner, resolved, failOnEmpty, stderr)
 }
@@ -360,10 +384,17 @@ func runJob(ctx context.Context, runner JobRunner, spec *jobspec.Spec, failOnEmp
 	if cerr != nil {
 		return code, cerr
 	}
-	if failOnEmpty && result.Succeeded > 0 && result.Empty == result.Succeeded {
-		return 0, newCLIError(exitcode.Fatal, "every fetched item extracted nothing (%d items)", result.Empty)
+	if cerr := failIfAllEmpty(failOnEmpty, result); cerr != nil {
+		return 0, cerr
 	}
-	return code, cerr
+	return code, nil
+}
+
+func failIfAllEmpty(failOnEmpty bool, result RunResult) *cliError {
+	if failOnEmpty && result.Succeeded > 0 && result.Empty == result.Succeeded {
+		return newCLIError(exitcode.Fatal, "every fetched item extracted nothing (%d items)", result.Empty)
+	}
+	return nil
 }
 
 func execAndSummarize(ctx context.Context, runner JobRunner, data []byte, stderr io.Writer) (int, RunResult, *cliError) {

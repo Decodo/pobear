@@ -89,6 +89,7 @@ func TestCrawlBuildsSpecFromInput(t *testing.T) {
 		"sitemap":      true,
 		"ignoreRobots": true,
 		"extract":      "markdown",
+		"excludeTags":  []string{"nav"},
 		"timeout":      "5s",
 	}))
 
@@ -99,8 +100,8 @@ func TestCrawlBuildsSpecFromInput(t *testing.T) {
 	if got := runner.spec.Source.Crawl; got == nil || !crawlSourceEqual(*got, want) {
 		t.Errorf("crawl source = %+v, want %+v", got, want)
 	}
-	if got := runner.spec.Stages; len(got) != 1 || got[0].Use != "markdown" {
-		t.Errorf("stages = %+v, want markdown", got)
+	if got := runner.spec.Stages; len(got) != 1 || got[0].Use != "markdown" || !slices.Equal(got[0].ExcludeTags, []string{"nav"}) {
+		t.Errorf("stages = %+v, want markdown with excludeTags [nav]", got)
 	}
 	if runner.spec.Fetch.Timeout != "5s" {
 		t.Errorf("fetch timeout = %q, want 5s", runner.spec.Fetch.Timeout)

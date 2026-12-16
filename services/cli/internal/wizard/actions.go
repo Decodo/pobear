@@ -3,9 +3,11 @@ package wizard
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -77,8 +79,10 @@ func checkProviderCredential(fc fetchConfig, providersDir, credentialsPath strin
 
 func buildStages(c extractConfig) []jobspec.Stage {
 	switch c.extract {
-	case "raw", "markdown", "markdown-only-main":
+	case "raw":
 		return []jobspec.Stage{{Use: c.extract}}
+	case "markdown", "markdown-only-main":
+		return []jobspec.Stage{{Use: c.extract, IncludeTags: nonBlankLines(c.includeTags), ExcludeTags: nonBlankLines(c.excludeTags)}}
 	case "css fields":
 		fields := map[string]string{}
 		for _, pair := range c.cssFields {
@@ -91,6 +95,39 @@ func buildStages(c extractConfig) []jobspec.Stage {
 	default:
 		return nil
 	}
+}
+
+func nonBlankLines(s string) []string {
+	var lines []string
+	for line := range strings.SplitSeq(s, "\n") {
+		if line = strings.TrimSpace(line); line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
+}
+
+var (
+	tagFilterPath = regexp.MustCompile(`^stages\[\d+\]\.(include|exclude)Tags$`)
+	cssFieldPath  = regexp.MustCompile(`^stages\[\d+\]\.fields\.(.+)$`)
+)
+
+func formError(err error) string {
+	verr, ok := errors.AsType[*jobspec.ValidationError](err)
+	if !ok {
+		return "✗ " + err.Error()
+	}
+	var label string
+	if m := tagFilterPath.FindStringSubmatch(verr.Field); m != nil {
+		label = map[string]string{"include": "Include tags", "exclude": "Exclude tags"}[m[1]]
+	} else if m := cssFieldPath.FindStringSubmatch(verr.Field); m != nil {
+		label = fmt.Sprintf("CSS field %q", m[1])
+	}
+	rest, ok := strings.CutPrefix(verr.Message, "`"+verr.Field+"`")
+	if label == "" || !ok {
+		return "✗ " + err.Error()
+	}
+	return "✗ " + label + strings.ReplaceAll(rest, "`", "")
 }
 
 type resultRow struct {

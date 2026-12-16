@@ -360,8 +360,8 @@ order-dependent overwrite to reason about either.
 | `use` | Config | Writes |
 |---|---|---|
 | `raw` | — | `data.raw`: the untouched body |
-| `markdown` | — | `data.markdown`: HTML converted to Markdown |
-| `markdown-only-main` | — | `data["markdown-only-main"]`: Markdown of the page's main content only, without navigation, page header/footer or consent banners (see below) |
+| `markdown` | `includeTags`, `excludeTags` (optional, see below) | `data.markdown`: HTML converted to Markdown |
+| `markdown-only-main` | `includeTags`, `excludeTags` (optional, see below) | `data["markdown-only-main"]`: Markdown of the page's main content only, without navigation, page header/footer or consent banners (see below) |
 | `css` | `fields: {name: "selector"}` or `{name: "selector@attr"}` | `data[name]` per field — always a list of every matching element's value, in document order; `[]` if nothing matched |
 | `plugin` | `id: "<registered id>"` | whatever the host callback returns |
 
@@ -400,6 +400,45 @@ to the page's main content, to save tokens when the Markdown is fed to an LLM:
 - **Fallback:** if nothing readable is left (no letter or digit in the main
   element's text or in the `alt` text of its images), the stage writes the same
   Markdown `markdown` would, without a warning.
+
+`includeTags` and `excludeTags` are lists of CSS selectors that narrow what
+either Markdown stage converts. A comma inside an entry is a CSS selector list
+(`"#main, article"`), which matches the same elements as two separate entries.
+
+- **`includeTags`:** only the matching elements are converted, in document order
+  and joined by a blank line. A match inside another match is converted once,
+  as part of the outer one. For `markdown-only-main` this replaces the choice of
+  the main element: noise tags and consent banners are still removed from the
+  whole page first, and page furniture is still removed inside each match.
+  Each match counts as main content, so a `header`, `footer` or `aside` inside
+  it is kept, as it would be inside `main`.
+  If nothing matches, the stage writes an empty string; there is no fallback
+  to the whole page.
+- **`excludeTags`:** matching elements are removed last, with everything inside
+  them, from whatever would otherwise be converted: the included elements, the
+  main element, or the whole page when `markdown-only-main` falls back. An
+  included or main element inside an excluded one is removed too, and so are
+  elements `markdown-only-main` would otherwise keep, such as `main` or
+  `article`. If nothing is left, the stage writes an empty string.
+- An empty list means no filter.
+
+With the same `includeTags`, the two stages convert the same elements; the
+difference is the cleanup inside them. (Without `includeTags`,
+`markdown-only-main` also picks the main element, while `markdown` converts the
+whole page.) `markdown` converts exactly what was included, minus what was
+excluded. `markdown-only-main` also removes noise tags (such as
+`template` and `svg`, whose text `markdown` keeps), consent banners and page
+furniture (navigation, share buttons, ads, …) inside each match. With precise
+selectors the two outputs are often the same; on a cluttered page,
+`markdown-only-main` saves listing every banner and share button in
+`excludeTags`.
+
+```yaml
+stages:
+  - use: markdown-only-main
+    includeTags: [".post"]
+    excludeTags: [".promo", "#related"]
+```
 
 A textual response body is decoded to UTF-8 using whatever charset the response
 declares — the `Content-Type` header, a BOM, or a `<meta charset>` tag — so a
@@ -527,7 +566,10 @@ a crawl:
   valid duration or not > 0.
 - `stages[].use` not one of the five known extraction-method names; a stage using
   `plugin` outside `__rpc` mode; a stage using `css` with no `fields`, or with a
-  field whose selector (the part before any `@attr`) isn't valid CSS.
+  field whose selector (the part before any `@attr`) isn't valid CSS;
+  `includeTags`/`excludeTags` on a stage other than `markdown` or
+  `markdown-only-main`, not a list, or with an entry that isn't a string or
+  isn't valid CSS.
 - `sink.use` outside its enum; `path` missing when required, or present when
   forbidden; `sink.use: stream` outside `__rpc` mode; `sink.body` not a bool.
 

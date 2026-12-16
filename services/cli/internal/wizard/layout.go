@@ -223,8 +223,8 @@ const (
 	formBackHint   = "esc: back to menu"
 	formFooterHint = "↑/↓ move   enter edit   esc back"
 
-	urlAreaHeight = 4
-	urlAreaWidth  = formInnerWidth - formLabelWidth - 4
+	textAreaHeight = 4
+	textAreaWidth  = formInnerWidth - formLabelWidth - 4
 )
 
 func decideBearPlacement(boxWidth, boxHeight, bearWidth, bearHeight, termWidth, termHeight int) bearPlacement {

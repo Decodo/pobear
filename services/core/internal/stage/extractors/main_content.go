@@ -54,12 +54,20 @@ var furnitureRules = []furnitureRule{
 	},
 }
 
-func mainContent(doc *goquery.Document) *goquery.Selection {
+func mainContent(doc *goquery.Document, include []string) (*goquery.Selection, error) {
 	doc.FindMatcher(noiseTags).Remove()
 	doc.FindMatcher(consentBanners).Remove()
-	root := pickMainRoot(doc)
-	removeFurniture(root)
-	return root
+	if len(include) == 0 {
+		root := pickMainRoot(doc)
+		removeFurniture(root, false)
+		return root, nil
+	}
+	roots, err := includeRoots(doc, include)
+	if err != nil {
+		return nil, err
+	}
+	removeFurniture(roots, true)
+	return roots, nil
 }
 
 func pickMainRoot(doc *goquery.Document) *goquery.Selection {
@@ -72,7 +80,7 @@ func pickMainRoot(doc *goquery.Document) *goquery.Selection {
 	return doc.FindMatcher(bodyTag).First()
 }
 
-func removeFurniture(root *goquery.Selection) {
+func removeFurniture(root *goquery.Selection, rootIsContent bool) {
 	for _, rule := range furnitureRules {
 		found := root.FindMatcher(rule.match)
 		if rule.containerOnly {
@@ -83,7 +91,7 @@ func removeFurniture(root *goquery.Selection) {
 			if s.IsMatcher(contentMarkers) || s.FindMatcher(contentMarkers).Length() > 0 {
 				return false
 			}
-			if rule.keepInsideContent && s.ParentsMatcher(contentMarkers).Length() > 0 {
+			if rule.keepInsideContent && (rootIsContent || s.ParentsMatcher(contentMarkers).Length() > 0) {
 				return false
 			}
 			return true

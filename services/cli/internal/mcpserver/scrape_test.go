@@ -3,6 +3,7 @@ package mcpserver_test
 import (
 	"errors"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -101,6 +102,21 @@ func TestScrapeBuildsSpecFromInput(t *testing.T) {
 		return a.Use == b.Use && maps.Equal(a.Fields, b.Fields)
 	}) {
 		t.Errorf("stages = %+v, want %+v", spec.Stages, wantStages)
+	}
+}
+
+func TestScrapePassesTagFilters(t *testing.T) {
+	runner := &fakeRunner{lines: []string{`{"url":"https://a.test","status":200,"data":{"markdown-only-main":"# A"}}`}}
+
+	scrapeOutput(t, callScrape(t, runner, map[string]any{
+		"url":         "https://a.test",
+		"includeTags": []string{"article", ".post, .story"},
+		"excludeTags": []string{".promo"},
+	}))
+
+	want := jobspec.Stage{Use: "markdown-only-main", IncludeTags: []string{"article", ".post, .story"}, ExcludeTags: []string{".promo"}}
+	if got := runner.spec.Stages; len(got) != 1 || !reflect.DeepEqual(got[0], want) {
+		t.Errorf("stages = %+v, want [%+v]", got, want)
 	}
 }
 
@@ -216,6 +232,16 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 			name:     "invalid timeout",
 			args:     map[string]any{"url": "https://a.test", "timeout": "soon"},
 			wantText: `timeout is not a valid duration: "soon"`,
+		},
+		{
+			name:     "tag filters without a markdown extract",
+			args:     map[string]any{"url": "https://a.test", "extract": "raw", "excludeTags": []string{".promo"}},
+			wantText: "excludeTags needs extract markdown or markdown-only-main",
+		},
+		{
+			name:     "invalid tag selector",
+			args:     map[string]any{"url": "https://a.test", "includeTags": []string{".post", "div["}},
+			wantText: `includeTags has an invalid CSS selector "div[": expected identifier, found EOF instead`,
 		},
 		{
 			name:      "runner failure",

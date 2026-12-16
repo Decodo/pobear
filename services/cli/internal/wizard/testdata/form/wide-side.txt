@@ -2,21 +2,21 @@ width=160 height=20 cursor=0 localConfigured=0 proxyURL= providerName= templateN
 ---
                                                                                                                                                                 
                                                                                                                                                                 
-                                                                                                                                                                
                           ┌─ Scrape ─────────────────────────────────────────────────────── esc: back to menu ─┐                                                
                           │                                                                                    │                                                
                           │› URL            (one per line)                                                     │                                                
                           │  Local          — not set      (enter to configure)                                │                                                
-                          │  Proxy          — not set      (enter to configure)                                │       __         __                            
-                          │  Provider       — not set      (enter to configure)                                │      (  \_______/  )                           
-                          │  Extract        markdown       (the whole page as Markdown)                        │      /   •     •   \                           
-                          │  Concurrency    8                                                                  │     |      (ᴥ)      |                          
-                          │  Retries        3                                                                  │      \   <°)))><   /                           
-                          │  [ Save as job.yaml ]                                                              │       \____/_\____/                            
+                          │  Proxy          — not set      (enter to configure)                                │                                                
+                          │  Provider       — not set      (enter to configure)                                │       __         __                            
+                          │  Extract        markdown       (the whole page as Markdown)                        │      (  \_______/  )                           
+                          │    Include tags (CSS selectors, one per line)                                      │      /   •     •   \                           
+                          │    Exclude tags (CSS selectors, one per line)                                      │     |      (ᴥ)      |                          
+                          │  Concurrency    8                                                                  │      \   <°)))><   /                           
+                          │  Retries        3                                                                  │       \____/_\____/                            
+                          │  [ Save as job.yaml ]                                                              │                                                
                           │  [ Run ]                                                                           │                                                
                           │                                                                                    │                                                
                           └────────────────────────────────────────────────────────────────────────────────────┘                                                
                           ↑/↓ move   enter edit   esc back                                                                                                      
-                                                                                                                                                                
                                                                                                                                                                 
                                                                                                                                                                 

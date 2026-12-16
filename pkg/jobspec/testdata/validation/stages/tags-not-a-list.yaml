@@ -1,0 +1,8 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local}
+  stages: [{use: markdown, includeTags: ".post, .article"}]
+wantErr: true
+wantField: stages[0].includeTags
+wantMessage: "`stages[0].includeTags` must be a list of CSS selectors"
