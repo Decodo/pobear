@@ -255,7 +255,8 @@ Save it as `adapter.py` next to the manifest at the top of this section, then ru
 - **A newly installed browser** can show a dialog the first time it runs, which keeps it
   from starting. Open it once yourself before using it here.
 - **`No usable sandbox` on Linux:** Chromium runs pages in a sandbox to protect your
-  machine from them, and many containers don't allow that. As root it is switched off
+  machine from them. Many containers don't allow that, and neither does Ubuntu 23.10 or
+  newer for a Chromium that wasn't installed as a package. As root it is switched off
   automatically. As another user, add a manifest with `args: [--no-sandbox]` next to the
   lines of `browsers/chrome.yaml`, if you trust the pages or the container.
 - **Content that appears late:** pobear waits up to 10 seconds for the page's unanswered

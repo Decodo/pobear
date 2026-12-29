@@ -36,6 +36,7 @@ jobs:
         with:
           version: latest
 
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: go test ./...
 
       # Only tags. The GitHub Release is created by goreleaser in the release
