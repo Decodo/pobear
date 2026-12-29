@@ -20,6 +20,7 @@ const (
 var errDriverClosed = errors.New("tiers: browser is closed")
 
 type Driver interface {
+	Check(ctx context.Context) error
 	Start(ctx context.Context) error
 	Open(ctx context.Context, req PageRequest) (Page, error)
 	Close() error
@@ -45,8 +46,9 @@ type Snapshot struct {
 }
 
 type Browser struct {
-	Driver Driver
-	slots  chan struct{}
+	Driver         Driver
+	WrapStartError func(error) error
+	slots          chan struct{}
 }
 
 func NewBrowser(driver Driver, concurrency int) *Browser {
@@ -63,7 +65,11 @@ func (b *Browser) Close() error {
 
 func (b *Browser) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*Result, fault.Kind, error) {
 	if err := b.Driver.Start(ctx); err != nil {
-		return nil, browserFault(ctx, err), err
+		kind := browserFault(ctx, err)
+		if b.WrapStartError != nil && ctx.Err() == nil {
+			err = b.WrapStartError(err)
+		}
+		return nil, kind, err
 	}
 	release, err := b.acquire(ctx)
 	if err != nil {

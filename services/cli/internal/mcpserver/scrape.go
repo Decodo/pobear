@@ -23,8 +23,9 @@ var scrapeTool = &mcp.Tool{
 	Description: "Fetch one web page and return its content as markdown (main content only by default). " +
 		"The result reports the HTTP status and the fetch tier that served the page (local, proxy or provider). " +
 		"A blocked or failed page comes back with ok=false, the tier that was tried, the block reason and the error. " +
-		"Set ladder to escalate local, then proxy, then provider when a page is blocked. " +
+		"Set ladder to move on to another way of fetching when a page is blocked: true for local, then proxy, then provider, or a list of steps. " +
 		renderHint,
+	InputSchema: inputSchema[ScrapeInput](),
 }
 
 type ScrapeInput struct {

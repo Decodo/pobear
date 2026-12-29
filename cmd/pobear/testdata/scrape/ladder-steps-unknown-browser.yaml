@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --ladder=local,local+crome
+stdout: ""
+stderr: |
+    pobear: --ladder: the browser in step "local+crome" must be one of chrome
+exit: 3

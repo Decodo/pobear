@@ -14,7 +14,7 @@ func TestComputeCrawlFieldsDefaultState(t *testing.T) {
 	fields := computeCrawlFields(newCrawlFormState())
 	want := []string{
 		"startingURL", "localTier", "proxyTier", "providerTier",
-		"browser", "depth", "maxPages", "scope", "sitemap", "robots",
+		"browser", "ladder", "depth", "maxPages", "scope", "sitemap", "robots",
 		"extract", "rps", "concurrency", "retries", "saveAction", "runAction",
 	}
 	got := fieldNames(fields)

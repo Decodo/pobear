@@ -267,17 +267,17 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 		{
 			name:     "browser with a provider",
 			args:     map[string]any{"url": "https://a.test", "browser": "chrome", "provider": "acme"},
-			wantText: "browser can't be combined with provider yet",
+			wantText: `browser can't be combined with provider; to use both, list the steps, e.g. ladder=["local+chrome", "provider+acme"]`,
 		},
 		{
 			name:     "browser with a ladder",
 			args:     map[string]any{"url": "https://a.test", "browser": "chrome", "ladder": true},
-			wantText: "browser can't be combined with ladder yet",
+			wantText: `browser can't be combined with ladder on its own; list the steps, e.g. ladder=["local", "local+chrome"]`,
 		},
 		{
 			name:     "render with a ladder and no provider",
 			args:     map[string]any{"url": "https://a.test", "render": true, "ladder": true},
-			wantText: "render without provider opens a browser, which can't be combined with ladder yet",
+			wantText: `render without provider opens a browser, which can't be combined with ladder on its own; list the steps, e.g. ladder=["local", "local+chrome"]`,
 		},
 		{
 			name:     "negative timeout",
@@ -288,6 +288,56 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 			name:     "invalid timeout",
 			args:     map[string]any{"url": "https://a.test", "timeout": "soon"},
 			wantText: `timeout is not a valid duration: "soon"`,
+		},
+		{
+			name:     "invalid step",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"local", "headless"}},
+			wantText: `ladder: step "headless" must start with local, proxy or provider`,
+		},
+		{
+			name:     "empty list of steps",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{}},
+			wantText: `ladder must be true, false or a list with at least one step, e.g. ["local", "local+chrome"]`,
+		},
+		{
+			name:     "browser next to steps",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"local"}, "browser": "chrome"},
+			wantText: "browser can't be combined with steps in ladder: name the browser in a step, e.g. local+chrome",
+		},
+		{
+			name:     "step that needs a proxy",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"proxy"}},
+			wantText: `ladder: step "proxy" needs proxy`,
+		},
+		{
+			name:     "unused proxy",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"local"}, "proxy": "http://p.test"},
+			wantText: "proxy isn't used by any step in ladder",
+		},
+		{
+			name:     "options for several providers",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"provider+acme", "provider+beta"}, "options": map[string]any{"geo": "us"}},
+			wantText: `geo and options don't say which provider they're for (acme, beta); use providers, e.g. {"acme": {"options": {"geo": "us"}}}`,
+		},
+		{
+			name:     "template next to steps",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"provider+acme"}, "template": "page"},
+			wantText: "template can't be combined with steps in ladder: a provider step uses the provider's default template",
+		},
+		{
+			name:     "providers without steps",
+			args:     map[string]any{"url": "https://a.test", "ladder": true, "provider": "acme", "providers": map[string]any{"acme": map[string]any{"options": map[string]any{"geo": "us"}}}},
+			wantText: `providers needs a list of steps in ladder, e.g. ["local", "provider+decodo"]; without one, use provider, template and options`,
+		},
+		{
+			name:     "providers next to options",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"provider+acme"}, "geo": "us", "providers": map[string]any{"acme": map[string]any{"options": map[string]any{"geo": "us"}}}},
+			wantText: "providers can't be combined with geo or options; set them for each provider in providers",
+		},
+		{
+			name:     "providers with an unused name",
+			args:     map[string]any{"url": "https://a.test", "ladder": []string{"provider+acme"}, "providers": map[string]any{"beta": map[string]any{"options": map[string]any{"geo": "us"}}}},
+			wantText: `providers: "beta" isn't used by any step in ladder`,
 		},
 		{
 			name:     "tag filters without a markdown extract",

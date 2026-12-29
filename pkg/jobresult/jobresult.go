@@ -21,6 +21,7 @@ type Item struct {
 	Kind      fault.Kind
 	Err       string
 	Tier      string
+	Step      string
 	Status    int
 	Reason    string
 	Attempts  []Attempt
@@ -28,6 +29,7 @@ type Item struct {
 
 type Attempt struct {
 	Tier   string `json:"tier" yaml:"tier"`
+	Step   string `json:"step,omitempty" yaml:"step,omitempty"`
 	Status int    `json:"status,omitempty" yaml:"status,omitempty"`
 	Reason string `json:"reason,omitempty" yaml:"reason,omitempty"`
 	Ms     int64  `json:"ms" yaml:"ms"`

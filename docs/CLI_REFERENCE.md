@@ -52,16 +52,17 @@ $ pobear scrape urls.txt --print-spec
 | `--proxy <url>` | — | tier 1 |
 | `--provider <name>` | — | tier 2 |
 | `--ladder` | off | escalate from local through whichever of proxy/provider are configured, on the first block, rate limit or timeout — a no-op with neither set |
+| `--ladder=<step>,<step>,…` | — | the same, through your own steps in the order given, e.g. `--ladder=local,local+chrome,provider+decodo` — see below |
 | `--expect <selector>` | — | sets `fetch.expect` (`JOB_SPEC_REFERENCE.md` §4): a page succeeds only if this CSS selector matches it; otherwise it fails as `[blocked: expect]`, or climbs with `--ladder` — see below |
-| `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below |
+| `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below. Not with `--ladder=<steps>` |
 | `--query <text>` | — | repeatable; in place of the URL/file argument, send this search term or product ID to a `--provider` template that takes a query (`source.queries`) — see below |
 | `--query-file <path>` | — | like `--query`, one per line; blank lines and lines starting with `#` skipped, and a leading byte order mark ignored. Combines with `--query` (flag values first) |
 | `--browser <name>` | — | sets `fetch.browser` (`JOB_SPEC_REFERENCE.md` §4): load pages in this installed browser, which runs their JavaScript — see below |
 | `--profile chrome\|firefox\|safari` | `chrome` | local/proxy profile for plain HTTP requests: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` and with a browser |
 | `--render` | off | run the page's JavaScript: with `--provider`, sugar for `--opt render=true`; without it, for `--browser chrome` |
 | `--geo <code>` | — | sugar for `--opt geo=<code>`; `--geo ''` is the same as leaving it out — see "Defaults and unset-option warnings" below |
-| `--opt name=value` | — | repeatable; set any option the chosen provider declares — see below |
-| `-t, --timeout <duration>` | `30s` | per-request timeout |
+| `--opt name=value` | — | repeatable; set any option the chosen provider declares — see below. With several providers in `--ladder`, `<provider>.<name>=<value>` |
+| `-t, --timeout <duration>` | `30s` | per-request timeout; for a provider, only as a step in `--ladder=<steps>` |
 | `-e, --extract raw\|markdown\|markdown-only-main` | — | add an extraction stage |
 | `--css name=selector[@attr]` | — | repeatable; each field name must be non-empty and set at most once |
 | `--include-tags <selector>` | — | repeatable; with `--extract markdown` or `markdown-only-main`, convert only the elements matching the CSS selector — see below |
@@ -114,7 +115,8 @@ $ pobear scrape https://example.com --render --print-spec
 - Other browsers can be added as manifests (`BROWSER_REFERENCE.md`). The name is
   checked when the job runs, so `--print-spec` accepts an unknown one.
 - It can't be combined with `--provider`, `--ladder`, `--query`, `--profile` or
-  `--no-redirects`: exit `3`.
+  `--no-redirects`: exit `3`. To use a browser on a ladder, name it in a step
+  (`--ladder=local,local+chrome`, see below).
 - A browser that isn't installed or doesn't start ends the run with exit `5` before
   any page is fetched.
 - With `--expect`, the page has until `--timeout` to show the element. If it never
@@ -163,6 +165,53 @@ $ pobear scrape https://example.com --ladder --print-spec
   "source": { "urls": ["https://example.com"] },
   "fetch": { "use": "local", "ladder": true }
 }
+```
+
+### `--ladder=<steps>` — choosing the steps yourself
+
+A comma-separated list replaces the fixed order: pobear tries the steps from left to
+right, and moves on when one is blocked, rate-limited or times out.
+
+| Step | Fetches |
+|---|---|
+| `local` | directly from this machine |
+| `proxy` | through `--proxy` |
+| `local+<browser>`, `proxy+<browser>` | the same, in an installed browser, e.g. `local+chrome` |
+| `provider+<name>` | through that provider, e.g. `provider+decodo` |
+| `provider` | through the one named by `--provider` |
+| `provider+<name>+render`, `provider+render` | the same, with the provider's `render` option on |
+
+```
+$ pobear scrape https://example.com --ladder=local,local+chrome,provider+decodo+render --geo us --print-spec
+{
+  "version": 1,
+  "source": { "urls": ["https://example.com"] },
+  "fetch": {
+    "ladder": ["local", "local+chrome", "provider+decodo+render"],
+    "providers": { "decodo": { "options": { "geo": "us" } } }
+  }
+}
+```
+
+- **The `=` is required.** Plain `--ladder` takes no value, so in `--ladder local,proxy`
+  the list would be read as another argument; that's an error showing the right spelling.
+- **Several providers:** say which one a setting is for:
+  `--opt acme.geo=us --opt beta.geo=de`. `--geo` is rejected there. With one provider the
+  prefix isn't needed.
+- **Provider steps use the provider's default template:** `--template`, `--query` and
+  `--query-file` are rejected, and so is a provider whose templates have no default.
+- **`--browser` and `--render` are rejected:** name the browser, or add `+render`, in a step.
+- **Unused settings are errors:** a `--proxy`, `--profile` or `--provider` that no step
+  uses, or `--geo` or `--opt` without a provider step. So is a repeated step.
+- **Everything is checked before the first request.** An unknown provider or browser
+  exits `3`, a missing credential `1`, and a browser that isn't installed `5`.
+  A browser starts only when a page reaches its step; if it then doesn't start, the page
+  fails and doesn't move on to the next step (`JOB_SPEC_REFERENCE.md` §4).
+- **Output:** each item also has a `step`, and so has each of its `attempts`. A failed
+  URL's stderr line lists the steps tried:
+
+```
+https://example.com/a [blocked: status-403] after local, local+chrome: tiers: http status 403: …
 ```
 
 ### `--expect <selector>` — what a successful page must contain
@@ -500,7 +549,8 @@ values, defaults). `--render`/`--geo` are just the two common ones promoted to
 dedicated flags; anything else a provider accepts goes through `--opt`, validated
 against that provider's own declared options — not a fixed list built into the CLI.
 `--template`, `--geo` and `--opt` all need `--provider`, with or without
-`--ladder`; without it they're a usage error. `--render` without `--provider` opens
+`--ladder`; without it they're a usage error. `--geo` and `--opt` also work with a
+provider step in `--ladder=<steps>`. `--render` without `--provider` opens
 a browser instead (see "`--browser`" above).
 
 ```
@@ -932,7 +982,7 @@ Both tools take these fetch inputs:
 | `css` | `--css`, as `{"name": "selector"}` | — |
 | `includeTags` | `--include-tags`, as a list | — |
 | `excludeTags` | `--exclude-tags`, as a list | — |
-| `ladder` | `--ladder` | off |
+| `ladder` | `--ladder`: `true`, or a list of steps such as `["local", "local+chrome"]` | off |
 | `proxy` | `--proxy` | — |
 | `provider` | `--provider` | — |
 | `template` | `--template` | the provider's default |
@@ -940,10 +990,15 @@ Both tools take these fetch inputs:
 | `browser` | `--browser` | — |
 | `geo` | `--geo` | — |
 | `options` | `--opt`, as `{"name": "value"}` | — (provider only) |
+| `providers` | `--opt` for each provider in a list of steps, as `{"acme": {"options": {"geo": "us"}}}` | — |
 | `headers` | `--header`, as `{"Name": "value"}` | — |
 | `expect` | `--expect` | — |
 | `timeout` | `--timeout` | `30s` |
 | `maxChars` | — | `40000` for `scrape`, `2000` for `crawl` |
+
+With several providers in `ladder`, set their options in `providers`; `geo` and `options`
+are for a single provider and can't be combined with it. `template` can't be combined with
+a list of steps.
 
 A `css` or `options` key can't contain `=`, and a `headers` key can't contain
 `:`; any of these keys that is empty or only spaces is refused too. Each is a
@@ -988,8 +1043,9 @@ and `skipped` counts. A page has these fields, each left out when empty except
 | `ok` | `true` if the page was fetched and its stages ran |
 | `status` | HTTP status of the last attempt |
 | `tier` | the fetch tier that served the page, or the last one tried if it failed |
+| `step` | with a list of steps in `ladder`, the step that served the page, or the last one tried |
 | `blockReason` | why a tier was blocked: on a failed page, why it failed; on a successful page, the block the ladder got past |
-| `attempts` | one entry per attempt (`tier`, `status`, `reason`, `ms`): on a failed page always, on a successful page only when it took more than one |
+| `attempts` | one entry per attempt (`tier`, `step`, `status`, `reason`, `ms`): on a failed page always, on a successful page only when it took more than one |
 | `markdown` | the page as markdown (`extract: markdown` or `markdown-only-main`) |
 | `body` | the response body (`extract: raw`) |
 | `truncated` | `markdown` or `body` was cut at `maxChars` characters |
@@ -1019,7 +1075,8 @@ error, so it still carries its tier, status and block reason:
 A tool error (`isError: true`, the message as text, no structured content) means
 nothing was fetched: an invalid input (a relative `url`, an unknown extractor,
 `proxy` and `provider` without `ladder`, `template` or `options` without
-`provider`, `browser` with `provider` or `ladder`, an unknown `browser`, an invalid `css`, `includeTags` or `excludeTags` selector,
+`provider`, `browser` with `provider` or `ladder`, an unknown `browser`, an invalid,
+repeated or unusable step in `ladder`, an invalid `css`, `includeTags` or `excludeTags` selector,
 `includeTags` or `excludeTags` with `extract: raw`), a spec the input can't produce, a
 provider with no saved credential (`missing credential for provider "decodo"
 (run: pobear auth decodo)`), a browser that isn't installed, or a job that couldn't run at all. Messages name
@@ -1297,10 +1354,10 @@ saves it, and `[ Close ]` or `esc` there discards it along with everything else.
 When the chosen template takes a search term or product ID instead of a URL
 (`input: query`, e.g. Decodo's `google_search` or `walmart_product` — see
 "`--query`" above), the main form follows it: the text area is relabelled
-`Query`, one per line, and the `Local`, `Proxy` and `Browser` rows are hidden, since a
+`Query`, one per line, and the `Local`, `Proxy`, `Browser` and `Ladder` rows are hidden, since a
 query can only go to the provider. The job is built as `source.queries` with
 `fetch.use: provider`, the same spec `scrape --query` produces. Whatever was
-configured on `Local`, `Proxy` or `Browser` is kept, not cleared: switching back to a
+configured on `Local`, `Proxy`, `Browser` or `Ladder` is kept, not cleared: switching back to a
 template that takes a URL brings the rows back as they were.
 
 On the results screen, each row shows its query where a URL would be, and the
@@ -1317,7 +1374,7 @@ there at all.
 
 ### Configuring more than one tier turns on escalation automatically
 
-There's no separate `ladder` field to flip. Configuring more than one tier —
+With the `Ladder` row empty, configuring more than one tier —
 `Local` and `Provider`, say — is itself what turns escalation on: `fetch.use`
 becomes the lowest configured tier, `fetch.ladder` becomes `true`, and a fetch
 that comes back blocked, rate-limited or timed out climbs to the next configured tier up
@@ -1333,7 +1390,7 @@ before — `fetch.use` is that tier, `ladder` stays `false`:
 This produces `fetch: {use: local, ladder: true, name: decodo, template:
 universal, ...}` — `Local` fetches first, escalating to `Provider` only on a
 block, rate limit or timeout. `Save`/`Run` require at least one tier configured, unless
-`Browser` is on; pressing
+`Browser` is on or `Ladder` lists steps; pressing
 `[ Run ]` with all three still `— not set` shows `✗ configure at least one of
 Local/Proxy/Provider` instead of starting.
 
@@ -1352,7 +1409,29 @@ The `Browser` row on both forms is the wizard's `--browser`: `←`/`→` go thro
 With no tier configured, the browser fetches directly; with `Local` or `Proxy` it
 uses that one, and the tier's `Profile` has no effect. With both, or with `Provider`,
 `Save` and `Run` show an error instead, for example `✗ Browser can't be combined with
-Provider yet: set Browser to off or clear Provider`.
+Provider: use Ladder, e.g. local+chrome,provider`.
+
+### Choosing the ladder steps
+
+The `Ladder` row on both forms takes the same comma-separated steps as
+`--ladder=<steps>`. Leave it empty for the behaviour described above.
+
+```
+│  Local          — not set      (enter to configure)                                │
+│  Proxy          ✓ http://p.test (enter to configure)                               │
+│  Provider       — not set      (enter to configure)                                │
+│  Browser        off            (←/→ to load pages in an installed browser)         │
+│› Ladder         local,proxy+chrome                                                 │
+```
+
+- The steps decide what runs; the tier rows only supply settings. `Proxy` sets the
+  proxy, `Provider` the provider and options of a plain `provider` step, and
+  `Local` or `Proxy` the profile. `local` works with the `Local` row not set.
+- Another provider can be a step (`provider+acme`), with its default
+  options. To set options for several providers, edit the saved job.
+- Provider steps use the default template, so another one in `Template` is an error.
+- A configured tier that no step uses is an error, and so is a `Browser` other than `off`.
+- With a template that takes a query, the row is hidden and its steps aren't used.
 
 Quitting with `ctrl+c` while a job runs cancels it and closes its browser first; a
 second `ctrl+c` quits at once.
@@ -1420,7 +1499,8 @@ Pressing `[ Run ]` replaces the form with a scrollable list, one row per fetched
 URL, status and a short detail preview alongside each. When a run configures more
 than one tier, each row also names which tier actually served that URL — a row
 reading `✓ 200 (proxy) title: ...` means that URL escalated to (or was served
-directly by) `proxy`, not whatever tier the run started at. `enter` on a row opens
+directly by) `proxy`, not whatever tier the run started at. With steps in Ladder, it
+names the step instead, e.g. `(local+chrome)`. `enter` on a row opens
 its full detail; `w` writes every result to disk; `esc` returns to the form. If
 any URL came back blocked, rate-limited or timed out, a tip line appears above the list
 suggesting a higher tier (Proxy or Provider) to auto-escalate past it next time.
@@ -1456,6 +1536,7 @@ be deleted from here — there's no file to remove.
 | Depth | `source.crawl.depth` |
 | Scope | `source.crawl.scope` |
 | Local / Proxy / Provider (tier rows, each opens its own screen) | which tiers get configured determines `fetch.use` (the lowest configured tier) and `fetch.ladder` (`true` once 2+ are configured) |
+| Ladder | `fetch.ladder` as a list of steps, in place of `fetch.use` |
 | Profile (on the Local/Proxy tier screens) | `fetch.profile` (local/proxy only) |
 | Proxy URL (on the Proxy tier screen) | `fetch.proxy` |
 | Provider (on the Provider tier screen) | `fetch.name` |

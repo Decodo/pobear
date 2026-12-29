@@ -176,6 +176,10 @@ out-of-range value is (§12). A provider whose API names the param differently c
 still support the sugar by declaring the option and mapping it onto its own param
 in a request template (§8).
 
+The ladder step `provider+<name>+render` (`JOB_SPEC_REFERENCE.md` §4) also sets an option
+called `render`, to `true`, so it needs a `bool` option with exactly that name. If the API
+calls it something else, name the option `render` and map it in the request template.
+
 **Known gap:** constraints are per-field only. A manifest cannot express "`geo` is
 required when `render` is true," or any rule spanning more than one field — that
 needs a real callback into provider logic, which is exactly what the (deferred)

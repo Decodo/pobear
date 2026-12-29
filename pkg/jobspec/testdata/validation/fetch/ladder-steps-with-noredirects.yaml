@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local, local+chrome], noRedirects: true}
+wantErr: true
+wantField: "fetch.noRedirects"
+wantMessage: "`fetch.noRedirects: true` can't be combined with a browser step in `fetch.ladder`; a browser always follows redirects"

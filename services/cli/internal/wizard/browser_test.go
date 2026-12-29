@@ -29,8 +29,8 @@ func TestBrowserSpec(t *testing.T) {
 		{name: "browser alone fetches directly", config: fetchConfig{browser: "chrome", profile: "chrome"}, wantUse: "local"},
 		{name: "browser with Local", config: fetchConfig{browser: "chrome", profile: "firefox", localConfigured: true}, wantUse: "local"},
 		{name: "browser with Proxy", config: fetchConfig{browser: "chrome", profile: "chrome", proxyURL: "http://p.test"}, wantUse: "proxy"},
-		{name: "browser with Local and Proxy", config: fetchConfig{browser: "chrome", localConfigured: true, proxyURL: "http://p.test"}, wantErr: "Browser works with Local or Proxy, not both yet"},
-		{name: "browser with Provider", config: fetchConfig{browser: "chrome", providerName: "decodo"}, wantErr: "Browser can't be combined with Provider yet"},
+		{name: "browser with Local and Proxy", config: fetchConfig{browser: "chrome", localConfigured: true, proxyURL: "http://p.test"}, wantErr: "Browser works with Local or Proxy, not both: use Ladder"},
+		{name: "browser with Provider", config: fetchConfig{browser: "chrome", providerName: "decodo"}, wantErr: "Browser can't be combined with Provider: use Ladder"},
 		{name: "no browser", config: fetchConfig{profile: "firefox", localConfigured: true}, wantUse: "local", wantProfile: "firefox"},
 		{name: "nothing set", config: fetchConfig{profile: "chrome"}, wantErr: "configure at least one of Local/Proxy/Provider"},
 	}
@@ -54,7 +54,7 @@ func TestBrowserSpec(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if f := spec.Fetch; f.Use != tt.wantUse || f.Browser != tt.config.browser || f.Profile != tt.wantProfile || f.Ladder {
+				if f := spec.Fetch; f.Use != tt.wantUse || f.Browser != tt.config.browser || f.Profile != tt.wantProfile || f.Ladder.Climb {
 					t.Errorf("fetch = %+v, want use %q, browser %q, profile %q, no ladder", f, tt.wantUse, tt.config.browser, tt.wantProfile)
 				}
 			})
@@ -106,7 +106,7 @@ func TestRunRefusesBrowserWithProvider(t *testing.T) {
 	_, scrapeCmd := scrape.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	_, crawlCmd := crawl.Update(tea.KeyMsg{Type: tea.KeyEnter})
 
-	want := "✗ Browser can't be combined with Provider yet: set Browser to off or clear Provider"
+	want := "✗ Browser can't be combined with Provider: use Ladder, e.g. local+chrome,provider"
 	if scrapeCmd != nil || scrape.status != want {
 		t.Errorf("scrape status = %q, want %q and no run", scrape.status, want)
 	}

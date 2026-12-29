@@ -13,6 +13,7 @@ type Item struct {
 	Depth       int                 `json:"depth" yaml:"depth"`
 	Data        map[string]any      `json:"data,omitempty" yaml:"data,omitempty"`
 	Tier        string              `json:"tier" yaml:"tier"`
+	Step        string              `json:"step,omitempty" yaml:"step,omitempty"`
 	BlockReason string              `json:"blockReason,omitempty" yaml:"blockReason,omitempty"`
 	Attempts    []Attempt           `json:"attempts,omitempty" yaml:"attempts,omitempty"`
 }

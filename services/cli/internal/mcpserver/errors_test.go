@@ -18,6 +18,16 @@ func TestToolErrorNamesInputsNotFlags(t *testing.T) {
 			want: "both proxy and provider are set -- add ladder to escalate between them, or remove one",
 		},
 		{
+			name: "a flag before punctuation",
+			in:   "--browser can't be combined with steps in --ladder: name the browser in a step",
+			want: "browser can't be combined with steps in ladder: name the browser in a step",
+		},
+		{
+			name: "an example ladder",
+			in:   "list the steps, e.g. --ladder=local,local+chrome",
+			want: `list the steps, e.g. ladder=["local", "local+chrome"]`,
+		},
+		{
 			name: "template suggestion",
 			in:   `acme template "page" has no option "q" (did you mean --template search?)`,
 			want: `acme template "page" has no option "q" (did you mean template search?)`,
@@ -78,9 +88,15 @@ func TestToolErrorNamesInputsNotFlags(t *testing.T) {
 }
 
 func TestToolWarningsNameOptionsNotFlags(t *testing.T) {
-	got := toolWarnings([]string{`pobear: warning: no geo set for acme (template page), using "us"; pass --opt geo=<value> to choose`})
+	got := toolWarnings([]string{
+		`pobear: warning: no geo set for acme (template page), using "us"; pass --opt geo=<value> to choose`,
+		`pobear: warning: no geo set for beta (template page), using "us"; pass --opt beta.geo=<value> to choose`,
+	})
 
-	want := []string{`pobear: warning: no geo set for acme (template page), using "us"; set options.geo to choose`}
+	want := []string{
+		`pobear: warning: no geo set for acme (template page), using "us"; set options.geo to choose`,
+		`pobear: warning: no geo set for beta (template page), using "us"; set providers.beta.options.geo to choose`,
+	}
 	if !slices.Equal(got, want) {
 		t.Errorf("toolWarnings() = %q, want %q", got, want)
 	}

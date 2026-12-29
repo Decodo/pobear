@@ -767,3 +767,46 @@ func TestProviderFetchSendsItemAsTheTemplatesInput(t *testing.T) {
 		})
 	}
 }
+
+func TestProviderFetchTimesOutOnlyInAListOfSteps(t *testing.T) {
+	const delay = 300 * time.Millisecond
+	servers := map[string]http.HandlerFunc{
+		"slow to answer": func(w http.ResponseWriter, _ *http.Request) {
+			time.Sleep(delay)
+			_, _ = w.Write([]byte(`{"content":"<p>late, and it goes on for long enough to be clearly more than a nearly empty page</p>"}`))
+		},
+		"slow body": func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"content":`))
+			w.(http.Flusher).Flush()
+			time.Sleep(delay)
+			_, _ = w.Write([]byte(`"<p>late, and it goes on for long enough to be clearly more than a nearly empty page</p>"}`))
+		},
+	}
+	steps := jobspec.Ladder{Steps: []jobspec.Step{{Route: "provider", Provider: "acme"}}}
+	tests := []struct {
+		name     string
+		cfg      jobspec.Fetch
+		wantKind fault.Kind
+	}{
+		{"list of steps", jobspec.Fetch{Timeout: "50ms", Ladder: steps}, fault.Timeout},
+		{"list of steps with time to spare", jobspec.Fetch{Timeout: "10s", Ladder: steps}, ""},
+		{"ladder: true", jobspec.Fetch{Timeout: "50ms", Ladder: jobspec.Ladder{Climb: true}}, ""},
+		{"provider alone", jobspec.Fetch{Timeout: "50ms"}, ""},
+	}
+	for server, handler := range servers {
+		for _, tt := range tests {
+			t.Run(server+" "+tt.name, func(t *testing.T) {
+				t.Parallel()
+				srv := httptest.NewServer(handler)
+				defer srv.Close()
+				manifest := testManifest(srv.URL)
+				tt.cfg.Name = manifest.Name
+				p := &tiers.Provider{Client: srv.Client(), Manifests: fakeManifestLookup{byName: map[string]*provider.Manifest{manifest.Name: manifest}}, Credentials: fakeCredentialLoader{secret: "x", ok: true}}
+				_, kind, err := p.Fetch(t.Context(), tt.cfg, "https://a.test")
+				if kind != tt.wantKind || (err != nil) != (tt.wantKind != "") {
+					t.Errorf("kind %q, err %v; want kind %q", kind, err, tt.wantKind)
+				}
+			})
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package command
 
 import (
+	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/cli/internal/jobgen"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
 )
@@ -23,6 +24,7 @@ type JobParams struct {
 	ExcludeTags         []string
 	Headers             []string
 	Ladder              bool
+	Steps               []jobspec.Step
 	Expect              string
 	ExpectSet           bool
 	Concurrency         int
@@ -36,6 +38,38 @@ func buildJobInput(p JobParams, providers *providerator.Providerator, credential
 	stages, cerr := buildStages(p)
 	if cerr != nil {
 		return jobgen.Input{}, nil, cerr
+	}
+
+	in, warnings, cerr := buildFetchInput(p, providers, credentialsPath, source, requireCredential)
+	if cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+	if cerr := validateExpect(p); cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+
+	headers, cerr := buildHeaders(p.Headers)
+	if cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+
+	in.Timeout, in.Headers, in.Expect, in.Stages = p.Timeout, headers, p.Expect, stages
+	in.Concurrency, in.RPS, in.Retries, in.MaxProviderRequests = &p.Concurrency, &p.RPS, &p.Retries, &p.MaxProviderRequests
+	in.SinkBody = p.KeepBody
+	return in, warnings, nil
+}
+
+func buildFetchInput(p JobParams, providers *providerator.Providerator, credentialsPath string, source itemSource, requireCredential bool) (jobgen.Input, []string, *cliError) {
+	if len(p.Steps) > 0 {
+		in, cerr := resolveSteps(p, providers, credentialsPath, source, requireCredential)
+		if cerr != nil {
+			return jobgen.Input{}, nil, cerr
+		}
+		profile := ""
+		if p.ProfileSet {
+			profile = p.Profile
+		}
+		return jobgen.Input{Steps: in.steps, Providers: in.providers, Proxy: p.Proxy, Profile: profile}, in.warnings, nil
 	}
 
 	fetchUse, cerr := resolveFetchUse(p)
@@ -55,7 +89,7 @@ func buildJobInput(p JobParams, providers *providerator.Providerator, credential
 	var fetchOptions map[string]any
 	var warnings []string
 	if p.Provider != "" {
-		fetchOptions, warnings, cerr = resolveProviderOptions(providers, credentialsPath, p.Provider, p.Template, source, opts, requireCredential)
+		fetchOptions, warnings, cerr = resolveProviderOptions(providers, credentialsPath, p.Provider, p.Template, source, opts, requireCredential, optFlagHint)
 		if cerr != nil {
 			return jobgen.Input{}, nil, cerr
 		}
@@ -67,19 +101,9 @@ func buildJobInput(p JobParams, providers *providerator.Providerator, credential
 	if cerr != nil {
 		return jobgen.Input{}, nil, cerr
 	}
-	if cerr := validateExpect(p); cerr != nil {
-		return jobgen.Input{}, nil, cerr
-	}
-
-	headers, cerr := buildHeaders(p.Headers)
-	if cerr != nil {
-		return jobgen.Input{}, nil, cerr
-	}
 
 	return jobgen.Input{
 		FetchUse: fetchUse, Ladder: p.Ladder, Proxy: p.Proxy, Provider: p.Provider, Template: p.Template,
-		Browser: browser, Profile: profile, Options: fetchOptions, Timeout: p.Timeout, Headers: headers, Expect: p.Expect, Stages: stages,
-		Concurrency: &p.Concurrency, RPS: &p.RPS, Retries: &p.Retries, MaxProviderRequests: &p.MaxProviderRequests,
-		SinkBody: p.KeepBody,
+		Browser: browser, Profile: profile, Options: fetchOptions,
 	}, warnings, nil
 }

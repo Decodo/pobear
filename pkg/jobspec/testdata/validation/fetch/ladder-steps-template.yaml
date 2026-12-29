@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local, provider], name: decodo, template: universal}
+wantErr: true
+wantField: "fetch.template"
+wantMessage: "`fetch.template` can't be combined with a list of steps in `fetch.ladder`; a provider step uses the provider's default template"

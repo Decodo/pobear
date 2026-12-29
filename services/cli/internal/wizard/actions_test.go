@@ -384,7 +384,7 @@ func TestBuildJobSpecTwoTiersConfiguredSetsLadder(t *testing.T) {
 	if spec.Fetch.Use != "local" {
 		t.Errorf("Fetch.Use = %q, want %q (the lowest configured tier)", spec.Fetch.Use, "local")
 	}
-	if !spec.Fetch.Ladder {
+	if !spec.Fetch.Ladder.Climb {
 		t.Error("Fetch.Ladder = false, want true -- two tiers were configured")
 	}
 }
@@ -401,7 +401,7 @@ func TestBuildJobSpecOneTierConfiguredLeavesLadderFalse(t *testing.T) {
 	if spec.Fetch.Use != "local" {
 		t.Errorf("Fetch.Use = %q, want %q", spec.Fetch.Use, "local")
 	}
-	if spec.Fetch.Ladder {
+	if spec.Fetch.Ladder.Climb {
 		t.Error("Fetch.Ladder = true, want false -- only one tier was configured")
 	}
 }
@@ -774,7 +774,7 @@ func TestBuildJobSpecQueryTemplateSendsQueriesToTheProviderOnly(t *testing.T) {
 	if want := []string{"iphone 15", "5253396052"}; !slices.Equal(spec.Source.Queries, want) || len(spec.Source.URLs) != 0 {
 		t.Errorf("Source = %+v, want queries %q and no URLs", spec.Source, want)
 	}
-	if spec.Fetch.Use != "provider" || spec.Fetch.Ladder || spec.Fetch.Proxy != "" || spec.Fetch.Profile != "" {
+	if spec.Fetch.Use != "provider" || spec.Fetch.Ladder.Climb || spec.Fetch.Proxy != "" || spec.Fetch.Profile != "" {
 		t.Errorf("Fetch = %+v, want use provider with no ladder, proxy or profile", spec.Fetch)
 	}
 	if spec.Fetch.Template != "search" || spec.Fetch.Options["geo"] != "us" {
@@ -793,8 +793,8 @@ func TestBuildJobSpecURLTemplateKeepsTheLadder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("buildJobSpec: %v", err)
 	}
-	if spec.Fetch.Use != "local" || !spec.Fetch.Ladder || len(spec.Source.URLs) != 1 {
-		t.Errorf("spec = source %+v fetch use %q ladder %v, want one URL, local with ladder", spec.Source, spec.Fetch.Use, spec.Fetch.Ladder)
+	if spec.Fetch.Use != "local" || !spec.Fetch.Ladder.Climb || len(spec.Source.URLs) != 1 {
+		t.Errorf("spec = source %+v fetch use %q ladder %v, want one URL, local with ladder", spec.Source, spec.Fetch.Use, spec.Fetch.Ladder.Climb)
 	}
 }
 

@@ -31,6 +31,7 @@ var crawlTool = &mcp.Tool{
 		"the tier that was tried, the block reason and the error. Content is cut at maxChars per page. " +
 		"Use the scrape tool for a single page. " +
 		renderHint,
+	InputSchema: inputSchema[CrawlInput](),
 }
 
 type CrawlInput struct {

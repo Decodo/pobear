@@ -17,49 +17,19 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	if !ok {
 		return Fetch{}, utils.Errorf("fetch", "`fetch` is required")
 	}
-	m, err := utils.AsMapping(raw, "fetch", "use", "name", "template", "proxy", "browser", "profile", "options", "timeout", "noRedirects", "headers", "ladder", "expect")
+	m, err := utils.AsMapping(raw, "fetch", "use", "name", "template", "proxy", "browser", "profile", "options", "timeout", "noRedirects", "headers", "ladder", "providers", "expect")
 	if err != nil {
 		return Fetch{}, err
 	}
 
-	useRaw, hasUse := m["use"]
-	if !hasUse {
-		return Fetch{}, utils.Errorf("fetch.use", "`fetch.use` is required")
+	var fetch Fetch
+	if steps, ok := m["ladder"].([]any); ok {
+		err = parseFetchSteps(m, steps, &fetch)
+	} else {
+		err = parseFetchTiers(m, &fetch)
 	}
-	use, _ := useRaw.(string)
-	if err := utils.EnumField("fetch.use", use, "local", "proxy", "provider"); err != nil {
-		return Fetch{}, err
-	}
-
-	ladder, err := utils.GetBool(m, "ladder", "fetch.ladder", false)
 	if err != nil {
 		return Fetch{}, err
-	}
-
-	fetch := Fetch{Use: use, Ladder: ladder}
-
-	if fetch.Name, err = tierScopedString(m, "name", "fetch.name", use, "provider", ladder); err != nil {
-		return Fetch{}, err
-	}
-	if fetch.Template, err = tierScopedString(m, "template", "fetch.template", use, "provider", ladder); err != nil {
-		return Fetch{}, err
-	}
-	if fetch.Proxy, err = tierScopedString(m, "proxy", "fetch.proxy", use, "proxy", ladder); err != nil {
-		return Fetch{}, err
-	}
-
-	if err := parseFetchBrowser(m, use, ladder, &fetch); err != nil {
-		return Fetch{}, err
-	}
-	if err := parseFetchProfile(m, use, &fetch); err != nil {
-		return Fetch{}, err
-	}
-	if err := parseFetchOptions(m, use, ladder, &fetch); err != nil {
-		return Fetch{}, err
-	}
-
-	if ladder && use == "provider" {
-		return Fetch{}, utils.Errorf("fetch.ladder", "`fetch.ladder: true` is meaningless with `fetch.use: provider` -- there is no tier above it to climb to")
 	}
 
 	timeout := utils.GetString(m, "timeout", "30s")
@@ -80,6 +50,10 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 		return Fetch{}, utils.Errorf("fetch.noRedirects", "`fetch.noRedirects: true` can't be combined with `fetch.browser`; a browser always follows redirects")
 	}
 
+	if fetch.Ladder.hasBrowser() && fetch.NoRedirects {
+		return Fetch{}, utils.Errorf("fetch.noRedirects", "`fetch.noRedirects: true` can't be combined with a browser step in `fetch.ladder`; a browser always follows redirects")
+	}
+
 	if err := parseFetchHeaders(m, &fetch); err != nil {
 		return Fetch{}, err
 	}
@@ -88,6 +62,52 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	}
 
 	return fetch, nil
+}
+
+func parseFetchTiers(m map[string]any, fetch *Fetch) *ValidationError {
+	useRaw, hasUse := m["use"]
+	if !hasUse {
+		return utils.Errorf("fetch.use", "`fetch.use` is required")
+	}
+	use, _ := useRaw.(string)
+	if err := utils.EnumField("fetch.use", use, "local", "proxy", "provider"); err != nil {
+		return err
+	}
+
+	ladder, err := parseLadderSwitch(m)
+	if err != nil {
+		return err
+	}
+
+	if _, ok := m["providers"]; ok {
+		return utils.Errorf("fetch.providers", "`fetch.providers` needs a list of steps in `fetch.ladder`; for one provider use `fetch.name`, `fetch.template` and `fetch.options`")
+	}
+	fetch.Use, fetch.Ladder.Climb = use, ladder
+
+	if fetch.Name, err = tierScopedString(m, "name", "fetch.name", use, "provider", ladder); err != nil {
+		return err
+	}
+	if fetch.Template, err = tierScopedString(m, "template", "fetch.template", use, "provider", ladder); err != nil {
+		return err
+	}
+	if fetch.Proxy, err = tierScopedString(m, "proxy", "fetch.proxy", use, "proxy", ladder); err != nil {
+		return err
+	}
+
+	if err := parseFetchBrowser(m, use, ladder, fetch); err != nil {
+		return err
+	}
+	if err := parseFetchProfile(m, use, fetch); err != nil {
+		return err
+	}
+	if err := parseFetchOptions(m, use, ladder, fetch); err != nil {
+		return err
+	}
+
+	if ladder && use == "provider" {
+		return utils.Errorf("fetch.ladder", "`fetch.ladder: true` is meaningless with `fetch.use: provider` -- there is no tier above it to climb to")
+	}
+	return nil
 }
 
 func parseFetchBrowser(m map[string]any, use string, ladder bool, fetch *Fetch) *ValidationError {
@@ -106,7 +126,7 @@ func parseFetchBrowser(m map[string]any, use string, ladder bool, fetch *Fetch) 
 		return err
 	}
 	if ladder {
-		return utils.Errorf("fetch.browser", "`fetch.browser` can't be combined with `fetch.ladder: true` yet")
+		return utils.Errorf("fetch.browser", "`fetch.browser` can't be combined with `fetch.ladder: true`; list the steps instead, e.g. `[local, local+chrome]`")
 	}
 	if _, set := m["profile"]; set {
 		return utils.Errorf("fetch.profile", "`fetch.profile` can't be combined with `fetch.browser`; the browser uses its own TLS and headers")

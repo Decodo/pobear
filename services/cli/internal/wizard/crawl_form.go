@@ -127,6 +127,8 @@ func (f *crawlForm) syncStateFromFields() {
 			f.state.proxyURL = fld.value()
 		case fld.name == browserFieldName:
 			f.state.browser = browserValue(fld)
+		case fld.name == ladderFieldName:
+			f.state.ladder = fld.value()
 		case strings.HasPrefix(fld.name, "opt."):
 			if skipOptions {
 				continue

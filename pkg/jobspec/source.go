@@ -69,7 +69,13 @@ func parseQueryList(raw any, field string) ([]string, *ValidationError) {
 }
 
 func checkSourceFetch(source Source, fetch Fetch) *ValidationError {
-	if len(source.Queries) > 0 && fetch.Use != "provider" {
+	if len(source.Queries) == 0 {
+		return nil
+	}
+	if len(fetch.Ladder.Steps) > 0 {
+		return utils.Errorf("source.queries", "`source.queries` can't be combined with a list of steps in `fetch.ladder`; %s", defaultTemplateOnly)
+	}
+	if fetch.Use != "provider" {
 		return utils.Errorf("fetch.use", "`source.queries` needs `fetch.use: provider`, got `%s`", fetch.Use)
 	}
 	return nil

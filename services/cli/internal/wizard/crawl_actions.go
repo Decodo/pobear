@@ -24,29 +24,12 @@ func buildCrawlJobSpec(state crawlFormState, providersDir string) (*jobspec.Spec
 	depth, _ := strconv.Atoi(state.depth)
 	maxPages, _ := strconv.Atoi(state.maxPages)
 
-	if err := checkTiers(state.fetchConfig); err != nil {
+	in, err := buildFetchInput(state.fetchConfig, providersDir, true)
+	if err != nil {
 		return nil, err
 	}
-	fetchUse, ladder := resolveFetchUseAndLadder(state.fetchConfig)
 
-	profile, proxy, providerName, templateName := "", "", "", ""
-	var options map[string]any
-	if state.browser == "" && (state.localConfigured || state.proxyURL != "") {
-		profile = state.profile
-	}
-	if state.proxyURL != "" {
-		proxy = state.proxyURL
-	}
-	if state.providerName != "" {
-		providerName = state.providerName
-		var err error
-		templateName, options, err = resolveProviderOptions(state.fetchConfig, providersDir, true)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	crawlIn := &jobgen.CrawlInput{
+	in.Crawl = &jobgen.CrawlInput{
 		Depth:    depth,
 		MaxPages: &maxPages,
 		Scope:    state.scope,
@@ -54,24 +37,8 @@ func buildCrawlJobSpec(state crawlFormState, providersDir string) (*jobspec.Spec
 		Robots:   state.robots,
 	}
 
-	in := jobgen.Input{
-		URLs:        []string{state.startingURL},
-		Crawl:       crawlIn,
-		FetchUse:    fetchUse,
-		Ladder:      ladder,
-		Proxy:       proxy,
-		Provider:    providerName,
-		Template:    templateName,
-		Options:     options,
-		Browser:     state.browser,
-		Profile:     profile,
-		Timeout:     "30s",
-		Stages:      buildStages(state.extractConfig),
-		Concurrency: &concurrency,
-		RPS:         &rps,
-		Retries:     &retries,
-		SinkUse:     "stdout",
-	}
+	in.URLs, in.Timeout, in.Stages, in.SinkUse = []string{state.startingURL}, "30s", buildStages(state.extractConfig), "stdout"
+	in.Concurrency, in.RPS, in.Retries = &concurrency, &rps, &retries
 	return jobgen.Build(in)
 }
 
@@ -109,7 +76,7 @@ func doCrawlRun(ctx context.Context, state crawlFormState, paths core.Paths, pro
 	runner := command.NewJobRunner(core.New(paths, out))
 	result, _, err := runner.Run(ctx, data, jobspec.ModePlain)
 	if err != nil {
-		return "✗ " + err.Error(), nil
+		return formError(err), nil
 	}
 
 	rows := buildResultRows(result.Items, parseSinkItems(captured.Bytes()), state.extract == "bare")

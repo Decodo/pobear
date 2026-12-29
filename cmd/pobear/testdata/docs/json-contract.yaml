@@ -79,6 +79,7 @@ stdout: |
           "depth",
           "data",
           "tier",
+          "step",
           "blockReason",
           "attempts"
         ]
@@ -114,7 +115,7 @@ stdout: |
         },
         {
           "id": "block-reason",
-          "summary": "`blockReason` and `attempts` (tier, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. Reasons: `status-\u003ccode\u003e`, `block-page:\u003cvendor\u003e`, `challenge-header:\u003cvendor\u003e`, `vendor-cookie:\u003cvendor\u003e`, `empty-page`, `expect`, or the fault kind"
+          "summary": "`blockReason` and `attempts` (tier, step, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. With a list of steps (`--ladder=local,local+chrome`), records and attempts also have `step`, and the stderr line adds `after \u003csteps tried\u003e`. Reasons: `status-\u003ccode\u003e`, `block-page:\u003cvendor\u003e`, `challenge-header:\u003cvendor\u003e`, `vendor-cookie:\u003cvendor\u003e`, `empty-page`, `expect`, or the fault kind"
         }
       ],
       "recipes": [

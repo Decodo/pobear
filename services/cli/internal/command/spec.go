@@ -230,6 +230,9 @@ func resolveQueries(flagValues []string, file string) ([]string, *cliError) {
 }
 
 func validateQueryFlags(p JobParams) *cliError {
+	if len(p.Steps) > 0 {
+		return newCLIError(exitcode.UsageError, "--query can't be combined with steps in --ladder: a provider step uses the provider's default template")
+	}
 	if p.Provider == "" {
 		return newCLIError(exitcode.UsageError, "--query needs --provider: queries go straight to a provider template")
 	}
@@ -250,7 +253,9 @@ var specFlags = map[string]string{
 	"fetch.timeout":              "--timeout",
 	"fetch.expect":               "--expect",
 	"fetch.browser":              "--browser",
+	"fetch.noRedirects":          "--no-redirects",
 	"fetch.profile":              "--profile",
+	"fetch.proxy":                "--proxy",
 	"limits.concurrency":         "--concurrency",
 	"limits.rps":                 "--rps",
 	"limits.retries":             "--retries",
@@ -262,6 +267,15 @@ var specFlags = map[string]string{
 	"source.crawl.include":       "--include",
 	"source.crawl.exclude":       "--exclude",
 }
+
+var ladderStepPath = regexp.MustCompile(`^fetch\.ladder\[\d+\]$`)
+
+var specFieldFlags = strings.NewReplacer(
+	"`fetch.ladder`", "--ladder",
+	"`fetch.proxy`", "--proxy",
+	"`fetch.browser`", "--browser",
+	"`source.queries`", "--query",
+)
 
 var cssFieldPath = regexp.MustCompile(`^stages\[\d+\]\.fields\.(.+)$`)
 
@@ -281,14 +295,20 @@ func flagErrorToCLIError(err error) *cliError {
 	if m := tagFilterPath.FindStringSubmatch(verr.Field); m != nil {
 		flag, ok = "--"+m[1]+"-tags", true
 	}
+	if ladderStepPath.MatchString(verr.Field) {
+		flag, ok = "--ladder", true
+	}
 	if !ok {
 		return buildErrorToCLIError(err)
 	}
 	rest, ok := strings.CutPrefix(verr.Message, "`"+verr.Field+"`")
 	if !ok {
+		rest, ok = strings.CutPrefix(verr.Message, "`"+verr.Field+": true`")
+	}
+	if !ok {
 		return buildErrorToCLIError(err)
 	}
-	return newCLIError(exitcode.UsageError, "%s%s", flag, MapUnquoted(rest, removeBackticks))
+	return newCLIError(exitcode.UsageError, "%s%s", flag, MapUnquoted(rest, func(s string) string { return removeBackticks(specFieldFlags.Replace(s)) }))
 }
 
 func removeBackticks(s string) string {
@@ -327,18 +347,19 @@ func printSpecOrRun(ctx context.Context, runner JobRunner, resolvedIn, defaultsI
 }
 
 type verboseFetch struct {
-	Use         string            `json:"use"`
-	Ladder      bool              `json:"ladder"`
-	Name        string            `json:"name,omitempty"`
-	Template    string            `json:"template,omitempty"`
-	Proxy       string            `json:"proxy,omitempty"`
-	Browser     string            `json:"browser,omitempty"`
-	Profile     string            `json:"profile,omitempty"`
-	Options     map[string]any    `json:"options,omitempty"`
-	Timeout     string            `json:"timeout,omitempty"`
-	NoRedirects bool              `json:"noRedirects"`
-	Headers     map[string]string `json:"headers,omitempty"`
-	Expect      string            `json:"expect,omitempty"`
+	Use         string                              `json:"use,omitempty"`
+	Ladder      jobspec.Ladder                      `json:"ladder"`
+	Name        string                              `json:"name,omitempty"`
+	Template    string                              `json:"template,omitempty"`
+	Proxy       string                              `json:"proxy,omitempty"`
+	Browser     string                              `json:"browser,omitempty"`
+	Profile     string                              `json:"profile,omitempty"`
+	Options     map[string]any                      `json:"options,omitempty"`
+	Providers   map[string]jobspec.ProviderSettings `json:"providers,omitempty"`
+	Timeout     string                              `json:"timeout,omitempty"`
+	NoRedirects bool                                `json:"noRedirects"`
+	Headers     map[string]string                   `json:"headers,omitempty"`
+	Expect      string                              `json:"expect,omitempty"`
 }
 
 type verboseSink struct {
@@ -362,7 +383,7 @@ func printJSON(spec *jobspec.Spec, stdout io.Writer) (int, *cliError) {
 		Source:  spec.Source,
 		Fetch: verboseFetch{
 			Use: spec.Fetch.Use, Ladder: spec.Fetch.Ladder, Name: spec.Fetch.Name, Template: spec.Fetch.Template,
-			Proxy: spec.Fetch.Proxy, Browser: spec.Fetch.Browser, Profile: spec.Fetch.Profile, Options: spec.Fetch.Options,
+			Proxy: spec.Fetch.Proxy, Browser: spec.Fetch.Browser, Profile: spec.Fetch.Profile, Options: spec.Fetch.Options, Providers: spec.Fetch.Providers,
 			Timeout: spec.Fetch.Timeout, NoRedirects: spec.Fetch.NoRedirects, Headers: spec.Fetch.Headers, Expect: spec.Fetch.Expect,
 		},
 		Limits: spec.Limits,

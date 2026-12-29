@@ -1,0 +1,5 @@
+args: crawl {{base}}/x --ladder local,proxy
+stdout: ""
+stderr: |
+    pobear: --ladder needs an = before its steps: --ladder=local,proxy
+exit: 3

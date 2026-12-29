@@ -2,6 +2,7 @@ package wizard
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,23 +57,26 @@ func resolveProviderOptions(fc fetchConfig, providersDir string, urlTemplatesOnl
 }
 
 func checkProviderCredential(fc fetchConfig, providersDir, credentialsPath string) string {
-	if fc.providerName == "" {
+	names := fc.providerNames()
+	if len(names) == 0 {
 		return ""
 	}
 	manifests, err := providerator.New(providersDir).Load()
 	if err != nil {
 		return "✗ " + err.Error()
 	}
-	m, ok := providerator.Lookup(manifests, fc.providerName)
-	if !ok {
-		return fmt.Sprintf("✗ unknown provider %q", fc.providerName)
-	}
-	hasCred, err := providerator.CheckCredential(m, credentialsPath)
-	if err != nil {
-		return "✗ " + err.Error()
-	}
-	if !hasCred {
-		return fmt.Sprintf("✗ provider %q has no credential — run \"pobear auth %s\", or use \"Manage credentials\" from the main menu", m.Name, m.Name)
+	for _, name := range names {
+		m, ok := providerator.Lookup(manifests, name)
+		if !ok {
+			return fmt.Sprintf("✗ unknown provider %q", name)
+		}
+		hasCred, err := providerator.CheckCredential(m, credentialsPath)
+		if err != nil {
+			return "✗ " + err.Error()
+		}
+		if !hasCred {
+			return fmt.Sprintf("✗ provider %q has no credential — run \"pobear auth %s\", or use \"Manage credentials\" from the main menu", m.Name, m.Name)
+		}
 	}
 	return ""
 }
@@ -117,6 +121,9 @@ func formError(err error) string {
 	if !ok {
 		return "✗ " + err.Error()
 	}
+	if ladderPath.MatchString(verr.Field) {
+		return "✗ " + strings.ReplaceAll(ladderLabels.Replace(ladderStepRef.ReplaceAllString(verr.Message, "Ladder")), "`", "")
+	}
 	var label string
 	if m := tagFilterPath.FindStringSubmatch(verr.Field); m != nil {
 		label = map[string]string{"include": "Include tags", "exclude": "Exclude tags"}[m[1]]
@@ -149,6 +156,8 @@ type sinkItem struct {
 	Depth    int            `json:"depth"`
 	Data     map[string]any `json:"data"`
 	Tier     string         `json:"tier"`
+	Step     string         `json:"step"`
+	Attempts []any          `json:"attempts"`
 }
 
 func parseSinkItems(buf []byte) map[string]sinkItem {
@@ -211,8 +220,8 @@ func buildResultRows(items []jobresult.Item, sinkItems map[string]sinkItem, bare
 				if row.detail == "" && si.Body != nil {
 					row.detail = bodyPreview(*si.Body)
 				}
-				if si.Tier != "" && row.detail != "" {
-					row.detail = "(" + si.Tier + ") " + row.detail
+				if via := cmp.Or(si.Step, si.Tier); via != "" && row.detail != "" {
+					row.detail = "(" + via + ") " + row.detail
 				}
 				if si.FinalURL != "" {
 					raw["finalUrl"] = si.FinalURL
@@ -224,6 +233,12 @@ func buildResultRows(items []jobresult.Item, sinkItems map[string]sinkItem, bare
 					raw["body"] = *si.Body
 				}
 				raw["tier"] = si.Tier
+				if si.Step != "" {
+					raw["step"] = si.Step
+					if len(si.Attempts) > 0 {
+						raw["attempts"] = si.Attempts
+					}
+				}
 				if len(si.Data) > 0 {
 					raw["data"] = si.Data
 				}

@@ -81,7 +81,7 @@ type commonFlags struct {
 	out                 string
 	bare                bool
 	keepBody            bool
-	ladder              bool
+	ladder              ladderFlag
 	expect              string
 	printSpec           bool
 	printSpecVerbose    bool
@@ -103,7 +103,7 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaults JobParams)
 	flags.StringVar(&f.profile, "profile", defaults.Profile, "local/proxy browser profile (TLS fingerprint + default headers): chrome, firefox, or safari")
 	flags.BoolVar(&f.render, "render", false, "run the page's JavaScript: shorthand for --browser chrome, or for --opt render=true with --provider")
 	flags.StringVar(&f.geo, "geo", "", "sugar for --opt geo=<code>")
-	flags.StringArrayVar(&f.opts, "opt", nil, "set a provider option as name=value (repeatable)")
+	flags.StringArrayVar(&f.opts, "opt", nil, "set a provider option as name=value (repeatable); with several providers in --ladder, provider.name=value")
 	flags.StringVarP(&f.timeout, "timeout", "t", defaults.Timeout, "per-request timeout")
 	flags.StringVarP(&f.extract, "extract", "e", "", "add an extraction stage: raw, markdown or markdown-only-main")
 	flags.StringArrayVar(&f.css, "css", nil, "add a css extraction field as name=selector[@attr] (repeatable)")
@@ -115,7 +115,8 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaults JobParams)
 	flags.BoolVar(&f.bare, "bear", false, "alias for --bare (it wouldn't be pobear without one)")
 	_ = flags.MarkHidden("bear")
 	flags.BoolVar(&f.keepBody, "keep-body", false, "keep the raw response body in output records when --extract/--css is set (it's always kept without them)")
-	flags.BoolVar(&f.ladder, "ladder", false, "escalate through configured tiers (local, then proxy, then provider) on the first block, rate limit or timeout")
+	flags.Var(&f.ladder, "ladder", "on a block, rate limit or timeout, move on to the next configured tier (local, then proxy, then provider), or through your own steps, e.g. --ladder=local,local+chrome,provider+decodo+render")
+	flags.Lookup("ladder").NoOptDefVal = "true"
 	flags.StringVar(&f.expect, "expect", "", "succeed only if this CSS selector matches the page; otherwise it counts as blocked (and escalates with --ladder)")
 	flags.BoolVar(&f.printSpec, "print-spec", false, "print the job spec, don't run it")
 	flags.BoolVar(&f.printSpecVerbose, "print-spec-verbose", false, "like --print-spec, but every field is shown fully resolved")
@@ -135,7 +136,7 @@ func (f *commonFlags) jobParams() JobParams {
 		Render: f.render, Geo: f.geo, Opts: f.opts,
 		Timeout: f.timeout, Extract: f.extract, CSS: f.css, Headers: f.headers,
 		IncludeTags: f.includeTags, ExcludeTags: f.excludeTags,
-		Ladder: f.ladder, Expect: f.expect, ExpectSet: wasSet("expect"),
+		Ladder: f.ladder.climb, Steps: f.ladder.steps, Expect: f.expect, ExpectSet: wasSet("expect"),
 		Concurrency: f.concurrency, Retries: f.retries, RPS: f.rps, MaxProviderRequests: f.maxProviderRequests,
 		KeepBody: f.keepBody,
 	}
@@ -163,18 +164,23 @@ func requireProvider(p JobParams) *cliError {
 	if p.Provider != "" {
 		return nil
 	}
-	var flag string
+	if flag := providerOnlyFlag(p); flag != "" {
+		return newCLIError(exitcode.UsageError, "%s needs --provider to be set", flag)
+	}
+	return nil
+}
+
+func providerOnlyFlag(p JobParams) string {
 	switch {
 	case p.Template != "":
-		flag = "--template"
+		return "--template"
 	case p.Geo != "":
-		flag = "--geo"
+		return "--geo"
 	case len(p.Opts) > 0:
-		flag = "--opt"
+		return "--opt"
 	default:
-		return nil
+		return ""
 	}
-	return newCLIError(exitcode.UsageError, "%s needs --provider to be set", flag)
 }
 
 func validateExpect(p JobParams) *cliError {
@@ -197,9 +203,9 @@ func resolveBrowser(p JobParams) (string, *cliError) {
 	}
 	switch {
 	case p.Provider != "":
-		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --provider yet", browserSubject(p))
+		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --provider; to use both, list the steps, e.g. --ladder=local+%s,provider+%s", browserSubject(p), name, p.Provider)
 	case p.Ladder:
-		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --ladder yet", browserSubject(p))
+		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --ladder on its own; list the steps, e.g. --ladder=local,local+%s", browserSubject(p), name)
 	case p.ProfileSet:
 		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --profile: the browser uses its own TLS and headers", browserSubject(p))
 	}

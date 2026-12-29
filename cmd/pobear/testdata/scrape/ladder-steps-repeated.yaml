@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --ladder=local,local
+stdout: ""
+stderr: |
+    pobear: --ladder: step "local" is the same as step 1, "local"
+exit: 3

@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local+chrome, local, local+chrome]}
+wantErr: true
+wantField: "fetch.ladder[2]"
+wantMessage: "`fetch.ladder[2]`: step \"local+chrome\" is the same as step 1, \"local+chrome\""

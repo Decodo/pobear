@@ -104,8 +104,8 @@ func TestBuildFetchDocIncludesLadderWhenTrue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
-	if !spec.Fetch.Ladder {
-		t.Fatal("spec.Fetch.Ladder = false, want true")
+	if !spec.Fetch.Ladder.Climb {
+		t.Fatal("spec.Fetch.Ladder.Climb = false, want true")
 	}
 }
 

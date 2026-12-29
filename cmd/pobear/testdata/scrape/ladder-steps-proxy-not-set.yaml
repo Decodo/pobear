@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --ladder=local,proxy+chrome
+stdout: ""
+stderr: |
+    pobear: --ladder: step "proxy+chrome" needs --proxy
+exit: 3

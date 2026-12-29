@@ -33,7 +33,12 @@ func (c *Crawl) Run(ctx context.Context, args []string, stdin io.Reader, stdout,
 			"Takes exactly one starting URL -- there's no flag to add extra seeds; a\n" +
 			"crawl with multiple seeds is only reachable by writing the job spec\n" +
 			"directly and running it with 'pobear run'.",
-		Args: requireExactlyOne("crawl requires a URL argument"),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if err := f.ladder.checkArgs(args); err != nil {
+				return err
+			}
+			return requireExactlyOne("crawl requires a URL argument")(cmd, args)
+		},
 		RunE: func(_ *cobra.Command, cmdArgs []string) error {
 			robots := "respect"
 			if ignoreRobots {

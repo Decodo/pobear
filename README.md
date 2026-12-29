@@ -113,7 +113,7 @@ pobear run books.json
 
 Use `--proxy` or `--provider` to select a fetching method directly. Add `--ladder` to start with direct fetching and fall back through the alternatives you configure.
 
-To load pages in your own Chrome or Chromium, add `--render`. It works with direct requests and with `--proxy`, but not with `--ladder` yet:
+To load pages in your own Chrome or Chromium, add `--render`. It works with direct requests and with `--proxy`:
 
 ```sh
 pobear scrape https://quotes.toscrape.com/js/ --render --extract markdown
@@ -178,7 +178,16 @@ pobear crawl https://books.toscrape.com/ --depth 1 --max-pages 10 \
 
 Add `--proxy '<proxy-url>'` as well to try your proxy between direct fetching and Decodo. Each result's `tier` field identifies the method that retrieved the page.
 
-Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot vendors, and empty or near-empty pages (for example, a page that needs JavaScript to render). It doesn't use your own browser yet. For other anti-bot vendors, add `--expect '<selector>'`: a page without that element counts as blocked, so the fallback moves past it too. See [troubleshooting](#troubleshooting).
+To choose the steps yourself, list them in order. This tries a direct request, then your own Chrome, and only then Decodo with JavaScript rendering:
+
+```sh
+pobear scrape https://quotes.toscrape.com/js/ --expect '.quote' \
+  --ladder=local,local+chrome,provider+decodo+render --extract markdown
+```
+
+Each result's `step` field then shows the step that retrieved the page. See the [CLI reference](docs/CLI_REFERENCE.md) for all steps.
+
+Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot vendors, and empty or near-empty pages (for example, a page that needs JavaScript to render). Plain `--ladder` doesn't use your own browser; add a browser step such as `local+chrome` for that. For other anti-bot vendors, add `--expect '<selector>'`: a page without that element counts as blocked, so the fallback moves past it too. See [troubleshooting](#troubleshooting).
 
 ## Automate web scraping with AI agents
 
@@ -299,7 +308,7 @@ The default is one NDJSON object per fetched page, including page metadata, cont
 
 ### Does pobear switch fetching methods automatically?
 
-Only when escalation is enabled. For CLI commands, add `--ladder` with your proxy or provider settings. In the terminal wizard, configuring multiple fetching tiers enables escalation automatically.
+Only when escalation is enabled. For CLI commands, add `--ladder` with your proxy or provider settings, or list your own steps with `--ladder=<steps>`. In the terminal wizard, configuring multiple fetching tiers enables escalation automatically.
 
 ### Can I use pobear with an AI agent?
 

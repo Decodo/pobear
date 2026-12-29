@@ -160,7 +160,7 @@ func readFormScreenshot(t *testing.T, path string) (width, height, cursor int, s
 	if v, ok := tokens["cssFields"]; ok && v != "" {
 		state.cssFields = parseCSSFields(t, path, v)
 	}
-	state.browser, state.browserNames = tokens["browser"], []string{"chrome", "brave"}
+	state.browser, state.browserNames, state.ladder = tokens["browser"], []string{"chrome", "brave"}, tokens["ladder"]
 	state.includeTags = decodeTagLines(tokens["includeTags"])
 	state.excludeTags = decodeTagLines(tokens["excludeTags"])
 	return width, height, cursor, state, body
@@ -261,15 +261,19 @@ func readCrawlFormScreenshot(t *testing.T, path string) (width, height, cursor i
 	if v, ok := tokens["providerName"]; ok {
 		state.providerName = v
 	}
-	state.browser, state.browserNames = tokens["browser"], []string{"chrome", "brave"}
+	state.browser, state.browserNames, state.ladder = tokens["browser"], []string{"chrome", "brave"}, tokens["ladder"]
 	return width, height, cursor, state, body
 }
 
 func encodeBrowser(c fetchConfig) string {
-	if c.browser == "" {
-		return ""
+	encoded := ""
+	if c.browser != "" {
+		encoded += " browser=" + c.browser
 	}
-	return " browser=" + c.browser
+	if c.ladder != "" {
+		encoded += " ladder=" + c.ladder
+	}
+	return encoded
 }
 
 func writeCrawlFormScreenshot(t *testing.T, path string, width, height, cursor int, state crawlFormState, view string) {

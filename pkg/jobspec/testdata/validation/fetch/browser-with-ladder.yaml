@@ -4,4 +4,4 @@ input: |
   fetch: {use: local, ladder: true, name: acme, browser: chrome}
 wantErr: true
 wantField: fetch.browser
-wantMessage: "`fetch.browser` can't be combined with `fetch.ladder: true` yet"
+wantMessage: "`fetch.browser` can't be combined with `fetch.ladder: true`; list the steps instead, e.g. `[local, local+chrome]`"

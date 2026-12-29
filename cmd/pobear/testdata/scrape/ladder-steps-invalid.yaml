@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --ladder=local,headless
+stdout: ""
+stderr: |
+    pobear: invalid argument "local,headless" for "--ladder" flag: step "headless" must start with local, proxy or provider
+exit: 3

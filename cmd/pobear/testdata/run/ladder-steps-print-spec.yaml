@@ -1,0 +1,35 @@
+args: run job.yaml --print-spec
+files:
+    job.yaml: |
+        version: 1
+        source: {urls: ["https://a.test"]}
+        fetch:
+          ladder: [local, local+chrome, provider+acme+render]
+          providers: {acme: {options: {geo: us}}}
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "urls": [
+          "https://a.test"
+        ]
+      },
+      "fetch": {
+        "ladder": [
+          "local",
+          "local+chrome",
+          "provider+acme+render"
+        ],
+        "profile": "chrome",
+        "providers": {
+          "acme": {
+            "options": {
+              "geo": "us"
+            }
+          }
+        },
+        "timeout": "30s"
+      }
+    }
+stderr: ""
+exit: 0

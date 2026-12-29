@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [provider, provider+decodo], name: decodo}
+wantErr: true
+wantField: "fetch.ladder[1]"
+wantMessage: "`fetch.ladder[1]`: step \"provider+decodo\" is the same as step 1, \"provider\""

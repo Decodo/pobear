@@ -1,7 +1,8 @@
 # pobear browser reference (spec)
 
 The authoritative rulebook for browser manifests: the YAML files that describe the
-browsers `fetch.browser`, `--browser` and the wizard's `Browser` row can use. How a
+browsers `fetch.browser`, `--browser`, ladder steps such as `local+chrome` and the wizard's
+`Browser` row can use. How a
 job behaves once it loads pages in a browser (waiting, headers, cookies, redirects)
 is in `JOB_SPEC_REFERENCE.md` §4.
 
@@ -91,6 +92,8 @@ concurrency: 1
 
 The adapter runs in the manifest's directory, so `adapter.py` here is
 `~/.pobear/browsers/adapter.py`. pobear starts it once per job, before the first page.
+On a ladder of steps, it's started once for each step that names it, when a page first
+gets there.
 
 ### 4.1 Messages
 
@@ -144,7 +147,8 @@ challenge page, or missing the `expect` element.
 | anything else, or none | the page couldn't be loaded |
 
 An HTTP error such as `404` isn't one of these: reply with its `status` and `html`. An
-error in the reply to `init` ends the job with exit `5` before any page is requested.
+error in the reply to `init` ends the job with exit `5` before any page is requested; on
+a ladder of steps, it fails the pages that reach the step.
 Messages can end up in the output, so leave out passwords. pobear removes the proxy
 login itself.
 

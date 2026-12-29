@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [provider+acme], providers: {acme: {template: product}}}
+wantErr: true
+wantField: "fetch.providers.acme.template"
+wantMessage: "`fetch.providers.acme.template` isn't supported; a provider step uses the provider's default template"

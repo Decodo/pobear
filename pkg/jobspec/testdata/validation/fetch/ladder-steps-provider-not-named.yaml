@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local, provider+render]}
+wantErr: true
+wantField: "fetch.ladder[1]"
+wantMessage: "`fetch.ladder[1]`: step \"provider+render\" needs `fetch.name`, or a provider's name in the step, e.g. `provider+decodo`"

@@ -87,27 +87,40 @@ func (c *Run) run(ctx context.Context, target string, printSpec, printSpecVerbos
 }
 
 func (c *Run) unsetOptionWarnings(spec *jobspec.Spec) []string {
-	if c.Providers == nil || spec.Fetch.Name == "" {
+	if c.Providers == nil {
 		return nil
 	}
-	manifests, err := c.Providers.Load()
-	if err != nil {
-		return nil
+	var manifests []*provider.Manifest
+	var warnings []string
+	seen := map[string]bool{}
+	for _, step := range spec.Fetch.Steps() {
+		if step.Provider == "" || seen[step.Provider] {
+			continue
+		}
+		seen[step.Provider] = true
+		if manifests == nil {
+			var err error
+			if manifests, err = c.Providers.Load(); err != nil {
+				return nil
+			}
+		}
+		m, ok := providerator.Lookup(manifests, step.Provider)
+		if !ok {
+			continue
+		}
+		cfg := spec.Fetch.ForStep(step)
+		declared, err := providerator.ResolveTemplate(m, cfg.Template)
+		if err != nil {
+			continue
+		}
+		path := "fetch.options."
+		if step.Provider != spec.Fetch.Name {
+			path = "fetch.providers." + step.Provider + ".options."
+		}
+		unset := provider.UnsetWarnedOptions(declared, cfg.Options)
+		warnings = append(warnings, unsetOptionWarnings(m, cfg.Template, unset, func(name string) string { return "set " + path + name })...)
 	}
-	m, ok := providerator.Lookup(manifests, spec.Fetch.Name)
-	if !ok {
-		return nil
-	}
-	declared, err := providerator.ResolveTemplate(m, spec.Fetch.Template)
-	if err != nil {
-		return nil
-	}
-	unset := provider.UnsetWarnedOptions(declared, spec.Fetch.Options)
-	return unsetOptionWarnings(m, spec.Fetch.Template, unset, specOptionHint)
-}
-
-func specOptionHint(name string) string {
-	return "set fetch.options." + name
+	return warnings
 }
 
 func runDefaultsSpec(spec *jobspec.Spec) *jobspec.Spec {

@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [provider+decodo], options: {geo: us}}
+wantErr: true
+wantField: "fetch.options"
+wantMessage: "`fetch.options` needs `fetch.name`, or set it for each provider in `fetch.providers`"

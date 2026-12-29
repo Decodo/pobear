@@ -112,7 +112,7 @@ func (d *Docs) payload() docPayload {
 		Output: docOutput{
 			Stdout: "one NDJSON object per fetched item",
 			Stderr: "any `pobear: warning:` lines (provider options left unset, before the run), the `fetched N, errors N, skipped N` summary, and one detail line per failed URL or query (a query in double quotes)",
-			Item:   []string{"url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"},
+			Item:   []string{"url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "step", "blockReason", "attempts"},
 		},
 		Contracts: []docContract{
 			{
@@ -145,7 +145,7 @@ func (d *Docs) payload() docPayload {
 			},
 			{
 				ID:      "block-reason",
-				Summary: "`blockReason` and `attempts` (tier, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. Reasons: `status-<code>`, `block-page:<vendor>`, `challenge-header:<vendor>`, `vendor-cookie:<vendor>`, `empty-page`, `expect`, or the fault kind",
+				Summary: "`blockReason` and `attempts` (tier, step, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. With a list of steps (`--ladder=local,local+chrome`), records and attempts also have `step`, and the stderr line adds `after <steps tried>`. Reasons: `status-<code>`, `block-page:<vendor>`, `challenge-header:<vendor>`, `vendor-cookie:<vendor>`, `empty-page`, `expect`, or the fault kind",
 			},
 		},
 		Recipes: []docRecipe{

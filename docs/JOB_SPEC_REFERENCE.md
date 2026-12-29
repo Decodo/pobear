@@ -151,17 +151,18 @@ back into text that may no longer be the ID you wrote: quote it.
 
 | Field | Type | Valid on tier | Default | Rule |
 |---|---|---|---|---|
-| `use` | enum: `local` \| `proxy` \| `provider` | all | — (required) | selects the tier |
+| `use` | enum: `local` \| `proxy` \| `provider` | all | — (required, unless `ladder` is a list) | selects the tier |
 | `name` | string | `provider` only | — | must name an installed, loaded provider manifest |
 | `template` | string | `provider` only | the manifest's `default: true` template, if any | selects one of `name`'s declared templates; required if the manifest declares 2+ templates with none marked `default` |
 | `proxy` | string (URL) | `proxy` only | — | any `http`/`https`/`socks5`/`socks5h` proxy URL |
 | `browser` | string | `local`, `proxy` | — | loads each page in this installed browser, e.g. `chrome`, instead of sending a plain HTTP request (below) |
 | `profile` | enum: `chrome` \| `firefox` \| `safari` | `local`, `proxy` | `chrome`; none with `browser` | browser preset for plain HTTP requests: TLS fingerprint plus that browser's default request headers (below) |
 | `options` | `map[string]any` | `provider` only | `{}` | validated against the selected template's declared options (or the manifest's top-level ones, if it has no templates). A declared `default` fills an option the spec leaves out, when the request is sent; a key set to `""` sends nothing (`PROVIDER_REFERENCE.md` §6) |
-| `timeout` | duration string | all | `30s` | per-request timeout |
+| `timeout` | duration string | all | `30s` | per-request timeout. For a provider, only its steps in a `ladder` list have one (below) |
 | `noRedirects` | `bool` | all | `false` | `true` = a `3xx` is the final result (a success, unless it carries a challenge header, see below); its `Location` is never followed, and in crawl mode never added to the frontier |
 | `headers` | `map[string]string` | all | `{}` | extra request headers; each replaces the `profile` default of the same name (below). Values must be strings, and names must be unique ignoring case |
-| `ladder` | `bool` | all | `false` | escalate to the next configured tier up (proxy, then provider) on the first `blocked`, `rateLimit` or `timeout` attempt; a no-op if no tier above `use` is configured |
+| `ladder` | `bool`, or a list of steps | all | `false` | `true`: escalate to the next configured tier up (proxy, then provider) on the first `blocked`, `rateLimit` or `timeout` attempt; a no-op if no tier above `use` is configured. A list: escalate through these steps instead (below) |
+| `providers` | mapping | a list in `ladder` | `{}` | each provider's own `options`, by provider name (below) |
 | `expect` | string (CSS selector) | all | — | a `2xx` page succeeds only if at least one element in its body matches; otherwise the attempt is `blocked` with reason `expect` (below) |
 
 **Rule:** setting a field on a tier that doesn't support it is a validation error
@@ -190,6 +191,48 @@ backoff wait. On the last configured tier, those three kinds are retried up to
 non-escalating failure doesn't block escalation: a `network` error followed by a
 `blocked` attempt moves up on that second attempt. The envelope's `tier` field (§7)
 reports which tier actually served each URL, whether or not `ladder` ever climbed.
+
+**`ladder` as a list — choosing the steps:** the steps run in the order given, any
+order, and replace `use`.
+
+```yaml
+fetch:
+  ladder: [local, local+chrome, proxy+chrome, provider+decodo, provider+acme+render]
+  proxy: http://user:pass@proxy.example:8080
+  providers:
+    decodo: {options: {geo: us}}
+    acme: {options: {geo: de}}
+```
+
+| Step | Meaning |
+|---|---|
+| `local`, `proxy` | a plain HTTP request, directly or through `fetch.proxy` |
+| `local+<browser>`, `proxy+<browser>` | the same, loaded in that installed browser |
+| `provider+<name>` | that provider |
+| `provider` | the provider in `fetch.name` |
+| `provider+<name>+render`, `provider+render` | the same, with its `render` option set to `true`; the provider's default template must declare a `bool` option called `render` |
+
+- **Moving on** works as with `ladder: true`: `blocked`, `rateLimit` and `timeout` go to
+  the next step at once, the last step retries them, and any other fault never moves on.
+- **Timeouts:** `timeout` applies to provider steps too, counted from when the request is
+  sent. Rendering can take longer than the default 30 seconds. A request that timed out
+  counts towards `maxProviderRequests`, and the provider may still charge for it.
+  Outside a list, provider requests have no time limit.
+- **Provider options:** `name` and `options` are for one provider; `providers` holds the
+  options of several. The two can't be mixed. A step for a provider with no options of its
+  own uses that provider's defaults.
+- **Templates:** a provider step always uses the provider's default template, so
+  `template` and `source.queries` can't be combined with a list.
+- **Not combined with** `use` or `browser` either: the steps say both.
+- **Unused fields are errors:** `proxy` without a `proxy` step, `profile` without a plain
+  `local` or `proxy` step, `name` or an entry of `providers` that no step uses. So is a
+  step that appears twice.
+- **Checked before any request:** every provider is installed, has a credential and a
+  default template that takes a URL and accepts its options, every browser is installed,
+  and `proxy+<browser>` can use the proxy (Chromium can't log in to a SOCKS proxy).
+- **Browsers** start when a page first reaches their step, one process per step. If one
+  doesn't start then, the page fails as `network` and doesn't move on, so a broken
+  browser never sends pages to a paid provider unnoticed.
 
 On `local` and `proxy`, `blocked` covers `403`, `503`, and a `2xx` whose body is a
 recognized anti-bot page (Amazon's CAPTCHA, a Cloudflare challenge, DataDome,
@@ -275,8 +318,9 @@ envelope's `tier` stays `local` or `proxy`.
   installed on this machine. More can be added as manifests in
   `$POBEAR_BROWSERS_DIR`, default `~/.pobear/browsers/` (`BROWSER_REFERENCE.md`).
 - **Start-up:** the browser starts before the first page is fetched. If it isn't
-  installed or doesn't start, the job fails without sending any request.
-- Not combined with: `use: provider`, `ladder: true`, an explicit `profile` (the
+  installed or doesn't start, the job fails without sending any request. (On a list of
+  steps, only whether it's installed is checked then; see above.)
+- Not combined with: `use: provider`, `ladder` (name the browser in a step instead), an explicit `profile` (the
   browser uses its own TLS and headers), or `noRedirects: true` (a browser always
   follows redirects).
 - **When a page is ready:** once it has loaded and its network has been quiet for
@@ -380,13 +424,13 @@ nothing in concurrency.
 
 `maxProviderRequests` bounds what a job can spend on a paid provider. Every
 HTTP request to the provider counts, whether it's a page's first try or a
-retry, whether `fetch.use` is `provider` or the provider is the top rung of a
-`ladder`. Once the cap is reached, no further request goes to the provider: a
+retry, whether `fetch.use` is `provider` or the provider is a rung of a
+`ladder`. With several providers on the ladder, it's one cap for all of them together. Once the cap is reached, no further request goes to the provider: a
 page that needs one (a retry that would go over the cap included) fails at
 once, without retries and without waiting for a `rps` slot, with the fault kind `providerCap` (§4; stderr shows
 `[providerCap]`), and the run exits `3` (`CLI_REFERENCE.md`, "Exit codes, at a
-glance") even if other pages succeeded. Rungs below the provider keep running,
-and a request that fails before it's sent (an unknown manifest, a missing
+glance") even if other pages succeeded. Rungs before the provider keep running, but
+a page that hits the cap doesn't move on to later steps. A request that fails before it's sent (an unknown manifest, a missing
 credential) doesn't count. Set on a job that never reaches a provider, it has
 no effect.
 
@@ -533,11 +577,14 @@ is always present, so `sink.body` has no effect there.
 Every fetched item also carries a top-level `tier` field (`local`, `proxy`, or
 `provider`) — which tier actually served that URL, regardless of `sink.use`. It's
 always present, even on a job that never sets `fetch.ladder`, in which case it's
-just `fetch.use` echoed back on every item.
+just `fetch.use` echoed back on every item. When `fetch.ladder` is a list, the item
+also carries `step`, the step that served it as written in the list, e.g. `proxy+chrome`
+(a plain `provider` gets its name: `provider+decodo`).
 
 When a URL needed more than one attempt (a retry on the same tier, or a step up
 the ladder), its item also carries:
-- `attempts`: every attempt in order, each `{"tier", "status", "reason", "ms"}`.
+- `attempts`: every attempt in order, each `{"tier", "status", "reason", "ms"}`,
+  plus `step` when `fetch.ladder` is a list.
   `status` is left out when no response arrived (timeout, network error), and
   `reason` (§4) is left out on the attempt that succeeded. `ms` is how long the
   tier call took, not counting `limits.rps` or backoff waits.
@@ -586,7 +633,8 @@ a crawl:
   `urls`/`queries`/`seeds`; a non-absolute or non-`http(s)` URL anywhere in
   `urls`/`seeds`.
 - `source.queries`: not a list; an entry that isn't a string (an unquoted number)
-  or is blank; set without `fetch.use: provider`.
+  or is blank; set without `fetch.use: provider`, which includes any list of steps in
+  `fetch.ladder`.
 - `source.crawl`: negative `depth`/`maxPages`; `maxDuration` not a valid duration
   or not > 0; `scope`/`robots` outside their enums; malformed `include`/`exclude`
   globs.
@@ -595,6 +643,15 @@ a crawl:
 - `fetch.browser`: not a string, or empty; set with `use: provider`, `ladder:
   true`, `profile` or `noRedirects: true`; no installed browser manifest has that
   name (checked once the manifests are loaded, before any request is sent).
+- `fetch.ladder`: not a bool or a list; an empty list; a step that isn't valid or appears
+  twice; a `proxy` step without `fetch.proxy`; a plain `provider` step without
+  `fetch.name`; a list combined with `use`, `browser` or `template`, or with `noRedirects: true` when
+  a step has a browser; a `proxy`, `profile` or `name` that no step uses.
+- Checked once the manifests are loaded, before any request is sent: a step whose
+  browser or provider has no manifest, or whose `+render` the provider's default template
+  doesn't support, and a provider with no default template or one that takes a query.
+- `fetch.providers`: set without a list in `fetch.ladder`, or together with `name` or
+  `options`; an entry that no step uses, or with keys other than `options`.
 - `fetch.headers`: not a mapping; a value that isn't a string (an unquoted
   number or boolean, or null); two names that differ only in letter case.
 - `fetch.expect`: not a string (including an unquoted `#…`, which YAML reads as a
@@ -611,7 +668,8 @@ a crawl:
 - `fetch.options`: set without `use: provider`; a key the selected template (or
   the manifest's top-level options, if it has no templates) doesn't declare; a
   value of the wrong type; an `enum` value outside `values`; a `string` value
-  that doesn't match `pattern`; an `int` value outside `min`/`max`.
+  that doesn't match `pattern`; an `int` value outside `min`/`max`. The same goes for
+  each provider's `options` in `fetch.providers`.
 - `limits`: any field `<= 0` where the rule requires `> 0`; `backoff` not
   `exponential`; negative `rps` or `maxProviderRequests`; `pluginTimeout` not a
   valid duration or not > 0.

@@ -114,6 +114,8 @@ func (f *scrapeForm) syncStateFromFields() {
 			f.state.proxyURL = fld.value()
 		case fld.name == browserFieldName:
 			f.state.browser = browserValue(fld)
+		case fld.name == ladderFieldName:
+			f.state.ladder = fld.value()
 		case strings.HasPrefix(fld.name, "opt."):
 			if skipOptions {
 				continue
@@ -221,13 +223,16 @@ func (f *scrapeForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					f.status = "✗ no URLs to scrape"
 					return f, nil
 				}
-				if !f.state.queryInput {
+				fetch := f.state.fetchConfig
+				if f.state.queryInput {
+					fetch.ladder = ""
+				} else {
 					if err := checkTiers(f.state.fetchConfig); err != nil {
 						f.status = formError(err)
 						return f, nil
 					}
 				}
-				if msg := checkProviderCredential(f.state.fetchConfig, f.session.paths.Providers, f.session.paths.Credentials); msg != "" {
+				if msg := checkProviderCredential(fetch, f.session.paths.Providers, f.session.paths.Credentials); msg != "" {
 					f.status = msg
 					return f, nil
 				}

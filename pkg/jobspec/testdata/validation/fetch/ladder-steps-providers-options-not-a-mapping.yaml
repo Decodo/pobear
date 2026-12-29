@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [provider+decodo], providers: {decodo: {options: us}}}
+wantErr: true
+wantField: "fetch.providers.decodo.options"
+wantMessage: "`fetch.providers.decodo.options` must be a mapping"

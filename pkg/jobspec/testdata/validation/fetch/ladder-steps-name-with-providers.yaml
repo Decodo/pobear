@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [provider+decodo], name: decodo, providers: {decodo: {}}}
+wantErr: true
+wantField: "fetch.name"
+wantMessage: "`fetch.name` can't be combined with `fetch.providers`; set each provider's `options` there"

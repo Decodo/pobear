@@ -16,6 +16,7 @@ func TestFromValidationFault(t *testing.T) {
 		{name: "parse", kind: fault.Parse, want: exitcode.UsageError},
 		{name: "spec", kind: fault.Spec, want: exitcode.UsageError},
 		{name: "plugin", kind: fault.Plugin, want: exitcode.UsageError},
+		{name: "missing credential", kind: fault.Auth, want: exitcode.AuthFailure},
 	}
 
 	for _, c := range cases {

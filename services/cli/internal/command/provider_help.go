@@ -133,7 +133,7 @@ const (
 	crawlSeeds    itemSource = "crawl"
 )
 
-func resolveProviderOptions(providers *providerator.Providerator, credentialsPath, providerName, templateName string, source itemSource, opts map[string]string, requireCredential bool) (map[string]any, []string, *cliError) {
+func resolveProviderOptions(providers *providerator.Providerator, credentialsPath, providerName, templateName string, source itemSource, opts map[string]string, requireCredential bool, hint func(option string) string) (map[string]any, []string, *cliError) {
 	manifests, err := providers.Load()
 	if err != nil {
 		return nil, nil, newCLIError(exitcode.Fatal, "%v", err)
@@ -177,7 +177,7 @@ func resolveProviderOptions(providers *providerator.Providerator, credentialsPat
 	}
 
 	unset := provider.UnsetWarnedOptions(declared, validated)
-	return validated, unsetOptionWarnings(m, templateName, unset, optFlagHint), nil
+	return validated, unsetOptionWarnings(m, templateName, unset, hint), nil
 }
 
 func checkTemplateInput(m *provider.Manifest, templateName string, source itemSource) *cliError {

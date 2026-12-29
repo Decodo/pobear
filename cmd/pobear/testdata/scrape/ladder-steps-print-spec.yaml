@@ -1,0 +1,58 @@
+args: scrape {{base}}/x --ladder=local,proxy+chrome,provider+acme,provider+beta+render --proxy http://p.test --opt acme.geo=us --opt beta.geo=de --print-spec
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "urls": [
+          "{{base}}/x"
+        ]
+      },
+      "fetch": {
+        "ladder": [
+          "local",
+          "proxy+chrome",
+          "provider+acme",
+          "provider+beta+render"
+        ],
+        "proxy": "http://p.test",
+        "providers": {
+          "acme": {
+            "options": {
+              "geo": "us"
+            }
+          },
+          "beta": {
+            "options": {
+              "geo": "de"
+            }
+          }
+        }
+      }
+    }
+stderr: ""
+exit: 0
+providers:
+    acme.yaml: |
+      name: acme
+      endpoint: http://127.0.0.1:1/api
+      auth: {type: bearer, credential: token}
+      templates:
+        - name: page
+          default: true
+          options: [{name: render, type: bool}, {name: geo, type: string}]
+          request: {body: {url: "{{ .URL }}"}}
+        - name: product
+          request: {body: {url: "{{ .URL }}"}}
+      response: {body: "$.content"}
+    beta.yaml: |
+      name: beta
+      endpoint: http://127.0.0.1:1/api
+      auth: {type: bearer, credential: token}
+      templates:
+        - name: page
+          default: true
+          options: [{name: render, type: bool}, {name: geo, type: string}]
+          request: {body: {url: "{{ .URL }}"}}
+        - name: product
+          request: {body: {url: "{{ .URL }}"}}
+      response: {body: "$.content"}

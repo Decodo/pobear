@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [proxy], proxy: ""}
+wantErr: true
+wantField: "fetch.proxy"
+wantMessage: "`fetch.proxy` must be non-empty text, got \"\""
