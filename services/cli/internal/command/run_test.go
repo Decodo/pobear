@@ -199,3 +199,29 @@ func TestRunValidationErrorFromTheRunnerPrintsSpecPrefixedMessage(t *testing.T) 
 		t.Fatalf("stderr = %q, want %q", stderr.String(), want)
 	}
 }
+
+func TestRunPrintSpecKeepsBrowser(t *testing.T) {
+	spec, err := jobspec.Parse([]byte("version: 1\nsource: {urls: [https://a.test]}\nfetch: {use: local, browser: chrome}\n"), jobspec.ModePlain)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, flag := range []string{"--print-spec", "--print-spec-verbose"} {
+		t.Run(flag, func(t *testing.T) {
+			var stdout, stderr bytes.Buffer
+			cmd := &command.Run{Parser: &fakeSpecParser{spec: spec}}
+
+			code := cmd.Run(t.Context(), cliArgs("run - "+flag), strings.NewReader(""), &stdout, &stderr)
+			if code != 0 {
+				t.Fatalf("exit code %d, stderr %s", code, &stderr)
+			}
+
+			printed, err := jobspec.Parse(stdout.Bytes(), jobspec.ModePlain)
+			if err != nil {
+				t.Fatalf("the printed spec doesn't parse: %v\n%s", err, &stdout)
+			}
+			if printed.Fetch.Browser != "chrome" || printed.Fetch.Profile != "" {
+				t.Errorf("browser %q, profile %q; want chrome and none", printed.Fetch.Browser, printed.Fetch.Profile)
+			}
+		})
+	}
+}

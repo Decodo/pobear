@@ -1,20 +1,20 @@
 package wizard
 
 import (
-	"context"
 	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Decodo/pobear/pkg/provider"
+	"github.com/Decodo/pobear/services/core"
 )
 
 func TestComputeCrawlFieldsDefaultState(t *testing.T) {
 	fields := computeCrawlFields(newCrawlFormState())
 	want := []string{
 		"startingURL", "localTier", "proxyTier", "providerTier",
-		"depth", "maxPages", "scope", "sitemap", "robots",
+		"browser", "depth", "maxPages", "scope", "sitemap", "robots",
 		"extract", "rps", "concurrency", "retries", "saveAction", "runAction",
 	}
 	got := fieldNames(fields)
@@ -59,7 +59,7 @@ func TestComputeCrawlFieldsTierRowsStartUnconfigured(t *testing.T) {
 }
 
 func TestEnterOnLocalTierRowPushesTierScreenInCrawlForm(t *testing.T) {
-	f := newCrawlForm(nil, context.Background(), "", "")
+	f := newCrawlForm(nil, testSession(t))
 	for i, fld := range f.fields {
 		if fld.name == "localTier" {
 			f.cursor = i
@@ -113,7 +113,7 @@ func TestProviderTierFieldsShowsProviderAndOptionFieldsNotProfile(t *testing.T) 
 }
 
 func TestCrawlFormEscPopsScreen(t *testing.T) {
-	f := newCrawlForm(nil, context.Background(), "", "")
+	f := newCrawlForm(nil, testSession(t))
 	_, cmd := f.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if cmd == nil {
 		t.Fatal("expected esc to return a pop command, got nil")
@@ -121,7 +121,7 @@ func TestCrawlFormEscPopsScreen(t *testing.T) {
 }
 
 func TestCrawlFormRunRequiresStartingURL(t *testing.T) {
-	f := newCrawlForm(nil, context.Background(), "", "")
+	f := newCrawlForm(nil, testSession(t))
 	for i, fld := range f.fields {
 		if fld.name == runActionName {
 			f.cursor = i
@@ -139,7 +139,7 @@ func TestCrawlFormRunRequiresStartingURL(t *testing.T) {
 
 func TestCrawlFormRunChecksProviderCredential(t *testing.T) {
 	dir := writeManifest(t, "decodo", flatOptionsManifest)
-	f := newCrawlForm([]*provider.Manifest{flatOptionsManifestFixture()}, context.Background(), dir, t.TempDir()+"/credentials")
+	f := newCrawlForm([]*provider.Manifest{flatOptionsManifestFixture()}, session{ctx: t.Context(), paths: core.Paths{Providers: dir, Credentials: t.TempDir() + "/credentials"}, jobs: &jobTracker{}})
 	f.state.startingURL = "https://example.com"
 	f.state.providerName = "decodo"
 	f.rebuild()
@@ -160,7 +160,7 @@ func TestCrawlFormRunChecksProviderCredential(t *testing.T) {
 }
 
 func TestCrawlFormCtrlDRemovesCSSFieldPair(t *testing.T) {
-	f := newCrawlForm(nil, context.Background(), "", "")
+	f := newCrawlForm(nil, testSession(t))
 	f.state.extract = "css fields"
 	f.state.cssFields = []cssFieldPair{{name: "title", selector: "h1"}}
 	f.rebuild()

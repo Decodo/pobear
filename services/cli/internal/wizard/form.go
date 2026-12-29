@@ -1,6 +1,7 @@
 package wizard
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"strconv"
@@ -21,6 +22,8 @@ type fetchConfig struct {
 	providerName    string
 	templateName    string
 	providerOptions map[string]string
+	browser         string
+	browserNames    []string
 }
 
 func newFetchConfig() fetchConfig {
@@ -29,7 +32,7 @@ func newFetchConfig() fetchConfig {
 
 func (c fetchConfig) equal(o fetchConfig) bool {
 	return c.localConfigured == o.localConfigured && c.profile == o.profile && c.proxyURL == o.proxyURL &&
-		c.providerName == o.providerName && c.templateName == o.templateName &&
+		c.providerName == o.providerName && c.templateName == o.templateName && c.browser == o.browser &&
 		maps.Equal(c.providerOptions, o.providerOptions)
 }
 
@@ -125,7 +128,37 @@ func fetchTierRows(c fetchConfig, queryInput bool) []field {
 		tierRowField("localTier", "Local", c.tierConfigured("local"), c.profile),
 		tierRowField("proxyTier", "Proxy", c.tierConfigured("proxy"), c.proxyURL),
 		providerRow,
+		browserField(c),
 	}
+}
+
+const browserFieldName = "browser"
+
+func browserField(c fetchConfig) field {
+	current, hint := c.browser, "(runs the page's JavaScript; Profile isn't used)"
+	if current == "" {
+		current, hint = localOff, "(←/→ to load pages in an installed browser)"
+	}
+	return choiceField(browserFieldName, "Browser", hint, append([]string{localOff}, c.browserNames...), current)
+}
+
+func browserValue(f field) string {
+	if v := f.value(); v != localOff {
+		return v
+	}
+	return ""
+}
+
+func checkTiers(c fetchConfig) error {
+	switch {
+	case c.browser != "" && c.tierConfigured("provider"):
+		return errors.New("Browser can't be combined with Provider yet: set Browser to off or clear Provider") //nolint:staticcheck // starts with the form's own label
+	case c.browser != "" && len(ladderTiers(c)) > 1:
+		return errors.New("Browser works with Local or Proxy, not both yet: clear one of them") //nolint:staticcheck // starts with the form's own label
+	case c.browser == "" && len(ladderTiers(c)) == 0:
+		return errors.New("configure at least one of Local/Proxy/Provider")
+	}
+	return nil
 }
 
 func ladderTiers(c fetchConfig) []string {
@@ -181,6 +214,9 @@ func templateTakesQuery(manifests []*provider.Manifest, c fetchConfig) bool {
 func resolveFetchUseAndLadder(c fetchConfig) (use string, ladder bool) {
 	tiers := ladderTiers(c)
 	if len(tiers) == 0 {
+		if c.browser != "" {
+			return "local", false
+		}
 		return "", false
 	}
 	return tiers[0], len(tiers) > 1

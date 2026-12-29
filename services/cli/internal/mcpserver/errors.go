@@ -19,6 +19,7 @@ var flagNames = strings.NewReplacer(
 	"--include-tags ", "includeTags ",
 	"--exclude-tags ", "excludeTags ",
 	"--render ", "render ",
+	"--browser ", "browser ",
 	"--geo ", "geo ",
 	"--timeout ", "timeout ",
 	"--depth ", "depth ",

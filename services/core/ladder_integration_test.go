@@ -62,7 +62,7 @@ fetch: {use: local, ladder: true, name: fixture-provider}
 sink: {use: ndjson, path: %q}
 `, srv.URL+"/target", ndjsonPath)
 
-	svc := core.New(providersDir, credentialsPath, io.Discard)
+	svc := core.New(core.Paths{Providers: providersDir, Credentials: credentialsPath}, io.Discard)
 	result, kind, err := svc.Run(context.Background(), []byte(spec), jobspec.ModePlain)
 	if err != nil {
 		t.Fatalf("Run: %v", err)

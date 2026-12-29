@@ -1,7 +1,6 @@
 package wizard
 
 import (
-	"context"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -30,17 +29,13 @@ type model struct {
 	blinking          bool
 	providerManifests []*provider.Manifest
 
-	ctx             context.Context
-	providersDir    string
-	credentialsPath string
+	session session
 }
 
-func newModel(providerManifests []*provider.Manifest, ctx context.Context, providersDir, credentialsPath string) model {
+func newModel(providerManifests []*provider.Manifest, s session) model {
 	return model{
 		providerManifests: providerManifests,
-		ctx:               ctx,
-		providersDir:      providersDir,
-		credentialsPath:   credentialsPath,
+		session:           s,
 	}
 }
 
@@ -73,13 +68,13 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "enter":
 			switch menuItems[m.cursor] {
 			case "Scrape a page":
-				form := newScrapeForm(m.providerManifests, m.ctx, m.providersDir, m.credentialsPath)
+				form := newScrapeForm(m.providerManifests, m.session)
 				return m, pushScreen(form)
 			case "Crawl a site":
-				form := newCrawlForm(m.providerManifests, m.ctx, m.providersDir, m.credentialsPath)
+				form := newCrawlForm(m.providerManifests, m.session)
 				return m, pushScreen(form)
 			case "Manage providers":
-				return m, pushScreen(newProvidersScreen(m.providersDir, m.credentialsPath))
+				return m, pushScreen(newProvidersScreen(m.session.paths.Providers, m.session.paths.Credentials))
 			case "Quit":
 				return m, tea.Quit
 			}

@@ -160,6 +160,7 @@ func readFormScreenshot(t *testing.T, path string) (width, height, cursor int, s
 	if v, ok := tokens["cssFields"]; ok && v != "" {
 		state.cssFields = parseCSSFields(t, path, v)
 	}
+	state.browser, state.browserNames = tokens["browser"], []string{"chrome", "brave"}
 	state.includeTags = decodeTagLines(tokens["includeTags"])
 	state.excludeTags = decodeTagLines(tokens["excludeTags"])
 	return width, height, cursor, state, body
@@ -212,7 +213,7 @@ func writeFormScreenshot(t *testing.T, path string, width, height, cursor int, s
 	}
 	header := fmt.Sprintf("width=%d height=%d cursor=%d localConfigured=%s proxyURL=%s providerName=%s templateName=%s queryInput=%s extract=%s cssFields=%s",
 		width, height, cursor, localConfigured, state.proxyURL, state.providerName, state.templateName, queryInput, strings.ReplaceAll(state.extract, " ", "_"), encodeCSSFields(state.cssFields))
-	header += encodeTagTokens(state.extractConfig)
+	header += encodeTagTokens(state.extractConfig) + encodeBrowser(state.fetchConfig)
 	writeScreenshotFile(t, path, header, view)
 }
 
@@ -260,7 +261,15 @@ func readCrawlFormScreenshot(t *testing.T, path string) (width, height, cursor i
 	if v, ok := tokens["providerName"]; ok {
 		state.providerName = v
 	}
+	state.browser, state.browserNames = tokens["browser"], []string{"chrome", "brave"}
 	return width, height, cursor, state, body
+}
+
+func encodeBrowser(c fetchConfig) string {
+	if c.browser == "" {
+		return ""
+	}
+	return " browser=" + c.browser
 }
 
 func writeCrawlFormScreenshot(t *testing.T, path string, width, height, cursor int, state crawlFormState, view string) {
@@ -270,7 +279,7 @@ func writeCrawlFormScreenshot(t *testing.T, path string, width, height, cursor i
 		localConfigured = "1"
 	}
 	header := fmt.Sprintf("width=%d height=%d cursor=%d localConfigured=%s proxyURL=%s providerName=%s",
-		width, height, cursor, localConfigured, state.proxyURL, state.providerName)
+		width, height, cursor, localConfigured, state.proxyURL, state.providerName) + encodeBrowser(state.fetchConfig)
 	writeScreenshotFile(t, path, header, view)
 }
 

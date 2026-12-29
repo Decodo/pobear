@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Decodo/pobear/services/core"
 )
 
 func TestBuildCrawlJobSpecLocal(t *testing.T) {
@@ -147,7 +149,7 @@ func TestDoCrawlRunAgainstLocalServer(t *testing.T) {
 	s.depth = "0"
 	s.extract = "raw"
 
-	status, rows := doCrawlRun(context.Background(), s, t.TempDir(), filepath.Join(t.TempDir(), "credentials"), nil)
+	status, rows := doCrawlRun(context.Background(), s, core.Paths{Providers: t.TempDir(), Credentials: filepath.Join(t.TempDir(), "credentials")}, nil)
 	if !strings.HasPrefix(status, "✓") {
 		t.Fatalf("doCrawlRun status = %q, want success", status)
 	}

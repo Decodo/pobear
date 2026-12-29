@@ -1,0 +1,9 @@
+name: chrome
+args:
+  - --window-size=1920,1080
+  - --disable-blink-features=AutomationControlled
+  - "--screen-info={0,0 1920x1080 workAreaTop=25 devicePixelRatio=1 colorDepth=24}"
+cdp:
+  userAgent:
+    replace:
+      "HeadlessChrome/": "Chrome/"

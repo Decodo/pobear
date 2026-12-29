@@ -33,7 +33,7 @@ func TestNewFindsEmbeddedProviderOnTheRunPath(t *testing.T) {
 		"fetch: { use: provider, name: decodo }",
 	}, "\n"))
 
-	svc := core.New(t.TempDir(), t.TempDir()+"/credentials", io.Discard)
+	svc := core.New(core.Paths{Providers: t.TempDir(), Credentials: t.TempDir() + "/credentials"}, io.Discard)
 	result, _, err := svc.Run(context.Background(), spec, jobspec.ModePlain)
 	if err != nil {
 		t.Fatalf("Service.Run returned a top-level error, want the fetch failure surfaced per-item instead: %v", err)

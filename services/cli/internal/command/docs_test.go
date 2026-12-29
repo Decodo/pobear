@@ -63,7 +63,7 @@ func TestDocsJSONIsParseableAndCarriesTheContract(t *testing.T) {
 	for _, e := range payload.ExitCodes {
 		gotCodes = append(gotCodes, e.Code)
 	}
-	wantCodes := []int{exitcode.Success, exitcode.AuthFailure, exitcode.UsageError, exitcode.PartialFailure, exitcode.Fatal}
+	wantCodes := []int{exitcode.Success, exitcode.AuthFailure, exitcode.UsageError, exitcode.PartialFailure, exitcode.Fatal, 130}
 	if !reflect.DeepEqual(gotCodes, wantCodes) {
 		t.Errorf("exit codes = %v, want %v", gotCodes, wantCodes)
 	}

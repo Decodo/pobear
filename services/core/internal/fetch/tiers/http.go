@@ -169,19 +169,22 @@ func readBodyAsUTF8(resp *http.Response) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	contentType := resp.Header.Get("Content-Type")
+	return bodyAsUTF8(raw, resp.Header.Get("Content-Type")), nil
+}
+
+func bodyAsUTF8(raw []byte, contentType string) []byte {
 	if !isTextualContentType(contentType) {
-		return raw, nil
+		return raw
 	}
 	r, err := charset.NewReader(bytes.NewReader(raw), contentType)
 	if err != nil {
-		return raw, nil
+		return raw
 	}
 	decoded, err := io.ReadAll(r)
 	if err != nil {
-		return raw, nil
+		return raw
 	}
-	return decoded, nil
+	return decoded
 }
 
 func isTextualContentType(contentType string) bool {

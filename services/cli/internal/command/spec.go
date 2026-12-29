@@ -233,8 +233,8 @@ func validateQueryFlags(p JobParams) *cliError {
 	if p.Provider == "" {
 		return newCLIError(exitcode.UsageError, "--query needs --provider: queries go straight to a provider template")
 	}
-	if p.Proxy != "" || p.Ladder {
-		return newCLIError(exitcode.UsageError, "--query can't be combined with --proxy or --ladder: queries only go to the provider")
+	if p.Proxy != "" || p.Ladder || p.Browser != "" {
+		return newCLIError(exitcode.UsageError, "--query can't be combined with --proxy, --ladder or --browser: queries only go to the provider")
 	}
 	return nil
 }
@@ -249,6 +249,7 @@ func buildErrorToCLIError(err error) *cliError {
 var specFlags = map[string]string{
 	"fetch.timeout":              "--timeout",
 	"fetch.expect":               "--expect",
+	"fetch.browser":              "--browser",
 	"fetch.profile":              "--profile",
 	"limits.concurrency":         "--concurrency",
 	"limits.rps":                 "--rps",
@@ -331,6 +332,7 @@ type verboseFetch struct {
 	Name        string            `json:"name,omitempty"`
 	Template    string            `json:"template,omitempty"`
 	Proxy       string            `json:"proxy,omitempty"`
+	Browser     string            `json:"browser,omitempty"`
 	Profile     string            `json:"profile,omitempty"`
 	Options     map[string]any    `json:"options,omitempty"`
 	Timeout     string            `json:"timeout,omitempty"`
@@ -360,7 +362,7 @@ func printJSON(spec *jobspec.Spec, stdout io.Writer) (int, *cliError) {
 		Source:  spec.Source,
 		Fetch: verboseFetch{
 			Use: spec.Fetch.Use, Ladder: spec.Fetch.Ladder, Name: spec.Fetch.Name, Template: spec.Fetch.Template,
-			Proxy: spec.Fetch.Proxy, Profile: spec.Fetch.Profile, Options: spec.Fetch.Options,
+			Proxy: spec.Fetch.Proxy, Browser: spec.Fetch.Browser, Profile: spec.Fetch.Profile, Options: spec.Fetch.Options,
 			Timeout: spec.Fetch.Timeout, NoRedirects: spec.Fetch.NoRedirects, Headers: spec.Fetch.Headers, Expect: spec.Fetch.Expect,
 		},
 		Limits: spec.Limits,
@@ -380,28 +382,33 @@ func runJob(ctx context.Context, runner JobRunner, spec *jobspec.Spec, failOnEmp
 	if err != nil {
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
 	}
-	code, result, cerr := execAndSummarize(ctx, runner, data, stderr)
+	code, result, cerr := execAndSummarize(ctx, runner, data, stderr, flagErrorToCLIError)
 	if cerr != nil {
 		return code, cerr
 	}
-	if cerr := failIfAllEmpty(failOnEmpty, result); cerr != nil {
+	if cerr := failIfAllEmpty(failOnEmpty, code, result); cerr != nil {
 		return 0, cerr
 	}
 	return code, nil
 }
 
-func failIfAllEmpty(failOnEmpty bool, result RunResult) *cliError {
-	if failOnEmpty && result.Succeeded > 0 && result.Empty == result.Succeeded {
+func failIfAllEmpty(failOnEmpty bool, code int, result RunResult) *cliError {
+	if failOnEmpty && !exitcode.Interrupted(code) && result.Succeeded > 0 && result.Empty == result.Succeeded {
 		return newCLIError(exitcode.Fatal, "every fetched item extracted nothing (%d items)", result.Empty)
 	}
 	return nil
 }
 
-func execAndSummarize(ctx context.Context, runner JobRunner, data []byte, stderr io.Writer) (int, RunResult, *cliError) {
+func execAndSummarize(ctx context.Context, runner JobRunner, data []byte, stderr io.Writer, wordError func(error) *cliError) (int, RunResult, *cliError) {
+	ctx, release := WithInterrupt(ctx, func() {
+		fmt.Fprintln(stderr, StoppingMessage)
+	})
+	defer release()
 	result, kind, err := runner.Run(ctx, data, jobspec.ModePlain)
-	if err != nil {
+	stopCode, stopped := InterruptCode(ctx)
+	if err != nil && !stopped {
 		if _, ok := errors.AsType[*jobspec.ValidationError](err); ok {
-			return 0, RunResult{}, buildErrorToCLIError(err)
+			return 0, RunResult{}, wordError(err)
 		}
 		if kind != "" {
 			return 0, RunResult{}, newCLIError(exitcode.FromValidationFault(kind), "%v", err)
@@ -416,5 +423,8 @@ func execAndSummarize(ctx context.Context, runner JobRunner, data []byte, stderr
 		summary += fmt.Sprintf(", empty %d", result.Empty)
 	}
 	fmt.Fprintln(stderr, summary)
+	if stopped {
+		return stopCode, result, nil
+	}
 	return exitcode.FromRun(result.Succeeded, result.Failed, result.Kinds), result, nil
 }

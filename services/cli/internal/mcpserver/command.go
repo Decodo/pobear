@@ -35,8 +35,20 @@ func (c *Command) Run(ctx context.Context, args []string, stdin io.Reader, stdou
 		return exitcode.UsageError
 	}
 
-	transport := &mcp.IOTransport{Reader: io.NopCloser(stdin), Writer: nopWriteCloser{stdout}}
-	if err := NewServer(c.Jobs, c.Version).Run(ctx, transport); err != nil {
+	input, feed := io.Pipe()
+	go func() {
+		_, err := io.Copy(feed, stdin)
+		feed.CloseWithError(err)
+	}()
+	sigCtx, release := command.WithInterrupt(ctx, func() { _ = feed.Close() })
+	defer release()
+
+	transport := &mcp.IOTransport{Reader: input, Writer: nopWriteCloser{stdout}}
+	err := NewServer(c.Jobs, c.Version).Run(ctx, transport)
+	if code, stopped := command.InterruptCode(sigCtx); stopped {
+		return code
+	}
+	if err != nil {
 		fmt.Fprintf(stderr, "pobear: %v\n", err)
 		return exitcode.Fatal
 	}

@@ -62,6 +62,9 @@ func (c *Crawl) Run(ctx context.Context, spec *jobspec.Spec) (Result, error) {
 
 	var visit func(entry frontierEntry)
 	visit = func(entry frontierEntry) {
+		if ctx.Err() != nil {
+			return
+		}
 		if !deadline.IsZero() && time.Now().After(deadline) {
 			return
 		}
@@ -107,6 +110,9 @@ func (c *Crawl) Run(ctx context.Context, spec *jobspec.Spec) (Result, error) {
 
 		links, blockedReason, kind, err := c.scrape.Run(fetchCtx, spec, entry.url, entry.parentURL, entry.depth, gate)
 		if err != nil || kind != "" {
+			if ctx.Err() != nil {
+				return
+			}
 			mu.Lock()
 			result.Failed++
 			errMsg := ""

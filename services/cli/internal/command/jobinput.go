@@ -9,6 +9,8 @@ type JobParams struct {
 	Proxy               string
 	Provider            string
 	Template            string
+	Browser             string
+	BrowserSet          bool
 	Profile             string
 	ProfileSet          bool
 	Render              bool
@@ -44,7 +46,12 @@ func buildJobInput(p JobParams, providers *providerator.Providerator, credential
 		return jobgen.Input{}, nil, cerr
 	}
 
-	opts := mergeOptions(p.Render, p.Geo, p.Opts)
+	browser, cerr := resolveBrowser(p)
+	if cerr != nil {
+		return jobgen.Input{}, nil, cerr
+	}
+
+	opts := mergeOptions(p.Render && p.Provider != "", p.Geo, p.Opts)
 	var fetchOptions map[string]any
 	var warnings []string
 	if p.Provider != "" {
@@ -56,7 +63,7 @@ func buildJobInput(p JobParams, providers *providerator.Providerator, credential
 		fetchOptions = stringMapToAny(opts)
 	}
 
-	profile, cerr := resolveProfile(p, fetchUse)
+	profile, cerr := resolveProfile(p, fetchUse, browser)
 	if cerr != nil {
 		return jobgen.Input{}, nil, cerr
 	}
@@ -71,7 +78,7 @@ func buildJobInput(p JobParams, providers *providerator.Providerator, credential
 
 	return jobgen.Input{
 		FetchUse: fetchUse, Ladder: p.Ladder, Proxy: p.Proxy, Provider: p.Provider, Template: p.Template,
-		Profile: profile, Options: fetchOptions, Timeout: p.Timeout, Headers: headers, Expect: p.Expect, Stages: stages,
+		Browser: browser, Profile: profile, Options: fetchOptions, Timeout: p.Timeout, Headers: headers, Expect: p.Expect, Stages: stages,
 		Concurrency: &p.Concurrency, RPS: &p.RPS, Retries: &p.Retries, MaxProviderRequests: &p.MaxProviderRequests,
 		SinkBody: p.KeepBody,
 	}, warnings, nil

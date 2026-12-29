@@ -15,12 +15,16 @@ import (
 
 const defaultScrapeMaxChars = 40000
 
+const renderHint = "If the content is missing or the block reason is empty-page, the page may need JavaScript: retry with render=true, " +
+	"and set expect to a selector of the content you want if it still comes back without it."
+
 var scrapeTool = &mcp.Tool{
 	Name: "scrape",
 	Description: "Fetch one web page and return its content as markdown (main content only by default). " +
 		"The result reports the HTTP status and the fetch tier that served the page (local, proxy or provider). " +
 		"A blocked or failed page comes back with ok=false, the tier that was tried, the block reason and the error. " +
-		"Set ladder to escalate local, then proxy, then provider when a page is blocked.",
+		"Set ladder to escalate local, then proxy, then provider when a page is blocked. " +
+		renderHint,
 }
 
 type ScrapeInput struct {
@@ -49,7 +53,7 @@ func scrapeHandler(jobs *command.Jobs) mcp.ToolHandlerFor[ScrapeInput, ScrapeOut
 		}
 		records, result, err := jobs.Collect(ctx, spec)
 		if err != nil {
-			return nil, ScrapeOutput{}, err
+			return nil, ScrapeOutput{}, toolError(err)
 		}
 		maxChars := cmp.Or(in.MaxChars, defaultScrapeMaxChars)
 		return nil, ScrapeOutput{Page: scrapedPage(in.URL, params.Extract, maxChars, records, result), Warnings: toolWarnings(warnings)}, nil

@@ -82,7 +82,7 @@ func (c *Run) run(ctx context.Context, target string, printSpec, printSpecVerbos
 	}
 
 	printWarnings(stderr, c.unsetOptionWarnings(spec))
-	code, _, cerr := execAndSummarize(ctx, c.Runner, data, stderr)
+	code, _, cerr := execAndSummarize(ctx, c.Runner, data, stderr, buildErrorToCLIError)
 	return code, cerr
 }
 

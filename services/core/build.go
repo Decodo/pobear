@@ -20,9 +20,15 @@ import (
 	"github.com/Decodo/pobear/services/core/internal/stage/extractors"
 )
 
-func New(providersDir, credentialsPath string, stdout io.Writer) *Service {
+type Paths struct {
+	Providers   string
+	Browsers    string
+	Credentials string
+}
+
+func New(paths Paths, stdout io.Writer) *Service {
 	parser := job.NewParser(jobspecParser{})
-	executor := &liveExecutor{providersDir: providersDir, credentialsPath: credentialsPath, stdout: stdout}
+	executor := &liveExecutor{paths: paths, stdout: stdout}
 	return NewService(parser, executor)
 }
 
@@ -33,13 +39,12 @@ func (jobspecParser) Parse(data []byte, mode jobspec.Mode) (*jobspec.Spec, error
 }
 
 type liveExecutor struct {
-	providersDir    string
-	credentialsPath string
-	stdout          io.Writer
+	paths  Paths
+	stdout io.Writer
 }
 
 func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (job.Result, error) {
-	manifests, err := provider.LoadMerged(providers.FS, e.providersDir)
+	manifests, err := provider.LoadMerged(providers.FS, e.paths.Providers)
 	if err != nil {
 		return job.Result{}, err
 	}
@@ -47,7 +52,16 @@ func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (job.Result,
 		return job.Result{}, verr
 	}
 
-	fetcher, err := e.createFetcher(manifests, spec)
+	var browser *tiers.Browser
+	if spec.Fetch.Browser != "" {
+		browser, err = e.startBrowser(ctx, spec.Fetch)
+		if err != nil {
+			return job.Result{}, err
+		}
+		defer browser.Close()
+	}
+
+	fetcher, err := e.createFetcher(manifests, spec, browser)
 	if err != nil {
 		return job.Result{}, err
 	}
@@ -129,7 +143,7 @@ func buildFetchClients(fetch jobspec.Fetch) (localClient, proxyClient *http.Clie
 	return localClient, proxyClient, nil
 }
 
-func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobspec.Spec) (*fetch.Fetcher, error) {
+func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobspec.Spec, browser *tiers.Browser) (*fetch.Fetcher, error) {
 	localClient, proxyClient, err := buildFetchClients(spec.Fetch)
 	if err != nil {
 		return nil, err
@@ -143,10 +157,13 @@ func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobsp
 			Client:          http.DefaultClient,
 			Manifests:       manifestLookup(manifests),
 			Credentials:     credentialsLoader{},
-			CredentialsPath: e.credentialsPath,
+			CredentialsPath: e.paths.Credentials,
 			Budget:          tiers.NewRequestBudget(spec.Limits.MaxProviderRequests),
 			Throttle:        throttle,
 		},
+	}
+	if browser != nil {
+		tierMap[spec.Fetch.Use] = browser
 	}
 	fetcher := fetch.NewFetcher(tierMap, spec.Limits.Concurrency, spec.Limits.Retries, fetch.Backoff, throttle)
 	return fetcher, nil

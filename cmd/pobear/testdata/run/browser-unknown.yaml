@@ -1,0 +1,10 @@
+args: run job.yaml
+files:
+    job.yaml: |
+        version: 1
+        source: {urls: ["{{base}}/x"]}
+        fetch: {use: local, browser: crome}
+stdout: ""
+stderr: |
+    pobear: spec: `fetch.browser` must be one of `chrome`, got "crome"
+exit: 3

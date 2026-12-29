@@ -42,6 +42,9 @@ func (e *Executor) Run(ctx context.Context, spec *jobspec.Spec) (result Result, 
 		if closeErr := e.sink.Close(); closeErr != nil && err == nil {
 			err = closeErr
 		}
+		if err == nil && ctx.Err() != nil {
+			err = context.Cause(ctx)
+		}
 	}()
 
 	if spec.Source.Crawl != nil {
@@ -59,7 +62,13 @@ func (e *Executor) Run(ctx context.Context, spec *jobspec.Spec) (result Result, 
 
 	for _, target := range targets {
 		p.Submit(func() {
+			if ctx.Err() != nil {
+				return
+			}
 			_, _, kind, scrapeErr := e.scrape.Run(ctx, spec, target, "", 0, nil)
+			if (scrapeErr != nil || kind != "") && ctx.Err() != nil {
+				return
+			}
 
 			item := jobresult.Item{URL: target}
 			subject := target

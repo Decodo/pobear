@@ -1,0 +1,5 @@
+args: crawl {{base}}/x --render --no-redirects
+stdout: ""
+stderr: |
+    pobear: --render without --provider opens a browser, which can't be combined with --no-redirects: a browser always follows redirects
+exit: 3

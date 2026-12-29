@@ -14,6 +14,12 @@ const (
 	Fatal          = 5
 )
 
+const signalBase = 128
+
+func FromSignal(number int) int { return signalBase + number }
+
+func Interrupted(code int) bool { return code > signalBase }
+
 func FromValidationFault(k fault.Kind) int {
 	_ = k
 	return UsageError

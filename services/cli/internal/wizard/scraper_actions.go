@@ -32,14 +32,14 @@ func buildJobSpec(state formState, providersDir string) (*jobspec.Spec, error) {
 		}
 	}
 
-	fetchUse, ladder := resolveFetchUseAndLadder(state.fetchConfig)
-	if fetchUse == "" {
-		return nil, fmt.Errorf("configure at least one of Local/Proxy/Provider")
+	if err := checkTiers(state.fetchConfig); err != nil {
+		return nil, err
 	}
+	fetchUse, ladder := resolveFetchUseAndLadder(state.fetchConfig)
 
 	profile, proxy, providerName, templateName := "", "", "", ""
 	var options map[string]any
-	if state.localConfigured || state.proxyURL != "" {
+	if state.browser == "" && (state.localConfigured || state.proxyURL != "") {
 		profile = state.profile
 	}
 	if state.proxyURL != "" {
@@ -62,6 +62,7 @@ func buildJobSpec(state formState, providersDir string) (*jobspec.Spec, error) {
 		Provider:    providerName,
 		Template:    templateName,
 		Options:     options,
+		Browser:     state.browser,
 		Profile:     profile,
 		Timeout:     "30s",
 		Stages:      buildStages(state.extractConfig),
@@ -110,8 +111,8 @@ func doSave(state formState, providersDir string) string {
 	return "✓ saved to " + savedJobFilename
 }
 
-func doRun(ctx context.Context, state formState, providersDir, credentialsPath string, progress *runProgress) (string, []resultRow) {
-	spec, err := buildJobSpec(state, providersDir)
+func doRun(ctx context.Context, state formState, paths core.Paths, progress *runProgress) (string, []resultRow) {
+	spec, err := buildJobSpec(state, paths.Providers)
 	if err != nil {
 		return formError(err), nil
 	}
@@ -126,7 +127,7 @@ func doRun(ctx context.Context, state formState, providersDir, credentialsPath s
 		out = &countingWriter{out: &captured, counter: &progress.completed}
 	}
 
-	runner := command.NewJobRunner(core.New(providersDir, credentialsPath, out))
+	runner := command.NewJobRunner(core.New(paths, out))
 	result, _, err := runner.Run(ctx, data, jobspec.ModePlain)
 	if err != nil {
 		return "✗ " + err.Error(), nil
@@ -141,9 +142,13 @@ func doRun(ctx context.Context, state formState, providersDir, credentialsPath s
 	return "✓ " + msg, rows
 }
 
-func startRun(ctx context.Context, state formState, providersDir, credentialsPath string, progress *runProgress) tea.Cmd {
+func startRun(s session, state formState, progress *runProgress) tea.Cmd {
 	return func() tea.Msg {
-		status, rows := doRun(ctx, state, providersDir, credentialsPath, progress)
+		if !s.jobs.begin() {
+			return nil
+		}
+		defer s.jobs.done()
+		status, rows := doRun(s.ctx, state, s.paths, progress)
 		return runFinishedMsg{status: status, rows: rows}
 	}
 }

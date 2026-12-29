@@ -1,7 +1,6 @@
 package wizard
 
 import (
-	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -47,7 +46,7 @@ func findField(fields []field, name string) (field, bool) {
 
 func TestComputeFieldsDefaultState(t *testing.T) {
 	fields := computeFields(newFormState())
-	want := []string{"url", "localTier", "proxyTier", "providerTier", "extract", "concurrency", "retries", "saveAction", "runAction"}
+	want := []string{"url", "localTier", "proxyTier", "providerTier", "browser", "extract", "concurrency", "retries", "saveAction", "runAction"}
 	got := fieldNames(fields)
 	if len(got) != len(want) {
 		t.Fatalf("got fields %v, want %v", got, want)
@@ -90,7 +89,7 @@ func TestComputeFieldsTierRowsStartUnconfigured(t *testing.T) {
 }
 
 func TestEnterOnLocalTierRowPushesTierScreen(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	for i, fld := range f.fields {
 		if fld.name == "localTier" {
 			f.cursor = i
@@ -465,7 +464,7 @@ func TestTierScreenChangingProviderResetsTemplateAndOptions(t *testing.T) {
 }
 
 func TestScrapeFormCtrlDRemovesCSSFieldPair(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	f.state.extract = "css fields"
 	f.state.cssFields = []cssFieldPair{
 		{name: "title", selector: "h1"},
@@ -493,7 +492,7 @@ func TestScrapeFormCtrlDRemovesCSSFieldPair(t *testing.T) {
 }
 
 func TestScrapeFormCtrlDOnNonCSSFieldIsANoOp(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	before := len(f.fields)
 
 	updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyCtrlD})
@@ -505,7 +504,7 @@ func TestScrapeFormCtrlDOnNonCSSFieldIsANoOp(t *testing.T) {
 }
 
 func TestScrapeFormCursorMovesAndWraps(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	n := len(f.fields)
 
 	updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyUp})
@@ -522,7 +521,7 @@ func TestScrapeFormCursorMovesAndWraps(t *testing.T) {
 }
 
 func TestScrapeFormEscPopsScreen(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	_, cmd := f.Update(tea.KeyMsg{Type: tea.KeyEsc})
 	if cmd == nil {
 		t.Fatal("expected esc to return a popScreen command, got nil")
@@ -533,7 +532,7 @@ func TestScrapeFormEscPopsScreen(t *testing.T) {
 }
 
 func TestEnterOnProxyTierRowPushesTierScreen(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyDown})
 	f = updated.(*scrapeForm)
 	updated, _ = f.Update(tea.KeyMsg{Type: tea.KeyDown})
@@ -560,7 +559,7 @@ func TestEnterOnProxyTierRowPushesTierScreen(t *testing.T) {
 }
 
 func TestScrapeFormAddFieldAppendsCSSPair(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	f.state.extract = "css fields"
 	f.rebuild()
 
@@ -585,7 +584,7 @@ func TestScrapeFormAddFieldAppendsCSSPair(t *testing.T) {
 }
 
 func TestScrapeFormTypingIntoURLUpdatesTheLiveField(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	for _, r := range "https://example.com" {
 		updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		f = updated.(*scrapeForm)
@@ -600,7 +599,7 @@ func TestScrapeFormTypingIntoURLUpdatesTheLiveField(t *testing.T) {
 }
 
 func TestScrapeFormLeftRightMovesCursorWithinURLWithoutResettingIt(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	for _, r := range "helloworld" {
 		updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		f = updated.(*scrapeForm)
@@ -618,7 +617,7 @@ func TestScrapeFormLeftRightMovesCursorWithinURLWithoutResettingIt(t *testing.T)
 }
 
 func TestScrapeFormEnterOnURLAddsANewLineInsteadOfLeavingTheField(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	for _, r := range "https://a.test" {
 		updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		f = updated.(*scrapeForm)
@@ -640,7 +639,7 @@ func TestScrapeFormEnterOnURLAddsANewLineInsteadOfLeavingTheField(t *testing.T) 
 }
 
 func TestScrapeFormUpDownWithinURLMovesLinesNotFields(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	for _, r := range "https://a.test" {
 		updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		f = updated.(*scrapeForm)
@@ -681,7 +680,7 @@ func TestURLListSplitsAndTrimsLinesDroppingBlanks(t *testing.T) {
 }
 
 func TestScrapeFormNavigatingAwayAndBackPreservesTypedText(t *testing.T) {
-	f := newScrapeForm(nil, context.Background(), "", "")
+	f := newScrapeForm(nil, testSession(t))
 	for _, r := range "https://example.com" {
 		updated, _ := f.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		f = updated.(*scrapeForm)
@@ -863,7 +862,7 @@ func TestTemplateTakesQuery(t *testing.T) {
 }
 
 func TestScrapeFormRebuildFollowsTheTemplatesInput(t *testing.T) {
-	f := newScrapeForm(loadTestManifests(t, "acme", queryTemplatesManifest), t.Context(), "", "")
+	f := newScrapeForm(loadTestManifests(t, "acme", queryTemplatesManifest), testSession(t))
 	f.state.providerName = "acme"
 	f.state.templateName = "search"
 	f.rebuild()
@@ -914,7 +913,7 @@ func TestURLInputManifests(t *testing.T) {
 }
 
 func TestCrawlFormProviderScreenListsOnlyURLTemplates(t *testing.T) {
-	f := newCrawlForm(loadTestManifests(t, "acme", queryTemplatesManifest), t.Context(), "", "")
+	f := newCrawlForm(loadTestManifests(t, "acme", queryTemplatesManifest), testSession(t))
 	f.state.providerName = "acme"
 
 	fields := tierScreenFields("provider", f.state.fetchConfig, f.providerManifests)

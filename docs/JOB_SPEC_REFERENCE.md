@@ -155,7 +155,8 @@ back into text that may no longer be the ID you wrote: quote it.
 | `name` | string | `provider` only | — | must name an installed, loaded provider manifest |
 | `template` | string | `provider` only | the manifest's `default: true` template, if any | selects one of `name`'s declared templates; required if the manifest declares 2+ templates with none marked `default` |
 | `proxy` | string (URL) | `proxy` only | — | any `http`/`https`/`socks5`/`socks5h` proxy URL |
-| `profile` | enum: `chrome` \| `firefox` \| `safari` | `local`, `proxy` | `chrome` | browser preset: TLS fingerprint plus that browser's default request headers (below) |
+| `browser` | string | `local`, `proxy` | — | loads each page in this installed browser, e.g. `chrome`, instead of sending a plain HTTP request (below) |
+| `profile` | enum: `chrome` \| `firefox` \| `safari` | `local`, `proxy` | `chrome`; none with `browser` | browser preset for plain HTTP requests: TLS fingerprint plus that browser's default request headers (below) |
 | `options` | `map[string]any` | `provider` only | `{}` | validated against the selected template's declared options (or the manifest's top-level ones, if it has no templates). A declared `default` fills an option the spec leaves out, when the request is sent; a key set to `""` sends nothing (`PROVIDER_REFERENCE.md` §6) |
 | `timeout` | duration string | all | `30s` | per-request timeout |
 | `noRedirects` | `bool` | all | `false` | `true` = a `3xx` is the final result (a success, unless it carries a challenge header, see below); its `Location` is never followed, and in crawl mode never added to the frontier |
@@ -264,6 +265,53 @@ the most specific wins, in this order:
 
 `timeout` covers both the `fetch.timeout` deadline and a connection that times
 out at the socket level.
+
+**`browser` — loading pages in a real browser:** the page is loaded in the named
+browser, its JavaScript runs, and the rendered HTML goes on to the stages. `use`
+still decides where the traffic comes from (this machine or `proxy`), and the
+envelope's `tier` stays `local` or `proxy`.
+
+- **Which browsers:** `chrome` ships with pobear and uses the Chrome or Chromium
+  installed on this machine. More can be added as manifests in
+  `$POBEAR_BROWSERS_DIR`, default `~/.pobear/browsers/` (`BROWSER_REFERENCE.md`).
+- **Start-up:** the browser starts before the first page is fetched. If it isn't
+  installed or doesn't start, the job fails without sending any request.
+- Not combined with: `use: provider`, `ladder: true`, an explicit `profile` (the
+  browser uses its own TLS and headers), or `noRedirects: true` (a browser always
+  follows redirects).
+- **When a page is ready:** once it has loaded and its network has been quiet for
+  half a second. A script, API call or frame that hasn't been answered is waited for,
+  up to 10 seconds; images and media aren't. A page that keeps sending short requests
+  is read after 2.5 seconds. With little of `timeout` left, these waits are shorter.
+  (Chromium-based browsers; an adapter decides this itself.)
+- **Files:** a URL that returns a file instead of a web page (JSON, text, CSV, PDF, or
+  anything sent as a download) gives the same result as without a browser: the file, not
+  the browser's view of it. Binary files such as PDFs lose bytes in the output either
+  way, because it is written as text. Nothing is saved to the downloads folder.
+  (Chromium-based browsers; an adapter can only return HTML.)
+- **Waiting:** a page that doesn't pass yet is checked again every second. A
+  missing `expect` element is waited for until `timeout`; a near-empty page or a
+  recognized challenge page for up to 15 seconds. An error status with no
+  challenge isn't waited on. When the wait runs out, the reason is the last one
+  seen (`expect`, `empty-page`, …). Each retry waits again, so a selector that
+  never matches takes `timeout` × `limits.retries` per page.
+- **`timeout`** covers one page, from opening it to reading its HTML. Starting the
+  browser, and waiting for a free page when the browser limits how many it opens
+  at once, don't count.
+- **`headers`** go to the page's own host and its subdomains only, never to other
+  domains the page loads from or redirects to. The page itself gets all of them. On
+  its other requests, a header the page or the browser already set stays, except
+  `User-Agent`, so scripts can still ask an API for JSON. `User-Agent` changes the header
+  but not what the page's JavaScript sees, and sites can detect the mismatch. A
+  `Cookie` header is added to the browser's cookies, next to the ones the site
+  sets. Each cookie needs a name, and `__Host-` and `__Secure-` cookies need an
+  `https://` page, or the page fails.
+- **Cookies** are shared by all pages of one job, so a challenge passed on one
+  page can carry over to the next. They're gone when the job ends.
+- **Redirects in a crawl** are checked against the crawl's rules (§3.2) before they
+  are followed, including redirects made by JavaScript. The one exception is a page
+  whose own script reloads the same path with another query, as anti-bot checks do: it
+  is requested, and then left out of the output if the rules refuse its final URL.
 
 **`profile` — TLS fingerprint and default headers for one browser version:**
 each profile pins one browser version and uses it for both the TLS ClientHello
@@ -544,6 +592,9 @@ a crawl:
   globs.
 - `fetch`: a field set for a tier that doesn't support it (§4); `profile`/`use`
   outside their enums; `timeout` not a valid duration or not > 0.
+- `fetch.browser`: not a string, or empty; set with `use: provider`, `ladder:
+  true`, `profile` or `noRedirects: true`; no installed browser manifest has that
+  name (checked once the manifests are loaded, before any request is sent).
 - `fetch.headers`: not a mapping; a value that isn't a string (an unquoted
   number or boolean, or null); two names that differ only in letter case.
 - `fetch.expect`: not a string (including an unquoted `#…`, which YAML reads as a

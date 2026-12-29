@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, ladder: true, name: acme, browser: chrome}
+wantErr: true
+wantField: fetch.browser
+wantMessage: "`fetch.browser` can't be combined with `fetch.ladder: true` yet"

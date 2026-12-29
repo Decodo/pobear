@@ -17,7 +17,7 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	if !ok {
 		return Fetch{}, utils.Errorf("fetch", "`fetch` is required")
 	}
-	m, err := utils.AsMapping(raw, "fetch", "use", "name", "template", "proxy", "profile", "options", "timeout", "noRedirects", "headers", "ladder", "expect")
+	m, err := utils.AsMapping(raw, "fetch", "use", "name", "template", "proxy", "browser", "profile", "options", "timeout", "noRedirects", "headers", "ladder", "expect")
 	if err != nil {
 		return Fetch{}, err
 	}
@@ -48,6 +48,9 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 		return Fetch{}, err
 	}
 
+	if err := parseFetchBrowser(m, use, ladder, &fetch); err != nil {
+		return Fetch{}, err
+	}
 	if err := parseFetchProfile(m, use, &fetch); err != nil {
 		return Fetch{}, err
 	}
@@ -73,6 +76,9 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	if err != nil {
 		return Fetch{}, err
 	}
+	if fetch.Browser != "" && fetch.NoRedirects {
+		return Fetch{}, utils.Errorf("fetch.noRedirects", "`fetch.noRedirects: true` can't be combined with `fetch.browser`; a browser always follows redirects")
+	}
 
 	if err := parseFetchHeaders(m, &fetch); err != nil {
 		return Fetch{}, err
@@ -82,6 +88,31 @@ func parseFetch(root map[string]any) (Fetch, *ValidationError) {
 	}
 
 	return fetch, nil
+}
+
+func parseFetchBrowser(m map[string]any, use string, ladder bool, fetch *Fetch) *ValidationError {
+	v, ok := m["browser"]
+	if !ok {
+		return nil
+	}
+	name, ok := v.(string)
+	if !ok {
+		return utils.Errorf("fetch.browser", "`fetch.browser` must be a string; quote the value")
+	}
+	if name == "" {
+		return utils.Errorf("fetch.browser", "`fetch.browser` must not be empty")
+	}
+	if err := requireTier(true, "fetch.browser", use, "local", "proxy"); err != nil {
+		return err
+	}
+	if ladder {
+		return utils.Errorf("fetch.browser", "`fetch.browser` can't be combined with `fetch.ladder: true` yet")
+	}
+	if _, set := m["profile"]; set {
+		return utils.Errorf("fetch.profile", "`fetch.profile` can't be combined with `fetch.browser`; the browser uses its own TLS and headers")
+	}
+	fetch.Browser = name
+	return nil
 }
 
 func parseFetchProfile(m map[string]any, use string, fetch *Fetch) *ValidationError {
@@ -96,7 +127,7 @@ func parseFetchProfile(m map[string]any, use string, fetch *Fetch) *ValidationEr
 			return err
 		}
 		fetch.Profile = profile
-	case use == "local" || use == "proxy":
+	case fetch.Browser == "" && (use == "local" || use == "proxy"):
 		fetch.Profile = "chrome"
 	}
 	return nil

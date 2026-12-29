@@ -58,7 +58,7 @@ func runJobRaw(ctx context.Context, runner JobRunner, spec *jobspec.Spec, failOn
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
 	}
 
-	code, result, cerr := execAndSummarize(ctx, runner, data, stderr)
+	code, result, cerr := execAndSummarize(ctx, runner, data, stderr, flagErrorToCLIError)
 	if cerr != nil {
 		return 0, cerr
 	}
@@ -77,7 +77,7 @@ func runJobRaw(ctx context.Context, runner JobRunner, spec *jobspec.Spec, failOn
 	} else {
 		fmt.Fprint(stdout, value)
 	}
-	if cerr := failIfAllEmpty(failOnEmpty, result); cerr != nil {
+	if cerr := failIfAllEmpty(failOnEmpty, code, result); cerr != nil {
 		return 0, cerr
 	}
 	return code, nil
@@ -148,9 +148,13 @@ func runJobToDir(ctx context.Context, runner JobRunner, spec *jobspec.Spec, bare
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
 	}
 
-	code, result, cerr := execAndSummarize(ctx, runner, data, stderr)
+	code, result, cerr := execAndSummarize(ctx, runner, data, stderr, flagErrorToCLIError)
 	if cerr != nil {
 		return 0, cerr
+	}
+
+	if exitcode.Interrupted(code) && result.Succeeded == 0 {
+		return code, nil
 	}
 
 	entries, err := writeDirOutputs(tmpPath, outDir, bare, fieldName, result.Errors, result.SkippedURLs)
@@ -160,7 +164,7 @@ func runJobToDir(ctx context.Context, runner JobRunner, spec *jobspec.Spec, bare
 	if err := writeDirIndex(outDir, entries); err != nil {
 		return 0, newCLIError(exitcode.Fatal, "%v", err)
 	}
-	if cerr := failIfAllEmpty(failOnEmpty, result); cerr != nil {
+	if cerr := failIfAllEmpty(failOnEmpty, code, result); cerr != nil {
 		return 0, cerr
 	}
 	return code, nil

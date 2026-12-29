@@ -342,3 +342,37 @@ func TestExecutorFailedItemCarriesFetchDetails(t *testing.T) {
 		t.Errorf("Attempts = %+v, want %+v", item.Attempts, attempts)
 	}
 }
+
+type cancelingScrapeWorker struct {
+	cancel context.CancelCauseFunc
+	cause  error
+	calls  int
+}
+
+func (w *cancelingScrapeWorker) Run(ctx context.Context, _ *jobspec.Spec, _, _ string, _ int, _ workers.EmitGate) ([]string, string, fault.Kind, error) {
+	w.calls++
+	if w.calls == 1 {
+		return nil, "", "", nil
+	}
+	w.cancel(w.cause)
+	return nil, "", fault.Network, ctx.Err()
+}
+
+func TestExecutorStopsWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancelCause(t.Context())
+	worker := &cancelingScrapeWorker{cancel: cancel, cause: errors.New("stopped")}
+	sink := &fakeSinkCloser{}
+	spec := &jobspec.Spec{Source: jobspec.Source{URLs: []string{"a", "b", "c", "d"}}, Limits: jobspec.Limits{Concurrency: 1}}
+
+	result, err := job.NewExecutor(worker, nil, sink).Run(ctx, spec)
+
+	if !errors.Is(err, worker.cause) {
+		t.Errorf("err = %v, want the cause of the cancel", err)
+	}
+	if worker.calls != 2 || result.Succeeded != 1 || result.Failed != 0 || len(result.Errors) != 0 {
+		t.Errorf("%d calls, result %+v; want 2 calls and only the finished page counted", worker.calls, result)
+	}
+	if sink.calls != 1 {
+		t.Errorf("sink closed %d times, want once", sink.calls)
+	}
+}

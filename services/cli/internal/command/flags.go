@@ -61,10 +61,13 @@ func runCobraCommand(cmd *cobra.Command, args []string, stdin io.Reader, stdout,
 	return *code
 }
 
+const renderBrowser = "chrome"
+
 type commonFlags struct {
 	proxy               string
 	provider            string
 	template            string
+	browser             string
 	profile             string
 	render              bool
 	geo                 string
@@ -96,8 +99,9 @@ func registerCommonFlags(cmd *cobra.Command, f *commonFlags, defaults JobParams)
 	flags.StringVar(&f.proxy, "proxy", "", "fetch through this proxy URL (tier 2)")
 	flags.StringVar(&f.provider, "provider", "", "fetch through this provider's manifest (tier 3)")
 	flags.StringVar(&f.template, "template", "", "the provider template to use (default: the provider's own default template, if any)")
+	flags.StringVar(&f.browser, "browser", "", "load pages in this installed browser, which runs their JavaScript, e.g. chrome (local or --proxy only)")
 	flags.StringVar(&f.profile, "profile", defaults.Profile, "local/proxy browser profile (TLS fingerprint + default headers): chrome, firefox, or safari")
-	flags.BoolVar(&f.render, "render", false, "sugar for --opt render=true")
+	flags.BoolVar(&f.render, "render", false, "run the page's JavaScript: shorthand for --browser chrome, or for --opt render=true with --provider")
 	flags.StringVar(&f.geo, "geo", "", "sugar for --opt geo=<code>")
 	flags.StringArrayVar(&f.opts, "opt", nil, "set a provider option as name=value (repeatable)")
 	flags.StringVarP(&f.timeout, "timeout", "t", defaults.Timeout, "per-request timeout")
@@ -126,6 +130,7 @@ func (f *commonFlags) jobParams() JobParams {
 	wasSet := func(name string) bool { return f.wasSet != nil && f.wasSet(name) }
 	return JobParams{
 		Proxy: f.proxy, Provider: f.provider, Template: f.template,
+		Browser: f.browser, BrowserSet: wasSet("browser"),
 		Profile: f.profile, ProfileSet: wasSet("profile"),
 		Render: f.render, Geo: f.geo, Opts: f.opts,
 		Timeout: f.timeout, Extract: f.extract, CSS: f.css, Headers: f.headers,
@@ -162,8 +167,6 @@ func requireProvider(p JobParams) *cliError {
 	switch {
 	case p.Template != "":
 		flag = "--template"
-	case p.Render:
-		flag = "--render"
 	case p.Geo != "":
 		flag = "--geo"
 	case len(p.Opts) > 0:
@@ -181,7 +184,39 @@ func validateExpect(p JobParams) *cliError {
 	return nil
 }
 
-func resolveProfile(p JobParams, fetchUse string) (string, *cliError) {
+func resolveBrowser(p JobParams) (string, *cliError) {
+	if p.Browser == "" && p.BrowserSet {
+		return "", newCLIError(exitcode.UsageError, "--browser needs a browser name, e.g. chrome")
+	}
+	name := p.Browser
+	if name == "" {
+		if !p.Render || p.Provider != "" {
+			return "", nil
+		}
+		name = renderBrowser
+	}
+	switch {
+	case p.Provider != "":
+		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --provider yet", browserSubject(p))
+	case p.Ladder:
+		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --ladder yet", browserSubject(p))
+	case p.ProfileSet:
+		return "", newCLIError(exitcode.UsageError, "%s can't be combined with --profile: the browser uses its own TLS and headers", browserSubject(p))
+	}
+	return name, nil
+}
+
+func browserSubject(p JobParams) string {
+	if p.Browser == "" {
+		return "--render without --provider opens a browser, which"
+	}
+	return "--browser"
+}
+
+func resolveProfile(p JobParams, fetchUse, browser string) (string, *cliError) {
+	if browser != "" {
+		return "", nil
+	}
 	if fetchUse != "provider" {
 		return p.Profile, nil
 	}

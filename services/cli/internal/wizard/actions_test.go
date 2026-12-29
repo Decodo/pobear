@@ -16,6 +16,7 @@ import (
 	"github.com/Decodo/pobear/pkg/jobresult"
 	"github.com/Decodo/pobear/pkg/provider"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
+	"github.com/Decodo/pobear/services/core"
 )
 
 func TestBuildJobSpecLocal(t *testing.T) {
@@ -637,7 +638,7 @@ func TestDoRunAgainstLocalServer(t *testing.T) {
 	s.localConfigured = true
 	s.extract = "raw"
 
-	status, rows := doRun(context.Background(), s, t.TempDir(), filepath.Join(t.TempDir(), "credentials"), nil)
+	status, rows := doRun(context.Background(), s, core.Paths{Providers: t.TempDir(), Credentials: filepath.Join(t.TempDir(), "credentials")}, nil)
 	if !strings.HasPrefix(status, "✓") {
 		t.Fatalf("doRun status = %q, want success", status)
 	}
@@ -658,7 +659,7 @@ func TestDoRunReportsFetchFailures(t *testing.T) {
 	s.localConfigured = true
 	s.extract = "raw"
 
-	status, rows := doRun(context.Background(), s, t.TempDir(), filepath.Join(t.TempDir(), "credentials"), nil)
+	status, rows := doRun(context.Background(), s, core.Paths{Providers: t.TempDir(), Credentials: filepath.Join(t.TempDir(), "credentials")}, nil)
 	if !strings.HasPrefix(status, "✗") {
 		t.Fatalf("doRun status = %q, want a failure", status)
 	}
@@ -671,7 +672,7 @@ func TestDoRunReportsBuildErrors(t *testing.T) {
 	s := newFormState()
 	s.url = ""
 
-	status, rows := doRun(context.Background(), s, t.TempDir(), "", nil)
+	status, rows := doRun(context.Background(), s, core.Paths{Providers: t.TempDir()}, nil)
 	if !strings.HasPrefix(status, "✗") {
 		t.Fatalf("doRun status = %q, want a build-error failure", status)
 	}

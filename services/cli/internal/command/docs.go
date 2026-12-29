@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"sort"
+	"syscall"
 
 	"github.com/Decodo/pobear/pkg/exitcode"
 )
@@ -106,6 +107,7 @@ func (d *Docs) payload() docPayload {
 			{Code: exitcode.UsageError, Meaning: "usage error, invalid job spec, or provider request cap reached"},
 			{Code: exitcode.PartialFailure, Meaning: "some items failed; the ones that succeeded are on stdout"},
 			{Code: exitcode.Fatal, Meaning: "every item failed, or the failure is unclassified"},
+			{Code: exitcode.FromSignal(int(syscall.SIGINT)), Meaning: "stopped by Ctrl-C (129 for SIGHUP, 143 for SIGTERM); items finished before that are kept"},
 		},
 		Output: docOutput{
 			Stdout: "one NDJSON object per fetched item",

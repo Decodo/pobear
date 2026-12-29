@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --browser crome
+stdout: ""
+stderr: |
+    pobear: --browser must be one of chrome, got "crome"
+exit: 3

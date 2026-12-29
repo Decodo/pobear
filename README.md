@@ -13,7 +13,7 @@ It runs in your terminal as a single Go binary, with built-in extraction and reu
 - **Control your crawl**. Set depth, page limits, scope, and request rates, with sitemap discovery and `robots.txt` support.
 - **Use additional fetching services when needed**. Keep direct requests for accessible pages and add a proxy or Decodo for more demanding targets.
 
-Documentation: [CLI reference](docs/CLI_REFERENCE.md) · [Job spec reference](docs/JOB_SPEC_REFERENCE.md) · [Provider reference](docs/PROVIDER_REFERENCE.md)
+Documentation: [CLI reference](docs/CLI_REFERENCE.md) · [Job spec reference](docs/JOB_SPEC_REFERENCE.md) · [Provider reference](docs/PROVIDER_REFERENCE.md) · [Browser reference](docs/BROWSER_REFERENCE.md)
 
 ## Quick start
 
@@ -107,10 +107,19 @@ pobear run books.json
 | Method | When to use it | Setup |
 | --- | --- | --- |
 | Direct request | Pages accessible without an external fetching service | No account required |
+| Your installed Chrome or Chromium | Pages that need JavaScript | Add `--render` |
 | Your own proxy | Requests that need to go through a web scraping proxy | Add `--proxy '<proxy-url>'` |
-| Decodo Web Data API | Pages requiring JavaScript rendering, proxy rotation, or bot protection handling | Run `pobear auth decodo`, then add `--provider decodo` |
+| Decodo Web Data API | Pages requiring proxy rotation or bot protection handling, or JavaScript rendering without a local browser | Run `pobear auth decodo`, then add `--provider decodo` |
 
 Use `--proxy` or `--provider` to select a fetching method directly. Add `--ladder` to start with direct fetching and fall back through the alternatives you configure.
+
+To load pages in your own Chrome or Chromium, add `--render`. It works with direct requests and with `--proxy`, but not with `--ladder` yet:
+
+```sh
+pobear scrape https://quotes.toscrape.com/js/ --render --extract markdown
+```
+
+For content that appears late, name an element to wait for with `--expect '<selector>'`. Other browsers can be added with a YAML file; see the [browser reference](docs/BROWSER_REFERENCE.md).
 
 For example, route a Markdown extraction through your proxy:
 
@@ -119,7 +128,7 @@ pobear scrape https://go.dev/doc/ --extract markdown \
   --proxy '<proxy-url>' --out page.ndjson
 ```
 
-Replace `<proxy-url>` with your proxy's connection URL. Direct and proxy requests support Chrome, Firefox, and Safari browser profiles through `--profile`, which set a matching TLS fingerprint and default request headers; the default is Chrome. These profiles do not execute JavaScript.
+Replace `<proxy-url>` with your proxy's connection URL. Direct and proxy requests support Chrome, Firefox, and Safari browser profiles through `--profile`, which set a matching TLS fingerprint and default request headers; the default is Chrome. These profiles do not execute JavaScript; use `--render` for that.
 
 Decodo is included in the binary. To add another scraping API, create a YAML configuration file using the [provider reference](docs/PROVIDER_REFERENCE.md).
 
@@ -142,7 +151,7 @@ pobear scrape https://books.toscrape.com/ \
 
 Enter your Decodo authentication token at the prompt. pobear saves it and uses the configured provider settings to authenticate subsequent requests.
 
-The Decodo configuration defaults to the `universal` target, no JavaScript rendering, the Premium proxy pool (`proxy_pool=premium`), and US results on the targets that take a `geo` (`geo=us`; the ZIP code `10001` for Amazon targets and `United States` for Bing, the formats those targets accept). pobear prints a warning when it falls back to that country; `--geo <code>` picks another one. `--render` turns rendering on (`headless=html`). To inspect the available settings:
+The Decodo configuration defaults to the `universal` target, no JavaScript rendering, the Premium proxy pool (`proxy_pool=premium`), and US results on the targets that take a `geo` (`geo=us`; the ZIP code `10001` for Amazon targets and `United States` for Bing, the formats those targets accept). pobear prints a warning when it falls back to that country; `--geo <code>` picks another one. With `--provider decodo`, `--render` turns on Decodo's rendering (`headless=html`) instead of using your own browser. To inspect the available settings:
 
 ```sh
 pobear scrape --provider decodo --help
@@ -169,7 +178,7 @@ pobear crawl https://books.toscrape.com/ --depth 1 --max-pages 10 \
 
 Add `--proxy '<proxy-url>'` as well to try your proxy between direct fetching and Decodo. Each result's `tier` field identifies the method that retrieved the page.
 
-Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot vendors, and empty or near-empty pages (for example, a page that needs JavaScript to render). For other anti-bot vendors, add `--expect '<selector>'`: a page without that element counts as blocked, so the fallback moves past it too. See [troubleshooting](#troubleshooting).
+Fallback responds to blocked, rate-limited and timed-out fetches, known anti-bot vendors, and empty or near-empty pages (for example, a page that needs JavaScript to render). It doesn't use your own browser yet. For other anti-bot vendors, add `--expect '<selector>'`: a page without that element counts as blocked, so the fallback moves past it too. See [troubleshooting](#troubleshooting).
 
 ## Automate web scraping with AI agents
 
@@ -244,7 +253,7 @@ A failed HTTP request is reported as a failure, and so is an empty or near-empty
 fetched 1, errors 0, skipped 0, empty 1
 ```
 
-Check the retrieved content and your selectors before changing the fetching method. Empty extraction can indicate a changed page layout, content that requires rendering, or a challenge page.
+Check the retrieved content and your selectors before changing the fetching method. Empty extraction can indicate a changed page layout, content that requires rendering (try `--render`), or a challenge page.
 
 To treat such pages as blocked, name an element every good page has with `--expect`. A page without it fails as `[blocked: expect]`, or, with `--ladder`, moves on to the next fetching method:
 
@@ -272,7 +281,7 @@ No. Direct fetching works without an external account. You need proxy access or 
 
 ### Do I need Go installed to run pobear?
 
-No. pobear ships as a precompiled Go binary for Linux, macOS, and Windows, so there is no Python, Node.js, or browser runtime to install. Go is required only to build from source, as described under [Development](#development).
+No. pobear ships as a precompiled Go binary for Linux, macOS, and Windows, so there is no Python, Node.js, or browser runtime to install. Only `--render` and `--browser` need a browser on your machine. Go is required only to build from source, as described under [Development](#development).
 
 ### How is pobear different from the Decodo CLI?
 
@@ -282,7 +291,7 @@ Use the Decodo CLI when you want the full API surface and its ready-made targets
 
 ### Can pobear scrape JavaScript-rendered websites?
 
-Direct fetching retrieves HTML without executing JavaScript. Use `--provider decodo --render` for rendered content. Rendering is off by default.
+Yes. Add `--render` to load pages in the Chrome or Chromium installed on your machine; no account is needed. Without a local browser, use `--provider decodo --render` to render through Decodo. Rendering is off by default.
 
 ### What output formats does pobear support?
 
@@ -301,6 +310,7 @@ Yes. Install the [pobear agent skill](#install-the-pobear-agent-skill) so the ag
 - [CLI reference](docs/CLI_REFERENCE.md) – Commands, flags, and exit codes.
 - [Job spec reference](docs/JOB_SPEC_REFERENCE.md) – Save, edit, and rerun scraping jobs.
 - [Provider reference](docs/PROVIDER_REFERENCE.md) – Configure scraping API providers.
+- [Browser reference](docs/BROWSER_REFERENCE.md) – Load pages in Chrome or add another browser.
 - [Project structure](docs/PROJECT_STRUCTURE.md) – Architecture and package layout.
 - [Releasing](docs/RELEASING.md) – Release process and versioning.
 

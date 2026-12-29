@@ -60,6 +60,10 @@ stdout: |
         {
           "code": 5,
           "meaning": "every item failed, or the failure is unclassified"
+        },
+        {
+          "code": 130,
+          "meaning": "stopped by Ctrl-C (129 for SIGHUP, 143 for SIGTERM); items finished before that are kept"
         }
       ],
       "output": {

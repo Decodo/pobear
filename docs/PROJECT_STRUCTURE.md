@@ -17,6 +17,7 @@
     /testdata/validation           // one fixture per JOB_SPEC_REFERENCE.md §8 rule (input + expected outcome), walked by a single generic test
   /provider                       // provider manifest document (PROVIDER_REFERENCE.md): types + validation, shared by providerator (CLI) and the `provider` fetch tier (Core)
     template.go                    // renders a template's request.body/request.query Go-templates against .URL/.Options.<name>, and resolves which of a manifest's declared templates applies (fetch.template) — its own file since template resolution is complex enough to reason about separately from the rest of the manifest shape
+  /browser                        // browser manifest document (BROWSER_REFERENCE.md): types + validation, and loading the embedded manifests merged with the user's own
   /credentials                    // shared provider-credential store (POBEAR_PROVIDER_<NAME>_<CREDENTIAL> / ~/.pobear/credentials) — written by cli/internal/providerator's provider-auth.go, read by core's provider fetch tier at request time
   /fault                          // the fault-kind taxonomy (auth/network/timeout/http/blocked/rateLimit/provider + job-level spec/parse/plugin/providerCap) — what a manifest's errors[] classifies a response into, and what pkg/exitcode's classification keys off of. With fetch.ladder it decides escalation: blocked/rateLimit/timeout move up to the next configured tier at once (no same-tier retry) unless the current tier is the last one; every other kind except providerCap, and every kind on the last tier, is retried on the same tier up to limits.retries
   /exitcode                       // maps a finished job's outcome (via pkg/fault) to the CLI's process exit code (0/1/3/4/5; 2 is reserved for a Go panic); any providerCap failure makes the whole run exit 3
@@ -25,7 +26,8 @@
 /services
   /core                          // "Core" container in the diagram — the one engine that executes a spec, regardless of which front end produced it
     service.go
-    build.go                     // New(providersDir, credentialsPath, stdout): the one public constructor that wires up this service's whole internal/ dependency graph — public because cmd/pobear can't import services/core/internal/... directly (Go's internal-import rule); rebuilds the Fetcher/Stager/Sinker/Scrape/Crawl/Executor graph fresh per job, parameterized by that job's own resolved spec
+    build.go                     // New(paths, stdout): the one public constructor that wires up this service's whole internal/ dependency graph — public because cmd/pobear can't import services/core/internal/... directly (Go's internal-import rule); rebuilds the Fetcher/Stager/Sinker/Scrape/Crawl/Executor graph fresh per job, parameterized by that job's own resolved spec
+    browser.go                   // finds the manifest fetch.browser names, picks its driver and starts it before the first fetch
     /internal
       /job
         parser.go                 // job-parser: load-time validation of a spec (§8) before anything runs
@@ -50,6 +52,9 @@
           signals.go                 // loads block_signals.yaml (embedded): the response signals that classify a fetch as blocked: vendor block-page markers, challenge headers and vendor cookies (local/proxy) and the near-empty 200 page threshold (every tier, unless fetch.expect is set); classification also returns a reason (e.g. status-403, empty-page) stored on Result.Reason (JOB_SPEC_REFERENCE.md §4); the file is checked at startup and a broken one panics
           expect.go                  // fetch.expect: on a 2xx (not 204) the body must match the selector, or the attempt is blocked with reason expect; called by local/proxy (classifyResponse) and provider in place of the near-empty check
           proxy.go                   // proxy tier: fetch routed through a user-supplied proxy URL
+          browser.go                 // loads pages through a Driver for local/proxy when fetch.browser is set: opens a page, rechecks one that isn't ready, limits how many are open
+          browser_cdp.go             // Driver for Chromium-based browsers (browser_cdp_requests.go: headers, cookies, redirect checks, proxy login; browser_cdp_file.go: URLs that return a file; browser_page.js: reads the page, shadow DOM included)
+          browser_exec.go            // Driver for browsers with an adapter: the JSON-lines protocol of BROWSER_REFERENCE.md §4 (_unix/_windows: stopping the whole process tree)
           budget.go                  // RequestBudget: the job's limits.maxProviderRequests cap, one atomic counter shared by every worker (nil = no cap); created per job in services/core/build.go
           wait.go                    // WithWaitRecorder/RecordWait: a per-call context value through which a self-throttling tier reports its rate wait, subtracted from the attempt duration by fetch.go
           provider.go                // provider tier: fetch via a named manifest — auth (via pkg/credentials), request templating (via pkg/provider; the item goes in as .URL or .Query, by the template's input), response JSONPath extraction, error-kind mapping (via pkg/fault); takes one request from its RequestBudget right before each HTTP call and fails with providerCap, sending nothing, once it's spent; only then waits on the job's Throttle, so a capped page never waits for a rate slot, and records that wait (tiers.RecordWait) so the attempt's ms stays the request's own time
@@ -70,7 +75,7 @@
 
   /cli                           // "CLI" container in the diagram
     service.go                    // Commander: parses argv, routes to a subcommand; maps a finished job's outcome to a process exit code via pkg/exitcode
-    build.go                     // New(providersDir, coreService, credentialsPath, prompt): the one public constructor that wires up this service's whole internal/ dependency graph, same internal-import-rule reason as services/core/build.go
+    build.go                     // New(paths, coreService, version, prompt): the one public constructor that wires up this service's whole internal/ dependency graph, same internal-import-rule reason as services/core/build.go
     /internal
       /command
         version.go                  // `pobear version` — no deps, just prints the binary version
@@ -109,6 +114,8 @@
         jobgen.go                  // job-generator (RPC-side): wire-protocol params -> a validated job spec — separate implementation from cli/internal/jobgen, same concept
       /streamer
         streamer.go                // streamer: the reverse direction — streams results back over the wire, and carries `plugin`-stage callbacks (only usable in __rpc mode, per JOB_SPEC_REFERENCE §6)
+
+/browsers                        // browser manifests (YAML) embedded into the binary via go:embed; extra manifests are loaded from $POBEAR_BROWSERS_DIR, default ~/.pobear/browsers — see BROWSER_REFERENCE.md
 
 /providers                       // provider manifests (YAML) embedded into the binary via go:embed; extra manifests are loaded from $POBEAR_PROVIDERS_DIR, default ~/.pobear/providers — see PROVIDER_REFERENCE.md §13
   internal/decodogen/              // generates decodo.yaml from Decodo's published target schema (the IR sdk-go is generated from): `go generate ./providers` — see PROVIDER_REFERENCE.md §13
