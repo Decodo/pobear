@@ -1,0 +1,5 @@
+args: scrape --query iphone --provider decodo --browser chrome
+stdout: ""
+stderr: |
+    pobear: --query can't be combined with --proxy, --ladder or --browser: queries only go to the provider
+exit: 3

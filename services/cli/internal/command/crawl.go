@@ -87,6 +87,9 @@ func crawlRun(ctx context.Context, runner JobRunner, providers *providerator.Pro
 	if cerr != nil {
 		return 0, cerr
 	}
+	if noRedirects && resolvedIn.Browser != "" {
+		return 0, newCLIError(exitcode.UsageError, "%s can't be combined with --no-redirects: a browser always follows redirects", browserSubject(f.jobParams()))
+	}
 	resolvedIn.URLs, resolvedIn.Crawl, resolvedIn.NoRedirects = []string{target}, crawlIn, noRedirects
 	resolvedIn.SinkUse, resolvedIn.SinkPath = sinkTarget(f.out)
 	defaultsIn := jobgen.Input{

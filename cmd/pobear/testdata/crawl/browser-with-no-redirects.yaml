@@ -1,0 +1,5 @@
+args: crawl {{base}}/x --browser chrome --no-redirects
+stdout: ""
+stderr: |
+    pobear: --browser can't be combined with --no-redirects: a browser always follows redirects
+exit: 3

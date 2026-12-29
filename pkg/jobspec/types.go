@@ -32,6 +32,7 @@ type Fetch struct {
 	Name        string            `yaml:"name,omitempty" json:"name,omitempty"`
 	Template    string            `yaml:"template,omitempty" json:"template,omitempty"`
 	Proxy       string            `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+	Browser     string            `yaml:"browser,omitempty" json:"browser,omitempty"`
 	Profile     string            `yaml:"profile,omitempty" json:"profile,omitempty"`
 	Options     map[string]any    `yaml:"options,omitempty" json:"options,omitempty"`
 	Timeout     string            `yaml:"timeout,omitempty" json:"timeout,omitempty"`

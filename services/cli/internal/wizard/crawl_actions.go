@@ -24,14 +24,14 @@ func buildCrawlJobSpec(state crawlFormState, providersDir string) (*jobspec.Spec
 	depth, _ := strconv.Atoi(state.depth)
 	maxPages, _ := strconv.Atoi(state.maxPages)
 
-	fetchUse, ladder := resolveFetchUseAndLadder(state.fetchConfig)
-	if fetchUse == "" {
-		return nil, fmt.Errorf("configure at least one of Local/Proxy/Provider")
+	if err := checkTiers(state.fetchConfig); err != nil {
+		return nil, err
 	}
+	fetchUse, ladder := resolveFetchUseAndLadder(state.fetchConfig)
 
 	profile, proxy, providerName, templateName := "", "", "", ""
 	var options map[string]any
-	if state.localConfigured || state.proxyURL != "" {
+	if state.browser == "" && (state.localConfigured || state.proxyURL != "") {
 		profile = state.profile
 	}
 	if state.proxyURL != "" {
@@ -63,6 +63,7 @@ func buildCrawlJobSpec(state crawlFormState, providersDir string) (*jobspec.Spec
 		Provider:    providerName,
 		Template:    templateName,
 		Options:     options,
+		Browser:     state.browser,
 		Profile:     profile,
 		Timeout:     "30s",
 		Stages:      buildStages(state.extractConfig),
@@ -89,8 +90,8 @@ func doCrawlSave(state crawlFormState, providersDir string) string {
 	return "✓ saved to " + savedJobFilename
 }
 
-func doCrawlRun(ctx context.Context, state crawlFormState, providersDir, credentialsPath string, progress *runProgress) (string, []resultRow) {
-	spec, err := buildCrawlJobSpec(state, providersDir)
+func doCrawlRun(ctx context.Context, state crawlFormState, paths core.Paths, progress *runProgress) (string, []resultRow) {
+	spec, err := buildCrawlJobSpec(state, paths.Providers)
 	if err != nil {
 		return formError(err), nil
 	}
@@ -105,7 +106,7 @@ func doCrawlRun(ctx context.Context, state crawlFormState, providersDir, credent
 		out = &countingWriter{out: &captured, counter: &progress.completed}
 	}
 
-	runner := command.NewJobRunner(core.New(providersDir, credentialsPath, out))
+	runner := command.NewJobRunner(core.New(paths, out))
 	result, _, err := runner.Run(ctx, data, jobspec.ModePlain)
 	if err != nil {
 		return "✗ " + err.Error(), nil
@@ -120,9 +121,13 @@ func doCrawlRun(ctx context.Context, state crawlFormState, providersDir, credent
 	return "✓ " + msg, rows
 }
 
-func startCrawlRun(ctx context.Context, state crawlFormState, providersDir, credentialsPath string, progress *runProgress) tea.Cmd {
+func startCrawlRun(s session, state crawlFormState, progress *runProgress) tea.Cmd {
 	return func() tea.Msg {
-		status, rows := doCrawlRun(ctx, state, providersDir, credentialsPath, progress)
+		if !s.jobs.begin() {
+			return nil
+		}
+		defer s.jobs.done()
+		status, rows := doCrawlRun(s.ctx, state, s.paths, progress)
 		return runFinishedMsg{status: status, rows: rows}
 	}
 }

@@ -16,8 +16,9 @@ width=100 height=30 cursor=5 localConfigured=0 proxyURL= providerName= templateN
        │  Local          — not set      (enter to configure)                                │       
        │  Proxy          — not set      (enter to configure)                                │       
        │  Provider       — not set      (enter to configure)                                │       
-       │  Extract        markdown       (the whole page as Markdown)                        │       
-       │›   Include tags (CSS selectors, one per line)                                      │       
+       │  Browser        off            (←/→ to load pages in an installed browser)         │       
+       │› Extract        markdown       (the whole page as Markdown)                        │       
+       │    Include tags (CSS selectors, one per line)                                      │       
        │    Exclude tags (CSS selectors, one per line)                                      │       
        │  Concurrency    8                                                                  │       
        │  Retries        3                                                                  │       
@@ -26,7 +27,6 @@ width=100 height=30 cursor=5 localConfigured=0 proxyURL= providerName= templateN
        │                                                                                    │       
        └────────────────────────────────────────────────────────────────────────────────────┘       
        ↑/↓ move   enter edit   esc back                                                             
-                                                                                                    
                                                                                                     
                                                                                                     
                                                                                                     

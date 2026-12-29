@@ -7,6 +7,7 @@
 - `docs/CLI_REFERENCE.md` — every `pobear` command, its flags, and exact output/exit-code behavior
 - `docs/JOB_SPEC_REFERENCE.md` — the job spec document every front end produces and the engine executes
 - `docs/PROVIDER_REFERENCE.md` — the provider manifest format (how a third-party scraping API plugs in)
+- `docs/BROWSER_REFERENCE.md` — the browser manifest format and the adapter protocol (how another browser plugs in)
 - `docs/PROJECT_STRUCTURE.md` — the architecture and file/package layout, and how it maps to the design diagram
 - `docs/RELEASING.md` — how a release is cut and published, and where the `pobear version` string comes from
 

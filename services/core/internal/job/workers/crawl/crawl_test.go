@@ -841,3 +841,34 @@ func TestCrawlSeedItselfIsExemptFromRobots(t *testing.T) {
 		t.Fatalf("got Succeeded=%d, want 1 (an explicit seed stays exempt)", got.Succeeded)
 	}
 }
+
+type cancelingWorker struct {
+	cancel context.CancelFunc
+	calls  int
+}
+
+func (w *cancelingWorker) Run(ctx context.Context, _ *jobspec.Spec, _, _ string, _ int, _ workers.EmitGate) ([]string, string, fault.Kind, error) {
+	w.calls++
+	if w.calls == 1 {
+		return []string{"https://a.test/1", "https://a.test/2", "https://a.test/3"}, "", "", nil
+	}
+	w.cancel()
+	return nil, "", fault.Network, ctx.Err()
+}
+
+func TestCrawlStopsWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	worker := &cancelingWorker{cancel: cancel}
+	spec := &jobspec.Spec{
+		Source: jobspec.Source{Crawl: &jobspec.CrawlSource{Seeds: []string{"https://a.test/"}, Depth: 1, MaxPages: 100, Scope: "same-host"}},
+		Limits: jobspec.Limits{Concurrency: 1},
+	}
+
+	result, err := crawl.NewCrawl(worker, nil, nil).Run(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if worker.calls != 2 || result.Succeeded != 1 || result.Failed != 0 || result.Skipped != 0 {
+		t.Errorf("%d calls, result %+v; want 2 calls and only the finished page counted", worker.calls, result)
+	}
+}

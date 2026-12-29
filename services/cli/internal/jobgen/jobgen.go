@@ -29,6 +29,7 @@ type Input struct {
 	Proxy               string
 	Provider            string
 	Template            string
+	Browser             string
 	Profile             string
 	Options             map[string]any
 	Timeout             string
@@ -115,6 +116,9 @@ func buildFetchDoc(in Input) map[string]any {
 	}
 	if in.Proxy != "" {
 		fetch["proxy"] = in.Proxy
+	}
+	if in.Browser != "" {
+		fetch["browser"] = in.Browser
 	}
 	if in.Profile != "" {
 		fetch["profile"] = in.Profile
@@ -225,6 +229,7 @@ type minimalFetch struct {
 	Name        *string           `json:"name,omitempty"`
 	Template    *string           `json:"template,omitempty"`
 	Proxy       *string           `json:"proxy,omitempty"`
+	Browser     *string           `json:"browser,omitempty"`
 	Profile     *string           `json:"profile,omitempty"`
 	Options     map[string]any    `json:"options,omitempty"`
 	Timeout     *string           `json:"timeout,omitempty"`
@@ -289,7 +294,7 @@ func minimalCrawlFrom(r, d *jobspec.CrawlSource) *minimalCrawlSource {
 
 func minimalFetchFrom(r, d jobspec.Fetch) minimalFetch {
 	profile := diffString(r.Profile, d.Profile)
-	if r.Use == "provider" {
+	if r.Profile == "" {
 		profile = nil
 	}
 	return minimalFetch{
@@ -298,6 +303,7 @@ func minimalFetchFrom(r, d jobspec.Fetch) minimalFetch {
 		Name:        diffString(r.Name, d.Name),
 		Template:    diffString(r.Template, d.Template),
 		Proxy:       diffString(r.Proxy, d.Proxy),
+		Browser:     diffString(r.Browser, d.Browser),
 		Profile:     profile,
 		Options:     diffMap(r.Options, d.Options),
 		Timeout:     diffString(r.Timeout, d.Timeout),

@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, browser: chrome, noRedirects: true}
+wantErr: true
+wantField: fetch.noRedirects
+wantMessage: "`fetch.noRedirects: true` can't be combined with `fetch.browser`; a browser always follows redirects"

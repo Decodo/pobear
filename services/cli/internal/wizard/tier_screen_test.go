@@ -379,7 +379,7 @@ func TestTierScreenPickingATemplateWithNoOptionsMovesToSaveChanges(t *testing.T)
 }
 
 func TestCrawlFormTemplatePickerListsOnlyURLTemplates(t *testing.T) {
-	f := newCrawlForm([]*provider.Manifest{threeTemplateManifest()}, t.Context(), "", "")
+	f := newCrawlForm([]*provider.Manifest{threeTemplateManifest()}, testSession(t))
 	f.state.providerName = "acme"
 	s := newTierScreen("provider", &f.state.fetchConfig, f.providerManifests, f.rebuild)
 	focusTierField(t, s, "template")
@@ -525,7 +525,7 @@ func TestCrawlFormProviderPickerListsOnlyProvidersWithAURLTemplate(t *testing.T)
 			{Name: "news", Input: provider.InputQuery},
 		},
 	}
-	f := newCrawlForm([]*provider.Manifest{threeTemplateManifest(), queryOnly}, t.Context(), "", "")
+	f := newCrawlForm([]*provider.Manifest{threeTemplateManifest(), queryOnly}, testSession(t))
 	s := newTierScreen("provider", &f.state.fetchConfig, f.providerManifests, f.rebuild)
 	focusTierField(t, s, "provider")
 

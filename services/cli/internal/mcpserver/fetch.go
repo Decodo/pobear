@@ -22,11 +22,12 @@ type FetchInput struct {
 	Proxy       string            `json:"proxy,omitempty" jsonschema:"proxy URL to fetch through"`
 	Provider    string            `json:"provider,omitempty" jsonschema:"name of an installed scraping provider to fetch through"`
 	Template    string            `json:"template,omitempty" jsonschema:"provider template to use"`
-	Render      bool              `json:"render,omitempty" jsonschema:"ask the provider to render JavaScript"`
+	Render      bool              `json:"render,omitempty" jsonschema:"run the page's JavaScript: in the locally installed Chrome, or by the provider when provider is set"`
+	Browser     string            `json:"browser,omitempty" jsonschema:"load the page in this installed browser, e.g. chrome; can't be combined with provider or ladder"`
 	Geo         string            `json:"geo,omitempty" jsonschema:"ask the provider for this geo location"`
 	Options     map[string]string `json:"options,omitempty" jsonschema:"extra fetch options, passed to the provider"`
 	Headers     map[string]string `json:"headers,omitempty" jsonschema:"extra request headers"`
-	Expect      string            `json:"expect,omitempty" jsonschema:"CSS selector the page must match; otherwise it counts as blocked"`
+	Expect      string            `json:"expect,omitempty" jsonschema:"CSS selector the page must match; otherwise it counts as blocked. With a browser, wait for it until the timeout"`
 	Timeout     string            `json:"timeout,omitempty" jsonschema:"per-request timeout, e.g. 30s (default 30s)"`
 }
 
@@ -45,6 +46,7 @@ func (in FetchInput) params(p command.JobParams) (command.JobParams, error) {
 	p.IncludeTags, p.ExcludeTags = in.IncludeTags, in.ExcludeTags
 	p.Ladder, p.Proxy, p.Provider, p.Template = in.Ladder, in.Proxy, in.Provider, in.Template
 	p.Render, p.Geo = in.Render, in.Geo
+	p.Browser, p.BrowserSet = in.Browser, in.Browser != ""
 	p.Expect, p.ExpectSet = in.Expect, in.Expect != ""
 	p.Timeout = cmp.Or(in.Timeout, p.Timeout)
 	return p, nil

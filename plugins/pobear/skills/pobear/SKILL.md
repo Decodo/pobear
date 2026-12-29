@@ -3,12 +3,12 @@ name: pobear
 description: >-
   Scrape and crawl websites with pobear, an open-source, single-binary web scraping CLI and MCP
   server. It fetches pages directly with a real browser's TLS fingerprint and headers, turns them
-  into clean Markdown or CSS-extracted fields, crawls a site with depth and page limits, reports
-  why a page was blocked, and falls back to a proxy or the Decodo scraping API only when a
-  direct fetch is blocked. Reach for this skill when pobear is installed or the user mentions
-  it, or when the task is to read a web page or a small site as Markdown or structured data and
-  a free, local-first fetch is preferred over a paid API, instead of curl, requests,
-  BeautifulSoup or a hand-written crawler.
+  into clean Markdown or CSS-extracted fields, renders JavaScript pages in the locally installed
+  Chrome, crawls a site with depth and page limits, reports why a page was blocked, and falls
+  back to a proxy or the Decodo scraping API only when a direct fetch is blocked. Reach for this
+  skill when pobear is installed or the user mentions it, or when the task is to read a web page
+  or a small site as Markdown or structured data and a free, local-first fetch is preferred over
+  a paid API, instead of curl, requests, BeautifulSoup or a hand-written crawler.
 license: MIT
 ---
 
@@ -34,9 +34,9 @@ How it compares with Decodo's other tools (the `decodo` CLI, the hosted Decodo M
   pass `--provider decodo`, or with `--ladder` when a direct fetch is blocked.
 - The Decodo CLI and MCP server always go through the paid API. Prefer them when there is no
   shell and no pobear binary, or for search, e-commerce or social data at scale.
-- pobear doesn't run a browser itself. A page that needs JavaScript comes back empty or
-  near-empty and is reported as `[blocked: empty-page]`; fetch it through Decodo with
-  `--provider decodo --render`.
+- A page that needs JavaScript comes back without its content, or as `[blocked: empty-page]`.
+  `--render` loads it in the Chrome or Chromium installed on this machine, for free; see
+  "JavaScript pages" below.
 
 If a plain `curl` of the URL already gives you what you need, you don't need pobear.
 
@@ -115,6 +115,27 @@ pobear providers decodo --json | jq -r '.templates[] | select(.input == "query")
 pobear scrape --provider decodo --template amazon_product --query B09H74FXNW
 ```
 
+## JavaScript pages
+
+Work down this list and stop when the content is there:
+
+1. `--render` loads the page in the local Chrome. It also works with `crawl` and `--proxy`, but
+   not with `--ladder`.
+2. Still missing? Add `--expect '<selector>'` naming the content you want. pobear then waits for
+   it, up to `-t` (30s) per try and 3 tries, so a wrong selector takes about 90 seconds to fail.
+3. Blocked in the browser too? `--provider decodo --render` renders it through the paid API.
+
+```bash
+pobear scrape https://app.example.com/pricing --render --expect '.price' --css 'price=.price'
+```
+
+- If pobear says Chrome or Chromium wasn't found, show the user the install command from the
+  message, or use step 3. Don't install a browser without asking.
+- If `--render` fails with "needs --provider", or `--browser` is an unknown flag, the installed
+  pobear is too old: suggest running the installer above again.
+
+With the MCP tools, use the inputs `render`, `expect` and `provider` the same way.
+
 ## Reading the output
 
 - stdout is data: one JSON record per page (`url`, `status`, `data`, `tier`, …). The summary
@@ -126,8 +147,7 @@ pobear scrape --provider decodo --template amazon_product --query B09H74FXNW
   stdout), `5` everything failed.
 - `empty N` in the summary equal to the fetched count means the pages came back but nothing was
   extracted: a challenge page, a JavaScript-only page, or a wrong selector. Retry with
-  `--expect`, with `--ladder --provider decodo`, or, for a JavaScript page,
-  `--provider decodo --render`.
+  `--render` for a JavaScript page, with `--expect`, or with `--ladder --provider decodo`.
 
 ## Links
 

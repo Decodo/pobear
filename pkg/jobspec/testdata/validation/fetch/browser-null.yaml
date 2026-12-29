@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, browser: null}
+wantErr: true
+wantField: fetch.browser
+wantMessage: "`fetch.browser` must be a string; quote the value"

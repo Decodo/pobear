@@ -12,24 +12,42 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/Decodo/pobear/browsers"
+	"github.com/Decodo/pobear/pkg/browser"
 	"github.com/Decodo/pobear/pkg/provider"
+	"github.com/Decodo/pobear/services/cli/internal/command"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
+	"github.com/Decodo/pobear/services/core"
 )
 
 type Wizard struct {
-	Providers       *providerator.Providerator
-	CredentialsPath string
+	Providers *providerator.Providerator
+	Paths     core.Paths
 }
 
 func (w *Wizard) Run(ctx context.Context, _ []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	bareEasterEgg = rand.Intn(1000) == 0 //nolint:gosec // cosmetic easter egg, not security-sensitive
-	p := tea.NewProgram(newApp(newModel(w.providerManifests(), ctx, w.providersDir(), w.CredentialsPath)),
+	ctx, release := command.WithInterrupt(ctx, func() {})
+	jobs := &jobTracker{}
+	s := session{ctx: ctx, paths: w.Paths, browsers: browserNames(w.Paths.Browsers), jobs: jobs}
+	p := tea.NewProgram(newApp(newModel(w.providerManifests(), s)),
 		tea.WithContext(ctx),
+		tea.WithoutSignalHandler(),
 		tea.WithInput(stdin),
 		tea.WithOutput(stdout),
 		tea.WithAltScreen(),
 	)
-	if _, err := p.Run(); err != nil {
+	_, err := p.Run()
+	code, stopped := command.InterruptCode(ctx)
+	release()
+	if jobs.stop() > 0 {
+		fmt.Fprintln(stderr, command.StoppingMessage)
+		jobs.wait()
+	}
+	if stopped {
+		return code
+	}
+	if err != nil {
 		fmt.Fprintf(stderr, "pobear: %v\n", err)
 		return 1
 	}
@@ -38,11 +56,19 @@ func (w *Wizard) Run(ctx context.Context, _ []string, stdin io.Reader, stdout, s
 
 func (*Wizard) Summary() string { return "Launch the interactive full-screen wizard" }
 
-func (w *Wizard) providersDir() string {
-	if w.Providers == nil {
-		return ""
+func browserNames(dir string) []string {
+	manifests, err := browser.LoadMerged(browsers.FS, dir)
+	if err != nil {
+		manifests, err = browser.LoadFS(browsers.FS)
 	}
-	return w.Providers.Dir
+	if err != nil {
+		return nil
+	}
+	names := make([]string, len(manifests))
+	for i, m := range manifests {
+		names[i] = m.Name
+	}
+	return names
 }
 
 func (w *Wizard) providerManifests() []*provider.Manifest {

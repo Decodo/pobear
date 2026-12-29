@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: provider, name: acme, browser: chrome}
+wantErr: true
+wantField: fetch.browser
+wantMessage: "`fetch.browser` requires `fetch.use: local` or `fetch.use: proxy`, got \"provider\""

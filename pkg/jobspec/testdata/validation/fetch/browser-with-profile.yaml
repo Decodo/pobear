@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, browser: chrome, profile: chrome}
+wantErr: true
+wantField: fetch.profile
+wantMessage: "`fetch.profile` can't be combined with `fetch.browser`; the browser uses its own TLS and headers"

@@ -56,8 +56,9 @@ $ pobear scrape urls.txt --print-spec
 | `--template <name>` | the provider's `default` template, if any | selects one of the provider's declared templates — see below |
 | `--query <text>` | — | repeatable; in place of the URL/file argument, send this search term or product ID to a `--provider` template that takes a query (`source.queries`) — see below |
 | `--query-file <path>` | — | like `--query`, one per line; blank lines and lines starting with `#` skipped, and a leading byte order mark ignored. Combines with `--query` (flag values first) |
-| `--profile chrome\|firefox\|safari` | `chrome` | local/proxy browser profile: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` |
-| `--render` | off | sugar for `--opt render=true` |
+| `--browser <name>` | — | sets `fetch.browser` (`JOB_SPEC_REFERENCE.md` §4): load pages in this installed browser, which runs their JavaScript — see below |
+| `--profile chrome\|firefox\|safari` | `chrome` | local/proxy profile for plain HTTP requests: TLS fingerprint plus default headers (`JOB_SPEC_REFERENCE.md` §4); rejected with `--provider` and with a browser |
+| `--render` | off | run the page's JavaScript: with `--provider`, sugar for `--opt render=true`; without it, for `--browser chrome` |
 | `--geo <code>` | — | sugar for `--opt geo=<code>`; `--geo ''` is the same as leaving it out — see "Defaults and unset-option warnings" below |
 | `--opt name=value` | — | repeatable; set any option the chosen provider declares — see below |
 | `-t, --timeout <duration>` | `30s` | per-request timeout |
@@ -81,8 +82,8 @@ Not every flag gets a single-letter shorthand — `pflag` limits a shorthand to 
 one ASCII character, so it's reserved for flags that are frequent enough to be worth
 it and don't collide with something more central. `--proxy`/`--provider`/`--profile`
 all start with `p` and are equally central, so none of them claims it rather than
-picking a winner; `--render` is itself sugar for `--opt`, so it doesn't need its own
-shortcut; `--print-spec`/`--print-spec-verbose`/`--rps` are debugging/advanced knobs
+picking a winner; `--render` is itself sugar for `--opt` or `--browser`, so it doesn't
+need its own shortcut; `--print-spec`/`--print-spec-verbose`/`--rps` are debugging/advanced knobs
 left fully explicit on purpose. `--css` keeps its full name too — its value
 (`name=selector[@attr]`) is already the verbose part, so a shorter flag name saves
 little. `--expect` has no letter either: `-e` is `--extract`'s. `--header` is the one repeatable, verbose-valued flag that does claim a
@@ -93,6 +94,39 @@ reaching for a header flag already expects that letter.
 `crawl`'s own flags follow the same reasoning (below) — notably
 `--ignore-robots` is deliberately never abbreviated, since it disables a
 legal/courtesy default and shouldn't be easy to fat-finger.
+
+### `--browser` — loading pages in a real browser
+
+`--browser chrome` loads each page in the Chrome or Chromium installed on this
+machine, so content built by JavaScript is there to extract. It works for `scrape`
+and `crawl`, directly or through `--proxy`. `--render` without `--provider` is short
+for `--browser chrome`; next to `--browser <name>` it adds nothing.
+
+```
+$ pobear scrape https://example.com --render --print-spec
+{
+  "version": 1,
+  "source": { "urls": ["https://example.com"] },
+  "fetch": { "use": "local", "browser": "chrome" }
+}
+```
+
+- Other browsers can be added as manifests (`BROWSER_REFERENCE.md`). The name is
+  checked when the job runs, so `--print-spec` accepts an unknown one.
+- It can't be combined with `--provider`, `--ladder`, `--query`, `--profile` or
+  `--no-redirects`: exit `3`.
+- A browser that isn't installed or doesn't start ends the run with exit `5` before
+  any page is fetched.
+- With `--expect`, the page has until `--timeout` to show the element. If it never
+  does, every retry waits that long too, so by default a page takes about 90
+  seconds to fail; lower `-t` or `-r` to shorten that.
+
+```
+$ pobear scrape https://example.com --browser crome
+pobear: --browser must be one of chrome, got "crome"
+$ echo $?
+3
+```
 
 ### `--ladder` — escalating to a higher tier when blocked
 
@@ -465,8 +499,9 @@ Every provider manifest declares its own set of accepted fields (types, allowed
 values, defaults). `--render`/`--geo` are just the two common ones promoted to
 dedicated flags; anything else a provider accepts goes through `--opt`, validated
 against that provider's own declared options — not a fixed list built into the CLI.
-`--template`, `--render`, `--geo` and `--opt` all need `--provider`, with or
-without `--ladder`; without it they're a usage error.
+`--template`, `--geo` and `--opt` all need `--provider`, with or without
+`--ladder`; without it they're a usage error. `--render` without `--provider` opens
+a browser instead (see "`--browser`" above).
 
 ```
 $ pobear scrape https://example.com --provider decodo --opt geo=us --print-spec
@@ -867,9 +902,11 @@ Any other client takes the same command in its server config:
 The server offers two tools, `scrape` and `crawl`. Each one builds a job spec
 from its input the same way the matching command builds one from flags, runs it
 in-process, and returns the result as the tool's structured content (also
-serialized as JSON in its text content). Credentials and provider manifests are
-the same ones the CLI uses: a provider needs `pobear auth <provider>` before a
-tool call can use it.
+serialized as JSON in its text content). Credentials, provider manifests and browser
+manifests are the same ones the CLI uses: a provider needs `pobear auth <provider>`
+before a tool call can use it. A tool call can name an installed browser, but not a
+program to run or its arguments. The browser is started for each call and closed when
+the call ends.
 
 stdout carries the protocol and nothing else: no NDJSON, no summary line, no
 warnings. Warnings come back inside the tool result instead.
@@ -879,6 +916,7 @@ warnings. Warnings come back inside the tool result instead.
 | 0 | the client closed stdin (the normal way a session ends) |
 | 3 | `pobear mcp` was given an argument |
 | 5 | the transport failed; the error is printed to stderr |
+| 129, 130, 143 | stopped by a signal; running tool calls are cut off and their browser is closed |
 
 ### Tool inputs
 
@@ -899,6 +937,7 @@ Both tools take these fetch inputs:
 | `provider` | `--provider` | — |
 | `template` | `--template` | the provider's default |
 | `render` | `--render` | off |
+| `browser` | `--browser` | — |
 | `geo` | `--geo` | — |
 | `options` | `--opt`, as `{"name": "value"}` | — (provider only) |
 | `headers` | `--header`, as `{"Name": "value"}` | — |
@@ -980,10 +1019,10 @@ error, so it still carries its tier, status and block reason:
 A tool error (`isError: true`, the message as text, no structured content) means
 nothing was fetched: an invalid input (a relative `url`, an unknown extractor,
 `proxy` and `provider` without `ladder`, `template` or `options` without
-`provider`, an invalid `css`, `includeTags` or `excludeTags` selector,
+`provider`, `browser` with `provider` or `ladder`, an unknown `browser`, an invalid `css`, `includeTags` or `excludeTags` selector,
 `includeTags` or `excludeTags` with `extract: raw`), a spec the input can't produce, a
 provider with no saved credential (`missing credential for provider "decodo"
-(run: pobear auth decodo)`), or a job that couldn't run at all. Messages name
+(run: pobear auth decodo)`), a browser that isn't installed, or a job that couldn't run at all. Messages name
 the tool input, not the CLI flag or the job spec field:
 
 ```
@@ -1081,7 +1120,8 @@ of exact wording or layout.
 
 The `URL` field is a small text area, not a single line — paste or type one URL
 per line to scrape several pages in one run. `Local`, `Proxy`, and `Provider` are
-three rows, one per fetch tier, each starting unconfigured (`— not set`); `Extract`
+three rows, one per fetch tier, each starting unconfigured (`— not set`); `Browser`
+is `off` (see "Loading pages in a browser" below); `Extract`
 defaults to `bare` (no extraction stage; the scraped page is returned as-is, same
 as CLI's default `--extract ""`).
 
@@ -1092,6 +1132,7 @@ as CLI's default `--extract ""`).
 │  Local          — not set      (enter to configure)                                │
 │  Proxy          — not set      (enter to configure)                                │
 │  Provider       — not set      (enter to configure)                                │
+│  Browser        off            (←/→ to load pages in an installed browser)         │
 │  Extract        bare           (the fetched body, no envelope)                     │
 │  Concurrency    8                                                                  │
 │  Retries        3                                                                  │
@@ -1256,11 +1297,11 @@ saves it, and `[ Close ]` or `esc` there discards it along with everything else.
 When the chosen template takes a search term or product ID instead of a URL
 (`input: query`, e.g. Decodo's `google_search` or `walmart_product` — see
 "`--query`" above), the main form follows it: the text area is relabelled
-`Query`, one per line, and the `Local` and `Proxy` rows are hidden, since a query
-can only go to the provider. The job is built as `source.queries` with
+`Query`, one per line, and the `Local`, `Proxy` and `Browser` rows are hidden, since a
+query can only go to the provider. The job is built as `source.queries` with
 `fetch.use: provider`, the same spec `scrape --query` produces. Whatever was
-configured on `Local` or `Proxy` is kept, not cleared: switching back to a
-template that takes a URL brings both rows back as they were.
+configured on `Local`, `Proxy` or `Browser` is kept, not cleared: switching back to a
+template that takes a URL brings the rows back as they were.
 
 On the results screen, each row shows its query where a URL would be, and the
 item detail's JSON carries `query` instead of `url`/`finalUrl`. On the Crawl
@@ -1291,9 +1332,30 @@ before — `fetch.use` is that tier, `ladder` stays `false`:
 
 This produces `fetch: {use: local, ladder: true, name: decodo, template:
 universal, ...}` — `Local` fetches first, escalating to `Provider` only on a
-block, rate limit or timeout. `Save`/`Run` require at least one tier configured; pressing
+block, rate limit or timeout. `Save`/`Run` require at least one tier configured, unless
+`Browser` is on; pressing
 `[ Run ]` with all three still `— not set` shows `✗ configure at least one of
 Local/Proxy/Provider` instead of starting.
+
+### Loading pages in a browser
+
+The `Browser` row on both forms is the wizard's `--browser`: `←`/`→` go through
+`off`, `chrome` and the browsers added as manifests (`BROWSER_REFERENCE.md`).
+
+```
+│  Local          — not set      (enter to configure)                                │
+│  Proxy          ✓ http://p.test (enter to configure)                               │
+│  Provider       — not set      (enter to configure)                                │
+│› Browser        chrome         (runs the page's JavaScript; Profile isn't used)    │
+```
+
+With no tier configured, the browser fetches directly; with `Local` or `Proxy` it
+uses that one, and the tier's `Profile` has no effect. With both, or with `Provider`,
+`Save` and `Run` show an error instead, for example `✗ Browser can't be combined with
+Provider yet: set Browser to off or clear Provider`.
+
+Quitting with `ctrl+c` while a job runs cancels it and closes its browser first; a
+second `ctrl+c` quits at once.
 
 ### Changing "Extract" reacts the same way
 
@@ -1554,6 +1616,14 @@ climbs with `--ladder`, instead of counting as `empty`.
 | 3 | usage error or invalid spec (nothing was fetched), or the provider request cap was reached (`limits.maxProviderRequests`, `JOB_SPEC_REFERENCE.md` §5) — the latter even when other items succeeded |
 | 4 | partial failure (some items failed) |
 | 5 | fatal (everything failed, or unclassified) |
+| 129, 130, 143 | stopped by a signal: `128` plus its number, so `130` for Ctrl-C, `143` for SIGTERM, `129` for SIGHUP (a closed terminal) |
+
+**Stopping a run:** the first Ctrl-C (or SIGTERM, SIGHUP) starts no new pages, cuts
+off the running ones, closes the browser and prints the summary. Pages that had
+finished stay in the output, with `--out <folder>` too; pages cut off are neither
+output nor counted as errors. `--bare` prints nothing, since its one page was cut
+off. A second Ctrl-C quits at once, which can leave a browser's temporary
+files behind; another SIGTERM or SIGHUP changes nothing.
 
 `2` is deliberately left unused: it's the exit status Go's own runtime uses for
 an unrecovered panic, so a bare `2` from `pobear` always means an actual crash,

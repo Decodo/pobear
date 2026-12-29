@@ -105,6 +105,52 @@ func TestScrapeBuildsSpecFromInput(t *testing.T) {
 	}
 }
 
+func TestToolsPassTheBrowser(t *testing.T) {
+	tests := []struct {
+		name        string
+		args        map[string]any
+		wantUse     string
+		wantBrowser string
+	}{
+		{name: "none", args: map[string]any{}, wantUse: "local"},
+		{name: "render", args: map[string]any{"render": true}, wantUse: "local", wantBrowser: "chrome"},
+		{name: "browser", args: map[string]any{"browser": "brave"}, wantUse: "local", wantBrowser: "brave"},
+		{name: "browser through a proxy", args: map[string]any{"browser": "brave", "render": true, "proxy": "http://proxy.test"}, wantUse: "proxy", wantBrowser: "brave"},
+	}
+	for _, tool := range []string{"scrape", "crawl"} {
+		for _, tt := range tests {
+			t.Run(tool+" "+tt.name, func(t *testing.T) {
+				runner := &fakeRunner{}
+				args := maps.Clone(tt.args)
+				args["url"] = "https://a.test"
+
+				if res := callTool(t, runner, tool, args); res.IsError {
+					t.Fatalf("tool error: %s", resultText(res))
+				}
+				if f := runner.spec.Fetch; f.Use != tt.wantUse || f.Browser != tt.wantBrowser {
+					t.Errorf("fetch = %+v, want use %q and browser %q", f, tt.wantUse, tt.wantBrowser)
+				}
+			})
+		}
+	}
+}
+
+func TestToolsNameTheInputInRunErrors(t *testing.T) {
+	for _, tool := range []string{"scrape", "crawl"} {
+		t.Run(tool, func(t *testing.T) {
+			runner := &fakeRunner{kind: fault.Spec, err: &jobspec.ValidationError{
+				Field: "fetch.browser", Message: "`fetch.browser` must be one of `chrome`, got \"crome\"",
+			}}
+
+			res := callTool(t, runner, tool, map[string]any{"url": "https://a.test", "browser": "crome"})
+
+			if want := `browser must be one of chrome, got "crome"`; !res.IsError || resultText(res) != want {
+				t.Errorf("error %v, text %q; want a tool error %q", res.IsError, resultText(res), want)
+			}
+		})
+	}
+}
+
 func TestScrapePassesTagFilters(t *testing.T) {
 	runner := &fakeRunner{lines: []string{`{"url":"https://a.test","status":200,"data":{"markdown-only-main":"# A"}}`}}
 
@@ -219,9 +265,19 @@ func TestScrapeErrorsAreToolErrors(t *testing.T) {
 			wantText: "geo needs provider to be set",
 		},
 		{
-			name:     "render without a provider",
-			args:     map[string]any{"url": "https://a.test", "render": true},
-			wantText: "render needs provider to be set",
+			name:     "browser with a provider",
+			args:     map[string]any{"url": "https://a.test", "browser": "chrome", "provider": "acme"},
+			wantText: "browser can't be combined with provider yet",
+		},
+		{
+			name:     "browser with a ladder",
+			args:     map[string]any{"url": "https://a.test", "browser": "chrome", "ladder": true},
+			wantText: "browser can't be combined with ladder yet",
+		},
+		{
+			name:     "render with a ladder and no provider",
+			args:     map[string]any{"url": "https://a.test", "render": true, "ladder": true},
+			wantText: "render without provider opens a browser, which can't be combined with ladder yet",
 		},
 		{
 			name:     "negative timeout",

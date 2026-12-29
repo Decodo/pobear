@@ -29,7 +29,8 @@ var crawlTool = &mcp.Tool{
 		"(main content only by default). Stays on the same host and respects robots.txt unless told otherwise. " +
 		"Every page reports its HTTP status and the fetch tier that served it; a blocked or failed page has ok=false, " +
 		"the tier that was tried, the block reason and the error. Content is cut at maxChars per page. " +
-		"Use the scrape tool for a single page.",
+		"Use the scrape tool for a single page. " +
+		renderHint,
 }
 
 type CrawlInput struct {
@@ -69,7 +70,7 @@ func crawlHandler(jobs *command.Jobs) mcp.ToolHandlerFor[CrawlInput, CrawlOutput
 		}
 		records, result, err := jobs.Collect(ctx, spec)
 		if err != nil {
-			return nil, CrawlOutput{}, err
+			return nil, CrawlOutput{}, toolError(err)
 		}
 		return nil, CrawlOutput{
 			Pages:     crawledPages(params.Extract, cmp.Or(in.MaxChars, defaultCrawlMaxChars), records, result),

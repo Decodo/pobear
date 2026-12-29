@@ -1,0 +1,16 @@
+args: scrape {{base}}/x --browser chrome --print-spec
+stdout: |
+    {
+      "version": 1,
+      "source": {
+        "urls": [
+          "{{base}}/x"
+        ]
+      },
+      "fetch": {
+        "use": "local",
+        "browser": "chrome"
+      }
+    }
+stderr: ""
+exit: 0

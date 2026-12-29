@@ -1,7 +1,6 @@
 package wizard
 
 import (
-	"context"
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -54,19 +53,16 @@ type scrapeForm struct {
 	providerManifests []*provider.Manifest
 	status            string
 
-	ctx             context.Context
-	providersDir    string
-	credentialsPath string
+	session session
 }
 
-func newScrapeForm(providerManifests []*provider.Manifest, ctx context.Context, providersDir, credentialsPath string) *scrapeForm {
+func newScrapeForm(providerManifests []*provider.Manifest, s session) *scrapeForm {
 	f := &scrapeForm{
 		state:             newFormState(),
 		providerManifests: providerManifests,
-		ctx:               ctx,
-		providersDir:      providersDir,
-		credentialsPath:   credentialsPath,
+		session:           s,
 	}
+	f.state.browserNames = s.browsers
 	f.rebuild()
 	return f
 }
@@ -116,6 +112,8 @@ func (f *scrapeForm) syncStateFromFields() {
 			f.state.profile = fld.value()
 		case fld.name == "proxyURL":
 			f.state.proxyURL = fld.value()
+		case fld.name == browserFieldName:
+			f.state.browser = browserValue(fld)
 		case strings.HasPrefix(fld.name, "opt."):
 			if skipOptions {
 				continue
@@ -214,7 +212,7 @@ func (f *scrapeForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return f, nil
 			case saveActionName:
 				f.syncStateFromFields()
-				f.status = doSave(f.state, f.providersDir)
+				f.status = doSave(f.state, f.session.paths.Providers)
 				return f, nil
 			case runActionName:
 				f.syncStateFromFields()
@@ -223,16 +221,18 @@ func (f *scrapeForm) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					f.status = "✗ no URLs to scrape"
 					return f, nil
 				}
-				if use, _ := resolveFetchUseAndLadder(f.state.fetchConfig); use == "" {
-					f.status = "✗ configure at least one of Local/Proxy/Provider"
-					return f, nil
+				if !f.state.queryInput {
+					if err := checkTiers(f.state.fetchConfig); err != nil {
+						f.status = formError(err)
+						return f, nil
+					}
 				}
-				if msg := checkProviderCredential(f.state.fetchConfig, f.providersDir, f.credentialsPath); msg != "" {
+				if msg := checkProviderCredential(f.state.fetchConfig, f.session.paths.Providers, f.session.paths.Credentials); msg != "" {
 					f.status = msg
 					return f, nil
 				}
 				progress := newRunProgress(total)
-				runCmd := startRun(f.ctx, f.state, f.providersDir, f.credentialsPath, progress)
+				runCmd := startRun(f.session, f.state, progress)
 				return f, tea.Batch(pushScreen(newRunningScreen(f, progress)), runCmd)
 			}
 		}

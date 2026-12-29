@@ -100,7 +100,7 @@ func (j *Jobs) Collect(ctx context.Context, spec *jobspec.Spec) ([]Record, jobre
 	result, kind, err := j.Runner.Run(ctx, data, jobspec.ModePlain)
 	if err != nil {
 		if _, ok := errors.AsType[*jobspec.ValidationError](err); ok {
-			return nil, jobresult.Result{}, buildErrorToCLIError(err)
+			return nil, jobresult.Result{}, flagErrorToCLIError(err)
 		}
 		if kind != "" {
 			return nil, jobresult.Result{}, fmt.Errorf("%s: %w", kind, err)

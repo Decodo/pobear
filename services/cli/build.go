@@ -2,6 +2,8 @@ package cli
 
 import (
 	"io"
+	"os"
+	"path/filepath"
 
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/cli/internal/command"
@@ -19,23 +21,31 @@ func DefaultProvidersDir() (string, error) {
 	return providerator.DefaultProvidersDir()
 }
 
-func New(providersDir string, coreService *core.Service, credentialsPath, version string, prompt func(label string) (string, error)) *Service {
-	providers := providerator.New(providersDir)
+func DefaultBrowsersDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".pobear", "browsers"), nil
+}
+
+func New(paths core.Paths, coreService *core.Service, version string, prompt func(label string) (string, error)) *Service {
+	providers := providerator.New(paths.Providers)
 	runner := command.NewJobRunner(coreService)
 	mcpJobs := &command.Jobs{
-		Runner:          command.NewJobRunner(core.New(providersDir, credentialsPath, io.Discard)),
+		Runner:          command.NewJobRunner(core.New(paths, io.Discard)),
 		Providers:       providers,
-		CredentialsPath: credentialsPath,
+		CredentialsPath: paths.Credentials,
 	}
 
 	commands := map[string]command.Command{
 		"version":   &command.Version{Version: version},
 		"providers": &command.Providers{Providers: providers},
-		"auth":      &command.Auth{Providers: providers, Prompt: prompt, Path: credentialsPath},
-		"scrape":    &command.Scrape{Runner: runner, Providers: providers, CredentialsPath: credentialsPath},
-		"crawl":     &command.Crawl{Runner: runner, Providers: providers, CredentialsPath: credentialsPath},
+		"auth":      &command.Auth{Providers: providers, Prompt: prompt, Path: paths.Credentials},
+		"scrape":    &command.Scrape{Runner: runner, Providers: providers, CredentialsPath: paths.Credentials},
+		"crawl":     &command.Crawl{Runner: runner, Providers: providers, CredentialsPath: paths.Credentials},
 		"run":       &command.Run{Parser: jobspecParser{}, Runner: runner, Providers: providers},
-		"wizard":    &wizard.Wizard{Providers: providers, CredentialsPath: credentialsPath},
+		"wizard":    &wizard.Wizard{Providers: providers, Paths: paths},
 		"mcp":       &mcpserver.Command{Jobs: mcpJobs, Version: version},
 	}
 
