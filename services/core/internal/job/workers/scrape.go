@@ -3,6 +3,7 @@ package workers
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"github.com/Decodo/pobear/pkg/fault"
 	"github.com/Decodo/pobear/pkg/jobresult"
@@ -31,6 +32,7 @@ type EmitGate func(finalURL string) (reason string, blocked bool)
 
 type FetchError struct {
 	Tier     string
+	Step     string
 	Status   int
 	Reason   string
 	Attempts []jobresult.Attempt
@@ -61,10 +63,11 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, target, parentURL 
 		if result != nil {
 			fetchErr = &FetchError{
 				Tier:     result.Tier,
+				Step:     result.Step,
 				Status:   result.Status,
 				Reason:   result.Reason,
 				Attempts: toAttempts(result.Attempts),
-				Err:      fault.WithReason(result.Reason, fetchErr),
+				Err:      fault.WithSteps(stepsTried(result.Attempts), fault.WithReason(result.Reason, fetchErr)),
 			}
 		}
 		return nil, "", fetchKind, fetchErr
@@ -88,6 +91,7 @@ func (s *Scrape) Run(ctx context.Context, spec *jobspec.Spec, target, parentURL 
 		Depth:     depth,
 		Data:      data,
 		Tier:      result.Tier,
+		Step:      result.Step,
 	}
 	if len(spec.Source.Queries) > 0 {
 		item.Query = target
@@ -117,13 +121,23 @@ func attemptsOutput(attempts []tiers.Attempt) (blockReason string, out []sinks.A
 	return blockReason, toAttempts(attempts)
 }
 
+func stepsTried(attempts []tiers.Attempt) []string {
+	var steps []string
+	for _, a := range attempts {
+		if a.Step != "" && !slices.Contains(steps, a.Step) {
+			steps = append(steps, a.Step)
+		}
+	}
+	return steps
+}
+
 func toAttempts(attempts []tiers.Attempt) []jobresult.Attempt {
 	if len(attempts) == 0 {
 		return nil
 	}
 	out := make([]jobresult.Attempt, 0, len(attempts))
 	for _, a := range attempts {
-		out = append(out, jobresult.Attempt{Tier: a.Tier, Status: a.Status, Reason: a.Reason, Ms: a.Duration.Milliseconds()})
+		out = append(out, jobresult.Attempt{Tier: a.Tier, Step: a.Step, Status: a.Status, Reason: a.Reason, Ms: a.Duration.Milliseconds()})
 	}
 	return out
 }

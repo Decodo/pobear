@@ -8,7 +8,7 @@ import (
 )
 
 func TestBuildFetchClientsFingerprintsProxyEvenWhenUseIsLocal(t *testing.T) {
-	fetch := jobspec.Fetch{Use: "local", Ladder: true, Profile: "chrome", Proxy: "http://p.test"}
+	fetch := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Profile: "chrome", Proxy: "http://p.test"}
 
 	_, proxyClient, err := buildFetchClients(fetch)
 	if err != nil {

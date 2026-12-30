@@ -47,7 +47,7 @@ func TestCheckTemplateInput(t *testing.T) {
 			wantMessage: "`source.crawl` needs a provider template whose `input` is `url`; acme template `search` takes `query`",
 		},
 		{
-			name: "ladder up to a query template", source: urls, fetch: jobspec.Fetch{Use: "local", Ladder: true, Name: "acme", Template: "search"},
+			name: "ladder up to a query template", source: urls, fetch: jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Name: "acme", Template: "search"},
 			wantField:   "fetch.template",
 			wantMessage: "`source.urls` needs a provider template whose `input` is `url`; acme template `search` takes `query`",
 		},

@@ -26,6 +26,8 @@ type fakeDriver struct {
 	page       *fakePage
 }
 
+func (d *fakeDriver) Check(context.Context) error { return nil }
+
 func (d *fakeDriver) Start(ctx context.Context) error {
 	if !sleepCtx(ctx, d.startTakes) {
 		return ctx.Err()
@@ -174,6 +176,8 @@ func TestBrowserFetch(t *testing.T) {
 }
 
 type pageDriver struct{ loadTakes time.Duration }
+
+func (d pageDriver) Check(context.Context) error { return nil }
 
 func (d pageDriver) Start(context.Context) error { return nil }
 func (d pageDriver) Close() error                { return nil }

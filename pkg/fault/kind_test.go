@@ -71,6 +71,8 @@ func TestFormatFailureWithReason(t *testing.T) {
 		{name: "reason differs from kind", kind: fault.Blocked, err: fault.WithReason("status-403", base), want: "https://a.test [blocked: status-403]: tiers: http status 403"},
 		{name: "reason equals kind", kind: fault.Timeout, err: fault.WithReason("timeout", base), want: "https://a.test [timeout]: tiers: http status 403"},
 		{name: "reason found through wrapping", kind: fault.Blocked, err: fmt.Errorf("scrape: %w", fault.WithReason("empty-page", base)), want: "https://a.test [blocked: empty-page]: scrape: tiers: http status 403"},
+		{name: "steps", kind: fault.Blocked, err: fault.WithSteps([]string{"local", "local+chrome"}, fault.WithReason("status-403", base)), want: "https://a.test [blocked: status-403] after local, local+chrome: tiers: http status 403"},
+		{name: "no steps", kind: fault.Blocked, err: fault.WithSteps(nil, base), want: "https://a.test [blocked]: tiers: http status 403"},
 		{name: "no reason", kind: fault.Blocked, err: base, want: "https://a.test [blocked]: tiers: http status 403"},
 	}
 	for _, c := range cases {

@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local, headless]}
+wantErr: true
+wantField: "fetch.ladder[1]"
+wantMessage: "`fetch.ladder[1]`: step \"headless\" must start with local, proxy or provider"

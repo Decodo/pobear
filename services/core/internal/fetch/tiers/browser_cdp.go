@@ -61,12 +61,16 @@ func (d *CDPDriver) Start(ctx context.Context) error {
 }
 
 func (d *CDPDriver) launch(ctx context.Context) error {
-	if d.Executable != "" {
-		if err := rejectFirefox(ctx, d.Executable); err != nil {
+	executable := d.Executable
+	if executable == "" {
+		var err error
+		if executable, err = findChrome(); err != nil {
 			return err
 		}
+	} else if err := rejectFirefox(ctx, executable); err != nil {
+		return err
 	}
-	opts := d.options()
+	opts := append(d.options(), chromedp.ExecPath(executable))
 	if d.Proxy != "" {
 		server, user, err := chromeProxy(d.Proxy)
 		if err != nil {
@@ -110,9 +114,6 @@ func (d *CDPDriver) options() []chromedp.ExecAllocatorOption {
 		chromedp.Flag("disable-component-update", true),
 		chromedp.WindowSize(1280, 720),
 		chromedp.Headless,
-	}
-	if d.Executable != "" {
-		opts = append(opts, chromedp.ExecPath(d.Executable))
 	}
 	for _, arg := range d.Args {
 		name, value, hasValue := strings.Cut(strings.TrimPrefix(arg, "--"), "=")

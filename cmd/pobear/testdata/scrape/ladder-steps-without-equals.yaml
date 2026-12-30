@@ -1,0 +1,5 @@
+args: scrape --ladder local,local+chrome {{base}}/x
+stdout: ""
+stderr: |
+    pobear: --ladder needs an = before its steps: --ladder=local,local+chrome
+exit: 3

@@ -1,0 +1,5 @@
+args: scrape --query iphone --ladder=provider+decodo
+stdout: ""
+stderr: |
+    pobear: --query can't be combined with steps in --ladder: a provider step uses the provider's default template
+exit: 3

@@ -82,6 +82,13 @@ response: {body: "$.html"}
 		{name: "geo not set", args: "run -", spec: providerSpec("decodo", nil), wantStderr: geoWarning + summary},
 		{name: "geo set", args: "run -", spec: providerSpec("decodo", map[string]any{"geo": "kr"}), wantStderr: summary},
 		{name: "empty geo opts out", args: "run -", spec: providerSpec("decodo", map[string]any{"geo": ""}), wantStderr: summary},
+		{
+			name: "one of several providers", args: "run -",
+			spec: &jobspec.Spec{Version: 1, Source: jobspec.Source{URLs: []string{"https://example.com"}}, Fetch: jobspec.Fetch{
+				Ladder: jobspec.Ladder{Steps: []jobspec.Step{{Route: "local"}, {Route: "provider", Provider: "decodo"}, {Route: "provider", Provider: "decodo", Render: true}}},
+			}},
+			wantStderr: "pobear: warning: no geo set for decodo (template universal), using \"us\"; set fetch.providers.decodo.options.geo to choose\n" + summary,
+		},
 		{name: "print-spec does not warn", args: "run - --print-spec", spec: providerSpec("decodo", nil), wantStderr: ""},
 		{name: "unknown provider is left to core", args: "run -", spec: providerSpec("bogus", nil), wantStderr: summary},
 		{name: "no providers wired", args: "run -", spec: providerSpec("decodo", nil), noProvider: true, wantStderr: summary},

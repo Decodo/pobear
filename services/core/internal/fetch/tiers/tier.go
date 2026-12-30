@@ -11,12 +11,14 @@ type Result struct {
 	Body     []byte
 	FinalURL string
 	Tier     string
+	Step     string
 	Reason   string
 	Attempts []Attempt
 }
 
 type Attempt struct {
 	Tier     string
+	Step     string
 	Status   int
 	Reason   string
 	Kind     fault.Kind

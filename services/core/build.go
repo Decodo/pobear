@@ -48,20 +48,17 @@ func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (job.Result,
 	if err != nil {
 		return job.Result{}, err
 	}
-	if verr := checkTemplateInput(manifestLookup(manifests), spec); verr != nil {
-		return job.Result{}, verr
+	if err := e.checkProviders(manifests, spec); err != nil {
+		return job.Result{}, err
 	}
 
-	var browser *tiers.Browser
-	if spec.Fetch.Browser != "" {
-		browser, err = e.startBrowser(ctx, spec.Fetch)
-		if err != nil {
-			return job.Result{}, err
-		}
-		defer browser.Close()
+	opened, err := e.openBrowsers(ctx, spec.Fetch)
+	if err != nil {
+		return job.Result{}, err
 	}
+	defer opened.close()
 
-	fetcher, err := e.createFetcher(manifests, spec, browser)
+	fetcher, err := e.createFetcher(manifests, spec, opened)
 	if err != nil {
 		return job.Result{}, err
 	}
@@ -143,7 +140,7 @@ func buildFetchClients(fetch jobspec.Fetch) (localClient, proxyClient *http.Clie
 	return localClient, proxyClient, nil
 }
 
-func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobspec.Spec, browser *tiers.Browser) (*fetch.Fetcher, error) {
+func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobspec.Spec, opened stepBrowsers) (*fetch.Fetcher, error) {
 	localClient, proxyClient, err := buildFetchClients(spec.Fetch)
 	if err != nil {
 		return nil, err
@@ -162,8 +159,8 @@ func (e *liveExecutor) createFetcher(manifests []*provider.Manifest, spec *jobsp
 			Throttle:        throttle,
 		},
 	}
-	if browser != nil {
-		tierMap[spec.Fetch.Use] = browser
+	for step, browser := range opened {
+		tierMap[step] = browser
 	}
 	fetcher := fetch.NewFetcher(tierMap, spec.Limits.Concurrency, spec.Limits.Retries, fetch.Backoff, throttle)
 	return fetcher, nil

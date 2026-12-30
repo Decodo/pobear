@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --ladder=local,provider+decodo --template amazon
+stdout: ""
+stderr: |
+    pobear: --template can't be combined with steps in --ladder: a provider step uses the provider's default template
+exit: 3

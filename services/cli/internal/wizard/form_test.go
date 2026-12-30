@@ -46,7 +46,7 @@ func findField(fields []field, name string) (field, bool) {
 
 func TestComputeFieldsDefaultState(t *testing.T) {
 	fields := computeFields(newFormState())
-	want := []string{"url", "localTier", "proxyTier", "providerTier", "browser", "extract", "concurrency", "retries", "saveAction", "runAction"}
+	want := []string{"url", "localTier", "proxyTier", "providerTier", "browser", "ladder", "extract", "concurrency", "retries", "saveAction", "runAction"}
 	got := fieldNames(fields)
 	if len(got) != len(want) {
 		t.Fatalf("got fields %v, want %v", got, want)

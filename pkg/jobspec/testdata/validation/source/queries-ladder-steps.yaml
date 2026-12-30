@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {queries: [iphone]}
+  fetch: {ladder: [provider+decodo, provider+acme]}
+wantErr: true
+wantField: "source.queries"
+wantMessage: "`source.queries` can't be combined with a list of steps in `fetch.ladder`; a provider step uses the provider's default template"

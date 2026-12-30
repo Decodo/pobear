@@ -3,7 +3,6 @@ package fetch
 import (
 	"context"
 	"errors"
-	"slices"
 	"time"
 
 	"github.com/Decodo/pobear/pkg/fault"
@@ -53,22 +52,29 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (
 	var kind fault.Kind
 	var attempts []tiers.Attempt
 
-	ladder := ladderFor(cfg)
-	for i, tierName := range ladder {
-		tier, ok := f.tiers[tierName]
+	steps := cfg.Steps()
+	for i, step := range steps {
+		tier, ok := f.tiers[tierKey(step)]
 		if !ok {
 			return nil, "", ErrUnknownTier
 		}
 
-		hasNext := i < len(ladder)-1
+		hasNext := i < len(steps)-1
 		var rung []tiers.Attempt
-		result, kind, rung, err = f.fetchTierWithRetries(ctx, tierName, tier, cfg, target, hasNext)
+		result, kind, rung, err = f.fetchTierWithRetries(ctx, step.Route, tier, cfg.ForStep(step), target, hasNext)
+		stepName := ""
+		if len(cfg.Ladder.Steps) > 0 {
+			stepName = step.String()
+		}
+		for i := range rung {
+			rung[i].Step = stepName
+		}
 		attempts = append(attempts, rung...)
 		if result == nil && kind != "" {
 			result = &tiers.Result{}
 		}
 		if result != nil {
-			result.Tier = tierName
+			result.Tier, result.Step = step.Route, stepName
 			result.Attempts = attempts
 			if result.Reason == "" {
 				result.Reason = string(kind)
@@ -130,39 +136,11 @@ func newAttempt(tierName string, result *tiers.Result, kind fault.Kind, d time.D
 	return a
 }
 
-func ladderFor(cfg jobspec.Fetch) []string {
-	if !cfg.Ladder {
-		return []string{cfg.Use}
+func tierKey(step jobspec.Step) string {
+	if step.Browser != "" {
+		return step.String()
 	}
-	start := slices.Index(jobspec.FetchTierOrder, cfg.Use)
-	if start < 0 {
-		return []string{cfg.Use}
-	}
-	var ladder []string
-	for _, t := range jobspec.FetchTierOrder[start:] {
-		if configured(cfg, t) {
-			ladder = append(ladder, t)
-		}
-	}
-	return ladder
-}
-
-// configured reports whether tier has what it needs to be used as a rung on
-// the ladder. It's only ever called for tiers at or above cfg.Use (see
-// ladderFor), so tier == "local" always takes the tier == cfg.Use branch --
-// local needs no fields of its own to be configured.
-func configured(cfg jobspec.Fetch, tier string) bool {
-	if tier == cfg.Use {
-		return true
-	}
-	switch tier {
-	case "proxy":
-		return cfg.Proxy != ""
-	case "provider":
-		return cfg.Name != ""
-	default:
-		return false
-	}
+	return step.Route
 }
 
 func escalates(k fault.Kind) bool {

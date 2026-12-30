@@ -81,8 +81,17 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) 
 		}
 	}
 
-	resp, err := p.Client.Do(req)
+	reqCtx, cancel, timeout := stepTimeout(ctx, cfg)
+	defer cancel()
+	timedOut := func() bool {
+		return ctx.Err() == nil && errors.Is(reqCtx.Err(), context.DeadlineExceeded)
+	}
+
+	resp, err := p.Client.Do(req.WithContext(reqCtx))
 	if err != nil {
+		if timedOut() {
+			return nil, fault.Timeout, providerTimeoutError(timeout)
+		}
 		if errors.Is(err, context.DeadlineExceeded) {
 			return nil, fault.Timeout, redactSecret(err, secret)
 		}
@@ -92,6 +101,9 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) 
 
 	respBody, err := io.ReadAll(resp.Body)
 	if err != nil {
+		if timedOut() {
+			return nil, fault.Timeout, providerTimeoutError(timeout)
+		}
 		return nil, fault.Network, err
 	}
 
@@ -126,6 +138,19 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) 
 		return result, fault.Blocked, fmt.Errorf("tiers: provider status %d: near-empty page (%d visible characters)", status, visible)
 	}
 	return result, "", nil
+}
+
+func stepTimeout(ctx context.Context, cfg jobspec.Fetch) (context.Context, context.CancelFunc, time.Duration) {
+	d, err := time.ParseDuration(cfg.Timeout)
+	if len(cfg.Ladder.Steps) == 0 || err != nil || d <= 0 {
+		return ctx, func() {}, 0
+	}
+	stepCtx, cancel := context.WithTimeout(ctx, d)
+	return stepCtx, cancel, d
+}
+
+func providerTimeoutError(d time.Duration) error {
+	return fmt.Errorf("tiers: the provider didn't answer within %s", d)
 }
 
 func redactSecret(err error, secret string) error {

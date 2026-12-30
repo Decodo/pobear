@@ -102,7 +102,7 @@ func TestDocsItemFieldsAreTheDocumentedSet(t *testing.T) {
 		t.Fatalf("output is not valid JSON: %v", err)
 	}
 
-	want := []string{"url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "blockReason", "attempts"}
+	want := []string{"url", "query", "finalUrl", "parentUrl", "status", "body", "depth", "data", "tier", "step", "blockReason", "attempts"}
 	if !reflect.DeepEqual(payload.Output.Item, want) {
 		t.Errorf("itemFields = %v, want %v", payload.Output.Item, want)
 	}

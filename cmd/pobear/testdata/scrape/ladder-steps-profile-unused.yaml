@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --ladder=local+chrome --profile safari
+stdout: ""
+stderr: |
+    pobear: --profile isn't used by any step in --ladder: it's for local and proxy without a browser
+exit: 3

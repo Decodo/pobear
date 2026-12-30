@@ -24,6 +24,7 @@ type fetchConfig struct {
 	providerOptions map[string]string
 	browser         string
 	browserNames    []string
+	ladder          string
 }
 
 func newFetchConfig() fetchConfig {
@@ -32,7 +33,7 @@ func newFetchConfig() fetchConfig {
 
 func (c fetchConfig) equal(o fetchConfig) bool {
 	return c.localConfigured == o.localConfigured && c.profile == o.profile && c.proxyURL == o.proxyURL &&
-		c.providerName == o.providerName && c.templateName == o.templateName && c.browser == o.browser &&
+		c.providerName == o.providerName && c.templateName == o.templateName && c.browser == o.browser && c.ladder == o.ladder &&
 		maps.Equal(c.providerOptions, o.providerOptions)
 }
 
@@ -129,10 +130,14 @@ func fetchTierRows(c fetchConfig, queryInput bool) []field {
 		tierRowField("proxyTier", "Proxy", c.tierConfigured("proxy"), c.proxyURL),
 		providerRow,
 		browserField(c),
+		wideTextField(ladderFieldName, "Ladder", "(your own steps, e.g. local,local+chrome,provider)", c.ladder),
 	}
 }
 
-const browserFieldName = "browser"
+const (
+	browserFieldName = "browser"
+	ladderFieldName  = "ladder"
+)
 
 func browserField(c fetchConfig) field {
 	current, hint := c.browser, "(runs the page's JavaScript; Profile isn't used)"
@@ -150,11 +155,14 @@ func browserValue(f field) string {
 }
 
 func checkTiers(c fetchConfig) error {
+	if strings.TrimSpace(c.ladder) != "" {
+		return checkLadder(c)
+	}
 	switch {
 	case c.browser != "" && c.tierConfigured("provider"):
-		return errors.New("Browser can't be combined with Provider yet: set Browser to off or clear Provider") //nolint:staticcheck // starts with the form's own label
+		return errors.New("Browser can't be combined with Provider: use Ladder, e.g. local+chrome,provider") //nolint:staticcheck // starts with the form's own label
 	case c.browser != "" && len(ladderTiers(c)) > 1:
-		return errors.New("Browser works with Local or Proxy, not both yet: clear one of them") //nolint:staticcheck // starts with the form's own label
+		return errors.New("Browser works with Local or Proxy, not both: use Ladder, e.g. local,proxy+chrome") //nolint:staticcheck // starts with the form's own label
 	case c.browser == "" && len(ladderTiers(c)) == 0:
 		return errors.New("configure at least one of Local/Proxy/Provider")
 	}

@@ -28,18 +28,19 @@ type CrawlSource struct {
 }
 
 type Fetch struct {
-	Use         string            `yaml:"use" json:"use"`
-	Name        string            `yaml:"name,omitempty" json:"name,omitempty"`
-	Template    string            `yaml:"template,omitempty" json:"template,omitempty"`
-	Proxy       string            `yaml:"proxy,omitempty" json:"proxy,omitempty"`
-	Browser     string            `yaml:"browser,omitempty" json:"browser,omitempty"`
-	Profile     string            `yaml:"profile,omitempty" json:"profile,omitempty"`
-	Options     map[string]any    `yaml:"options,omitempty" json:"options,omitempty"`
-	Timeout     string            `yaml:"timeout,omitempty" json:"timeout,omitempty"`
-	NoRedirects bool              `yaml:"noRedirects,omitempty" json:"noRedirects,omitempty"`
-	Headers     map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
-	Ladder      bool              `yaml:"ladder,omitempty" json:"ladder,omitempty"`
-	Expect      string            `yaml:"expect,omitempty" json:"expect,omitempty"`
+	Use         string                      `yaml:"use,omitempty" json:"use,omitempty"`
+	Name        string                      `yaml:"name,omitempty" json:"name,omitempty"`
+	Template    string                      `yaml:"template,omitempty" json:"template,omitempty"`
+	Proxy       string                      `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+	Browser     string                      `yaml:"browser,omitempty" json:"browser,omitempty"`
+	Profile     string                      `yaml:"profile,omitempty" json:"profile,omitempty"`
+	Options     map[string]any              `yaml:"options,omitempty" json:"options,omitempty"`
+	Timeout     string                      `yaml:"timeout,omitempty" json:"timeout,omitempty"`
+	NoRedirects bool                        `yaml:"noRedirects,omitempty" json:"noRedirects,omitempty"`
+	Headers     map[string]string           `yaml:"headers,omitempty" json:"headers,omitempty"`
+	Ladder      Ladder                      `yaml:"ladder,omitempty" json:"ladder,omitzero"`
+	Providers   map[string]ProviderSettings `yaml:"providers,omitempty" json:"providers,omitempty"`
+	Expect      string                      `yaml:"expect,omitempty" json:"expect,omitempty"`
 }
 
 type Limits struct {

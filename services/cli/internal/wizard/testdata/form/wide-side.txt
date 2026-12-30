@@ -6,8 +6,9 @@ width=160 height=20 cursor=0 localConfigured=0 proxyURL= providerName= templateN
                           │› URL            (one per line)                                                     │                                                
                           │  Local          — not set      (enter to configure)                                │                                                
                           │  Proxy          — not set      (enter to configure)                                │                                                
-                          │  Provider       — not set      (enter to configure)                                │       __         __                            
-                          │  Browser        off            (←/→ to load pages in an installed browser)         │      (  \_______/  )                           
+                          │  Provider       — not set      (enter to configure)                                │                                                
+                          │  Browser        off            (←/→ to load pages in an installed browser)         │       __         __                            
+                          │  Ladder                        (your own steps, e.g. local,local+chrome,provider)  │      (  \_______/  )                           
                           │  Extract        markdown       (the whole page as Markdown)                        │      /   •     •   \                           
                           │    Include tags (CSS selectors, one per line)                                      │     |      (ᴥ)      |                          
                           │    Exclude tags (CSS selectors, one per line)                                      │      \   <°)))><   /                           
@@ -18,5 +19,4 @@ width=160 height=20 cursor=0 localConfigured=0 proxyURL= providerName= templateN
                           │                                                                                    │                                                
                           └────────────────────────────────────────────────────────────────────────────────────┘                                                
                           ↑/↓ move   enter edit   esc back                                                                                                      
-                                                                                                                                                                
                                                                                                                                                                 

@@ -1,0 +1,25 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local+chrome, provider, provider+render, provider+acme], name: decodo, options: {geo: us}}
+wantErr: false
+wantSpec:
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch:
+    ladder: [local+chrome, provider, provider+render, provider+acme]
+    name: decodo
+    options: {geo: us}
+    timeout: 30s
+    noRedirects: false
+    headers: {}
+  limits:
+    concurrency: 8
+    rps: 0
+    retries: 3
+    backoff: exponential
+    pluginConcurrency: 0
+    pluginTimeout: 30s
+  stages: []
+  sink:
+    use: stdout

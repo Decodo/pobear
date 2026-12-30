@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local], browser: chrome}
+wantErr: true
+wantField: "fetch.browser"
+wantMessage: "`fetch.browser` can't be combined with a list of steps in `fetch.ladder`; name the browser in a step, e.g. `local+chrome`"

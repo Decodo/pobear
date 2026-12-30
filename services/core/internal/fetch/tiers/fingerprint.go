@@ -36,14 +36,8 @@ func NewFingerprintedClient(profile, proxyRawURL string) (*http.Client, error) {
 
 	var proxyURL *url.URL
 	if proxyRawURL != "" {
-		proxyURL, err = url.Parse(proxyRawURL)
-		if err != nil {
-			return nil, fmt.Errorf("tiers: invalid proxy URL: %w", err)
-		}
-		switch proxyURL.Scheme {
-		case "http", "https", "socks5", "socks5h":
-		default:
-			return nil, fmt.Errorf("tiers: proxy scheme %q not supported (only http/https/socks5)", proxyURL.Scheme)
+		if proxyURL, err = ParseProxyURL(proxyRawURL); err != nil {
+			return nil, err
 		}
 	}
 
@@ -62,6 +56,19 @@ func NewFingerprintedClient(profile, proxyRawURL string) (*http.Client, error) {
 		}
 	}
 	return &http.Client{Transport: transport}, nil
+}
+
+func ParseProxyURL(raw string) (*url.URL, error) {
+	proxyURL, err := url.Parse(raw)
+	if err != nil {
+		return nil, fmt.Errorf("tiers: invalid proxy URL: %w", err)
+	}
+	switch proxyURL.Scheme {
+	case "http", "https", "socks5", "socks5h":
+		return proxyURL, nil
+	default:
+		return nil, fmt.Errorf("tiers: proxy scheme %q not supported (only http/https/socks5)", proxyURL.Scheme)
+	}
 }
 
 func dialFingerprinted(ctx context.Context, network, addr string, helloID utls.ClientHelloID, proxyURL *url.URL) (net.Conn, error) {

@@ -137,6 +137,45 @@ func parseOptionValues(m map[string]any, field, typ string) ([]string, *Validati
 	return values, nil
 }
 
+func (o Option) CheckValue(v any) error {
+	switch o.Type {
+	case "enum":
+		if s, ok := v.(string); !ok || !slices.Contains(o.Values, s) {
+			return fmt.Errorf("must be one of %s, got %v", utils.BacktickList(o.Values), v)
+		}
+	case "int":
+		n, ok := v.(int)
+		switch {
+		case !ok:
+			return fmt.Errorf("must be an int, got %#v", v)
+		case o.Min != nil && n < *o.Min:
+			return fmt.Errorf("must be >= %d, got %d", *o.Min, n)
+		case o.Max != nil && n > *o.Max:
+			return fmt.Errorf("must be <= %d, got %d", *o.Max, n)
+		}
+	case "bool":
+		if _, ok := v.(bool); !ok {
+			return fmt.Errorf("must be a bool, got %#v", v)
+		}
+	case "string":
+		s, ok := v.(string)
+		if !ok {
+			return fmt.Errorf("must be a string, got %v; quote the value", v)
+		}
+		if o.Pattern == "" {
+			return nil
+		}
+		matched, err := regexp.MatchString(o.Pattern, s)
+		if err != nil {
+			return err
+		}
+		if !matched {
+			return fmt.Errorf("must match pattern %q, got %q", o.Pattern, s)
+		}
+	}
+	return nil
+}
+
 func validateOptionDefault(v any, typ string, values []string, pattern string, min, max *int, field string) *ValidationError {
 	switch typ {
 	case "enum":

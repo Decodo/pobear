@@ -34,6 +34,7 @@ type Record struct {
 	Body        string              `json:"body"`
 	Data        map[string]any      `json:"data"`
 	Tier        string              `json:"tier"`
+	Step        string              `json:"step"`
 	BlockReason string              `json:"blockReason"`
 	Attempts    []jobresult.Attempt `json:"attempts"`
 }

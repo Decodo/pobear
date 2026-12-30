@@ -32,44 +32,13 @@ func buildJobSpec(state formState, providersDir string) (*jobspec.Spec, error) {
 		}
 	}
 
-	if err := checkTiers(state.fetchConfig); err != nil {
+	in, err := buildFetchInput(state.fetchConfig, providersDir, false)
+	if err != nil {
 		return nil, err
 	}
-	fetchUse, ladder := resolveFetchUseAndLadder(state.fetchConfig)
 
-	profile, proxy, providerName, templateName := "", "", "", ""
-	var options map[string]any
-	if state.browser == "" && (state.localConfigured || state.proxyURL != "") {
-		profile = state.profile
-	}
-	if state.proxyURL != "" {
-		proxy = state.proxyURL
-	}
-	if state.providerName != "" {
-		providerName = state.providerName
-		var err error
-		templateName, options, err = resolveProviderOptions(state.fetchConfig, providersDir, false)
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	in := jobgen.Input{
-		URLs:        urlList(state),
-		FetchUse:    fetchUse,
-		Ladder:      ladder,
-		Proxy:       proxy,
-		Provider:    providerName,
-		Template:    templateName,
-		Options:     options,
-		Browser:     state.browser,
-		Profile:     profile,
-		Timeout:     "30s",
-		Stages:      buildStages(state.extractConfig),
-		Concurrency: &concurrency,
-		Retries:     &retries,
-		SinkUse:     "stdout",
-	}
+	in.URLs, in.Timeout, in.Stages, in.SinkUse = urlList(state), "30s", buildStages(state.extractConfig), "stdout"
+	in.Concurrency, in.Retries = &concurrency, &retries
 	return jobgen.Build(in)
 }
 
@@ -130,7 +99,7 @@ func doRun(ctx context.Context, state formState, paths core.Paths, progress *run
 	runner := command.NewJobRunner(core.New(paths, out))
 	result, _, err := runner.Run(ctx, data, jobspec.ModePlain)
 	if err != nil {
-		return "✗ " + err.Error(), nil
+		return formError(err), nil
 	}
 
 	rows := buildResultRows(result.Items, parseSinkItems(captured.Bytes()), state.extract == "bare")

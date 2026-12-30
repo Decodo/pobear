@@ -53,6 +53,9 @@ func (s *Scrape) Run(ctx context.Context, args []string, stdin io.Reader, stdout
 			"For a provider template that takes a search term or product ID instead of a\n" +
 			"URL, leave the argument out and pass --query (repeatable) or --query-file.",
 		Args: func(cmd *cobra.Command, args []string) error {
+			if err := f.ladder.checkArgs(args); err != nil {
+				return err
+			}
 			if len(queryFlags) == 0 && queryFile == "" {
 				return requireExactlyOne("scrape requires a URL or file argument")(cmd, args)
 			}

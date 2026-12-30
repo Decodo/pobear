@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {ladder: [local, true]}
+wantErr: true
+wantField: "fetch.ladder[1]"
+wantMessage: "`fetch.ladder[1]`: a step must be text, e.g. `local`, got true"

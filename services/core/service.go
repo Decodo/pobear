@@ -36,5 +36,8 @@ func (s *Service) Run(ctx context.Context, data []byte, mode jobspec.Mode) (job.
 	if _, ok := errors.AsType[*jobspec.ValidationError](err); ok {
 		return result, fault.Spec, err
 	}
+	if _, ok := errors.AsType[*missingCredentialError](err); ok {
+		return result, fault.Auth, err
+	}
 	return result, "", err
 }

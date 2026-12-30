@@ -111,6 +111,18 @@ func TestValidationFixtures(t *testing.T) {
 			if fx.WantSpec != nil && !reflect.DeepEqual(spec, fx.WantSpec) {
 				t.Fatalf("spec mismatch\n got: %#v\nwant: %#v", spec, fx.WantSpec)
 			}
+
+			written, err := yaml.Marshal(spec)
+			if err != nil {
+				t.Fatalf("write the spec back: %v", err)
+			}
+			again, err := jobspec.Parse(written, mode)
+			if err != nil {
+				t.Fatalf("read the written spec: %v\n%s", err, written)
+			}
+			if !reflect.DeepEqual(again, spec) {
+				t.Fatalf("spec changed after writing and reading it\n got: %#v\nwant: %#v", again, spec)
+			}
 		})
 	}
 }

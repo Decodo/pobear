@@ -1,6 +1,5 @@
-width=100 height=30 cursor=5 localConfigured=0 proxyURL= providerName= templateName= queryInput=0 extract=markdown cssFields=
+width=100 height=30 cursor=6 localConfigured=0 proxyURL= providerName= templateName= queryInput=0 extract=markdown cssFields=
 ---
-                                                                                                    
                                                                                                     
                                                                                                     
                                             __         __                                           
@@ -17,6 +16,7 @@ width=100 height=30 cursor=5 localConfigured=0 proxyURL= providerName= templateN
        │  Proxy          — not set      (enter to configure)                                │       
        │  Provider       — not set      (enter to configure)                                │       
        │  Browser        off            (←/→ to load pages in an installed browser)         │       
+       │  Ladder                        (your own steps, e.g. local,local+chrome,provider)  │       
        │› Extract        markdown       (the whole page as Markdown)                        │       
        │    Include tags (CSS selectors, one per line)                                      │       
        │    Exclude tags (CSS selectors, one per line)                                      │       

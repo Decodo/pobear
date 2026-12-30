@@ -26,6 +26,8 @@ type Input struct {
 	Crawl               *CrawlInput
 	FetchUse            string
 	Ladder              bool
+	Steps               []jobspec.Step
+	Providers           map[string]jobspec.ProviderSettings
 	Proxy               string
 	Provider            string
 	Template            string
@@ -104,7 +106,16 @@ func buildSourceDoc(in Input) map[string]any {
 }
 
 func buildFetchDoc(in Input) map[string]any {
-	fetch := map[string]any{"use": in.FetchUse}
+	fetch := map[string]any{}
+	if in.FetchUse != "" {
+		fetch["use"] = in.FetchUse
+	}
+	if len(in.Steps) > 0 {
+		fetch["ladder"] = in.Steps
+	}
+	if len(in.Providers) > 0 {
+		fetch["providers"] = in.Providers
+	}
 	if in.Ladder {
 		fetch["ladder"] = in.Ladder
 	}
@@ -224,18 +235,19 @@ type minimalCrawlSource struct {
 }
 
 type minimalFetch struct {
-	Use         string            `json:"use"`
-	Ladder      *bool             `json:"ladder,omitempty"`
-	Name        *string           `json:"name,omitempty"`
-	Template    *string           `json:"template,omitempty"`
-	Proxy       *string           `json:"proxy,omitempty"`
-	Browser     *string           `json:"browser,omitempty"`
-	Profile     *string           `json:"profile,omitempty"`
-	Options     map[string]any    `json:"options,omitempty"`
-	Timeout     *string           `json:"timeout,omitempty"`
-	NoRedirects *bool             `json:"noRedirects,omitempty"`
-	Headers     map[string]string `json:"headers,omitempty"`
-	Expect      *string           `json:"expect,omitempty"`
+	Use         string                              `json:"use,omitempty"`
+	Ladder      *jobspec.Ladder                     `json:"ladder,omitempty"`
+	Name        *string                             `json:"name,omitempty"`
+	Template    *string                             `json:"template,omitempty"`
+	Proxy       *string                             `json:"proxy,omitempty"`
+	Browser     *string                             `json:"browser,omitempty"`
+	Profile     *string                             `json:"profile,omitempty"`
+	Options     map[string]any                      `json:"options,omitempty"`
+	Providers   map[string]jobspec.ProviderSettings `json:"providers,omitempty"`
+	Timeout     *string                             `json:"timeout,omitempty"`
+	NoRedirects *bool                               `json:"noRedirects,omitempty"`
+	Headers     map[string]string                   `json:"headers,omitempty"`
+	Expect      *string                             `json:"expect,omitempty"`
 }
 
 type minimalLimits struct {
@@ -299,13 +311,14 @@ func minimalFetchFrom(r, d jobspec.Fetch) minimalFetch {
 	}
 	return minimalFetch{
 		Use:         r.Use,
-		Ladder:      diffBool(r.Ladder, d.Ladder),
+		Ladder:      diffLadder(r.Ladder, d.Ladder),
 		Name:        diffString(r.Name, d.Name),
 		Template:    diffString(r.Template, d.Template),
 		Proxy:       diffString(r.Proxy, d.Proxy),
 		Browser:     diffString(r.Browser, d.Browser),
 		Profile:     profile,
 		Options:     diffMap(r.Options, d.Options),
+		Providers:   r.Providers,
 		Timeout:     diffString(r.Timeout, d.Timeout),
 		NoRedirects: diffBool(r.NoRedirects, d.NoRedirects),
 		Headers:     diffHeaders(r.Headers, d.Headers),
@@ -357,6 +370,13 @@ func diffString(r, d string) *string {
 
 func diffBool(r, d bool) *bool {
 	if r == d {
+		return nil
+	}
+	return &r
+}
+
+func diffLadder(r, d jobspec.Ladder) *jobspec.Ladder {
+	if reflect.DeepEqual(r, d) {
 		return nil
 	}
 	return &r

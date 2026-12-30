@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, ladder: "local,proxy"}
+wantErr: true
+wantField: "fetch.ladder"
+wantMessage: "`fetch.ladder` must be `true`, `false` or a list of steps, got local,proxy"

@@ -93,6 +93,11 @@ func (d *ExecDriver) Start(ctx context.Context) error {
 	return d.starter.start(ctx, d.launch)
 }
 
+func (d *ExecDriver) Check(context.Context) error {
+	_, err := d.findCommand()
+	return err
+}
+
 func (d *ExecDriver) findCommand() (string, error) {
 	name := d.Command[0]
 	if d.Dir != "" && !filepath.IsAbs(name) && strings.ContainsAny(name, `/`+string(filepath.Separator)) {

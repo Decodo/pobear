@@ -1,0 +1,5 @@
+args: scrape {{base}}/x --ladder=local --proxy http://p.test
+stdout: ""
+stderr: |
+    pobear: --proxy isn't used by any step in --ladder
+exit: 3

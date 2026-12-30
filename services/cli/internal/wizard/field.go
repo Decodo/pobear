@@ -38,6 +38,7 @@ type field struct {
 	choice          int
 	filter          string
 	displayOverride string
+	wide            bool
 }
 
 func textField(name, label, hint, value string) field {
@@ -45,6 +46,14 @@ func textField(name, label, hint, value string) field {
 	ti.Prompt = ""
 	ti.SetValue(value)
 	return field{name: name, label: label, hint: hint, kind: fieldText, input: ti}
+}
+
+func wideTextField(name, label, hint, value string) field {
+	f := textField(name, label, hint, value)
+	f.input.Width = textAreaWidth - 1
+	f.wide = true
+	f.input.CursorEnd()
+	return f
 }
 
 func textAreaField(name, label, hint, value string, width int) field {
@@ -260,6 +269,14 @@ func (f field) render(cursor bool, valueWidth int) string {
 		marker = "›"
 	}
 	value := f.value()
+	if f.wide {
+		if value == "" {
+			f.input.Width = 0
+		} else {
+			f.hint = ""
+			value = truncatePlain(value, textAreaWidth)
+		}
+	}
 	if f.displayOverride != "" {
 		value = f.displayOverride
 	}

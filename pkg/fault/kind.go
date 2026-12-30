@@ -3,6 +3,7 @@ package fault
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 type Kind string
@@ -56,6 +57,22 @@ func WithReason(reason string, err error) error {
 	return &ReasonError{Reason: reason, Err: err}
 }
 
+type StepsError struct {
+	Steps []string
+	Err   error
+}
+
+func (e *StepsError) Error() string { return e.Err.Error() }
+
+func (e *StepsError) Unwrap() error { return e.Err }
+
+func WithSteps(steps []string, err error) error {
+	if len(steps) == 0 || err == nil {
+		return err
+	}
+	return &StepsError{Steps: steps, Err: err}
+}
+
 func FormatFailure(subject string, k Kind, err error) string {
 	if k == "" {
 		return fmt.Sprintf("%s: %v", subject, err)
@@ -64,5 +81,9 @@ func FormatFailure(subject string, k Kind, err error) string {
 	if re, ok := errors.AsType[*ReasonError](err); ok && re.Reason != label {
 		label += ": " + re.Reason
 	}
-	return fmt.Sprintf("%s [%s]: %v", subject, label, err)
+	tried := ""
+	if se, ok := errors.AsType[*StepsError](err); ok {
+		tried = " after " + strings.Join(se.Steps, ", ")
+	}
+	return fmt.Sprintf("%s [%s]%s: %v", subject, label, tried, err)
 }

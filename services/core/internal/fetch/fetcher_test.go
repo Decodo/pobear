@@ -327,7 +327,7 @@ func TestFetchClimbsTheLadderOnFirstEscalatingFault(t *testing.T) {
 			proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
 			f := fetch.NewFetcher(map[string]fetch.Tier{"local": local, "proxy": proxy}, 0, 3, noBackoff, nil)
 
-			cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test"}
+			cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test"}
 			result, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
 
 			if err != nil || kind != "" {
@@ -348,7 +348,7 @@ func TestFetchNetworkErrorRetriesSameTierAndNeverEscalates(t *testing.T) {
 	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": local, "proxy": proxy}, 0, 3, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test"}
 	_, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
 
 	if kind != fault.Network || err == nil {
@@ -370,7 +370,7 @@ func TestFetchEscalatesOnBlockAfterEarlierNetworkError(t *testing.T) {
 	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": local, "proxy": proxy}, 0, 3, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test"}
 	result, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
 
 	if err != nil || kind != "" {
@@ -391,7 +391,7 @@ func TestFetchDoesNotBackOffBeforeEscalating(t *testing.T) {
 	}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": local, "proxy": proxy}, 0, 3, backoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test"}
 	if _, _, err := f.Fetch(context.Background(), cfg, "https://a.test"); err != nil {
 		t.Fatalf("Fetch(): %v", err)
 	}
@@ -406,7 +406,7 @@ func TestFetchMiddleRungEscalatesOnFirstFaultToo(t *testing.T) {
 	provider := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": local, "proxy": proxy, "provider": provider}, 0, 3, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test", Name: "someProvider"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test", Name: "someProvider"}
 	result, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
 
 	if err != nil || kind != "" {
@@ -425,7 +425,7 @@ func TestFetchStopsOnNonEscalatingFaultKind(t *testing.T) {
 	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": local, "proxy": proxy}, 0, 1, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test"}
 	_, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
 
 	if kind != fault.Auth || err == nil {
@@ -486,7 +486,7 @@ func TestFetchOnlyTheLastRungGetsTheFullRetryBudget(t *testing.T) {
 	proxy := &fakeTier{results: []fakeTierResult{{fault: fault.Blocked, err: errors.New("proxy blocked")}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": local, "proxy": proxy}, 0, 3, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test"}
 	_, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
 
 	if kind != fault.Blocked || err == nil || err.Error() != "proxy blocked" {
@@ -505,7 +505,7 @@ func TestFetchLadderNeverDropsTheStartingTier(t *testing.T) {
 	provider := &fakeTier{results: []fakeTierResult{{err: errors.New("provider should never be called")}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"proxy": proxy, "provider": provider}, 0, 1, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "proxy", Ladder: true, Name: "someProvider"}
+	cfg := jobspec.Fetch{Use: "proxy", Ladder: jobspec.Ladder{Climb: true}, Name: "someProvider"}
 	result, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
 
 	if err != nil || kind != "" {
@@ -621,7 +621,7 @@ func TestFetchRecordsAttempts(t *testing.T) {
 		},
 		{
 			name:     "ladder from a blocked local to proxy",
-			cfg:      jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://proxy.test"},
+			cfg:      jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://proxy.test"},
 			retries:  3,
 			local:    []fakeTierResult{failed(403, fault.Blocked)},
 			proxy:    []fakeTierResult{ok(200)},
@@ -645,7 +645,7 @@ func TestFetchRecordsAttempts(t *testing.T) {
 		},
 		{
 			name:       "every rung fails",
-			cfg:        jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://proxy.test"},
+			cfg:        jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://proxy.test"},
 			retries:    2,
 			local:      []fakeTierResult{timeout},
 			proxy:      []fakeTierResult{failed(403, fault.Blocked), failed(429, fault.RateLimit)},
@@ -708,7 +708,7 @@ func TestFetchLadderEscalatesOnExpectMiss(t *testing.T) {
 	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": &tiers.Local{Client: srv.Client()}, "proxy": proxy}, 0, 3, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test", Profile: "chrome", Expect: ".price"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test", Profile: "chrome", Expect: ".price"}
 	result, kind, err := f.Fetch(context.Background(), cfg, srv.URL)
 
 	if err != nil || kind != "" {
@@ -730,7 +730,7 @@ func TestFetchExpectMatchSucceedsOnFirstTier(t *testing.T) {
 	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
 	f := fetch.NewFetcher(map[string]fetch.Tier{"local": &tiers.Local{Client: srv.Client()}, "proxy": proxy}, 0, 3, noBackoff, nil)
 
-	cfg := jobspec.Fetch{Use: "local", Ladder: true, Proxy: "http://p.test", Profile: "chrome", Expect: ".price"}
+	cfg := jobspec.Fetch{Use: "local", Ladder: jobspec.Ladder{Climb: true}, Proxy: "http://p.test", Profile: "chrome", Expect: ".price"}
 	result, kind, err := f.Fetch(context.Background(), cfg, srv.URL)
 
 	if err != nil || kind != "" {
@@ -759,5 +759,37 @@ func TestFetchExpectMissWithoutLadderRetriesThenFails(t *testing.T) {
 	}
 	if result == nil || result.Reason != "expect" {
 		t.Errorf("result = %+v, want reason \"expect\"", result)
+	}
+}
+
+func TestFetchWalksTheStepsInTheirOrder(t *testing.T) {
+	blocked := fakeTierResult{result: &tiers.Result{Status: 403, Reason: "status-403"}, fault: fault.Blocked, err: errors.New("blocked")}
+	provider := &fakeTier{results: []fakeTierResult{blocked}}
+	local := &fakeTier{results: []fakeTierResult{blocked}}
+	browser := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
+	proxy := &fakeTier{results: []fakeTierResult{{result: &tiers.Result{Status: 200}}}}
+	f := fetch.NewFetcher(map[string]fetch.Tier{"provider": provider, "local": local, "local+chrome": browser, "proxy": proxy}, 0, 3, noBackoff, nil)
+
+	cfg := jobspec.Fetch{Proxy: "http://p.test", Ladder: jobspec.Ladder{Steps: []jobspec.Step{
+		{Route: "provider", Provider: "acme"}, {Route: "provider", Provider: "beta", Render: true}, {Route: "local"}, {Route: "local", Browser: "chrome"}, {Route: "proxy"},
+	}}}
+	result, kind, err := f.Fetch(context.Background(), cfg, "https://a.test")
+
+	if err != nil || kind != "" {
+		t.Fatalf("Fetch() = %v, %q, %v, want success from local+chrome", result, kind, err)
+	}
+	if result.Tier != "local" || result.Step != "local+chrome" {
+		t.Errorf("served by tier %q, step %q; want local, local+chrome", result.Tier, result.Step)
+	}
+	var got []string
+	for _, a := range result.Attempts {
+		got = append(got, a.Tier+" "+a.Step)
+	}
+	want := []string{"provider provider+acme", "provider provider+beta+render", "local local", "local local+chrome"}
+	if !slices.Equal(got, want) {
+		t.Errorf("attempts = %q, want %q", got, want)
+	}
+	if proxy.calls != 0 {
+		t.Errorf("proxy.calls = %d, want 0 after a success", proxy.calls)
 	}
 }

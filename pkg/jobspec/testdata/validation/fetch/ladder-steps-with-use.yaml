@@ -1,0 +1,7 @@
+input: |
+  version: 1
+  source: {urls: [https://a.test]}
+  fetch: {use: local, ladder: [local]}
+wantErr: true
+wantField: "fetch.use"
+wantMessage: "`fetch.use` can't be combined with a list of steps in `fetch.ladder`; the steps say how to fetch"

@@ -68,6 +68,12 @@ func TestFlagErrorToCLIError(t *testing.T) {
 			wantMsg:  `--scope must be one of same-host, same-domain, any, got "x"`,
 		},
 		{
+			name:     "switch",
+			err:      &jobspec.ValidationError{Field: "fetch.noRedirects", Message: "`fetch.noRedirects: true` can't be combined with a browser step in `fetch.ladder`; a browser always follows redirects"},
+			wantCode: exitcode.UsageError,
+			wantMsg:  "--no-redirects can't be combined with a browser step in --ladder; a browser always follows redirects",
+		},
+		{
 			name:     "css field selector",
 			err:      &jobspec.ValidationError{Field: "stages[1].fields.title", Message: "`stages[1].fields.title` is not a valid CSS selector: expected identifier, found [ instead"},
 			wantCode: exitcode.UsageError,

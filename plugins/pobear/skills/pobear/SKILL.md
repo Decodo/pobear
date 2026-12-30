@@ -119,11 +119,18 @@ pobear scrape --provider decodo --template amazon_product --query B09H74FXNW
 
 Work down this list and stop when the content is there:
 
-1. `--render` loads the page in the local Chrome. It also works with `crawl` and `--proxy`, but
-   not with `--ladder`.
+1. `--render` loads the page in the local Chrome. It also works with `crawl` and `--proxy`.
 2. Still missing? Add `--expect '<selector>'` naming the content you want. pobear then waits for
    it, up to `-t` (30s) per try and 3 tries, so a wrong selector takes about 90 seconds to fail.
 3. Blocked in the browser too? `--provider decodo --render` renders it through the paid API.
+
+Or let pobear work down the list itself, for free steps first and Decodo last. The `=` is
+required, and each record's `step` says which one worked:
+
+```bash
+pobear scrape https://app.example.com/pricing --expect '.price' --css 'price=.price' \
+  --ladder=local,local+chrome,provider+decodo+render --max-provider-requests 5
+```
 
 ```bash
 pobear scrape https://app.example.com/pricing --render --expect '.price' --css 'price=.price'
@@ -134,7 +141,8 @@ pobear scrape https://app.example.com/pricing --render --expect '.price' --css '
 - If `--render` fails with "needs --provider", or `--browser` is an unknown flag, the installed
   pobear is too old: suggest running the installer above again.
 
-With the MCP tools, use the inputs `render`, `expect` and `provider` the same way.
+With the MCP tools, use the inputs `render`, `expect` and `provider` the same way, and
+`ladder` as a list: `["local", "local+chrome"]`.
 
 ## Reading the output
 
