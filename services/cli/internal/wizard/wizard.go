@@ -39,8 +39,9 @@ func (w *Wizard) Run(ctx context.Context, _ []string, stdin io.Reader, stdout, s
 	)
 	_, err := p.Run()
 	code, stopped := command.InterruptCode(ctx)
+	running := jobs.stop()
 	release()
-	if jobs.stop() > 0 {
+	if running > 0 {
 		fmt.Fprintln(stderr, command.StoppingMessage)
 		jobs.wait()
 	}
