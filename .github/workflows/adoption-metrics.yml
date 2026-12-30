@@ -1,0 +1,52 @@
+name: adoption-metrics
+
+on:
+  schedule:
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "Send at least this many past days of views and clones (1-14). Empty: the days since the last successful run."
+        required: false
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: adoption-metrics
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: metrics
+      deployment: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - id: traffic-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.METRICS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.METRICS_APP_PRIVATE_KEY }}
+          permission-administration: read
+
+      - name: Send the metrics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_TRAFFIC_TOKEN: ${{ steps.traffic-token.outputs.token }}
+          METRICS_IMPORT_URL: ${{ secrets.METRICS_IMPORT_URL }}
+          METRICS_USERNAME: ${{ secrets.METRICS_USERNAME }}
+          METRICS_PASSWORD: ${{ secrets.METRICS_PASSWORD }}
+          DAYS: ${{ inputs.days }}
+        run: go run ./internal/githubstats -push -workflow adoption-metrics.yml ${DAYS:+-days "$DAYS"}

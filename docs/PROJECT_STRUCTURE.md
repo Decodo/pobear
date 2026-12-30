@@ -113,6 +113,9 @@
 /providers                       // provider manifests (YAML) embedded into the binary via go:embed; extra manifests are loaded from $POBEAR_PROVIDERS_DIR, default ~/.pobear/providers — see PROVIDER_REFERENCE.md §13
   internal/decodogen/              // generates decodo.yaml from Decodo's published target schema (the IR sdk-go is generated from): `go generate ./providers` — see PROVIDER_REFERENCE.md §13
 
+/internal
+  /githubstats                     // sends this repository's GitHub numbers (stars, downloads, views, clones) to VictoriaMetrics once a day, run by `.github/workflows/adoption-metrics.yml`. Not part of the `pobear` binary — see ADOPTION_METRICS.md
+
 /.claude-plugin
   marketplace.json                // makes this repository a Claude Code plugin marketplace (`pobear`) with one plugin, `pobear` (`source: "./plugins/pobear"`); install with `/plugin install pobear@pobear`
 
