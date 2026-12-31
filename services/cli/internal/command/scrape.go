@@ -12,6 +12,7 @@ import (
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/services/cli/internal/jobgen"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
+	"github.com/Decodo/pobear/services/cli/internal/telemetry"
 	"github.com/Decodo/pobear/services/core"
 )
 
@@ -28,7 +29,9 @@ func NewJobRunner(svc *core.Service) JobRunner {
 }
 
 func (r coreRunner) Run(ctx context.Context, data []byte, mode jobspec.Mode) (RunResult, fault.Kind, error) {
-	return r.svc.Run(ctx, data, mode)
+	result, kind, err := r.svc.Run(ctx, data, mode)
+	telemetry.JobFinished(ctx, result, kind, err)
+	return result, kind, err
 }
 
 type Scrape struct {

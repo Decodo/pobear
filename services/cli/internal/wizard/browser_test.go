@@ -1,6 +1,7 @@
 package wizard
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/Decodo/pobear/pkg/jobspec"
+	"github.com/Decodo/pobear/services/cli/internal/telemetry"
 	"github.com/Decodo/pobear/services/core"
 )
 
@@ -171,4 +173,31 @@ func TestStoppedTrackerStartsNoJobs(t *testing.T) {
 		t.Errorf("startRun() = %v, want nothing after the wizard quit", msg)
 	}
 	s.jobs.wait()
+}
+
+func TestEachWizardRunIsOneTelemetryRun(t *testing.T) {
+	env := map[string]string{telemetry.EnvVar: "on", telemetry.DebugEnvVar: "1"}
+	var out bytes.Buffer
+	recorder := telemetry.NewRecorder(&telemetry.Consent{
+		Path:   filepath.Join(t.TempDir(), "telemetry.json"),
+		Getenv: func(name string) string { return env[name] },
+	}, telemetry.Destination{}).WithOut(&out)
+	s := session{ctx: t.Context(), paths: core.Paths{Providers: t.TempDir()}, jobs: &jobTracker{}, telemetry: recorder}
+	state := newFormState()
+	state.url, state.localConfigured = "http://127.0.0.1:1", true
+	crawl := newCrawlFormState()
+	crawl.startingURL, crawl.localConfigured = "http://127.0.0.1:1", true
+
+	startRun(s, state, nil)()
+	startCrawlRun(s, crawl, nil)()
+
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("printed %q, want one event per run", lines)
+	}
+	for _, line := range lines {
+		if !strings.Contains(line, `"outcome":"failed"`) || !strings.Contains(line, `"items_failed":1`) {
+			t.Errorf("event %q, want a failed run with one failed page", line)
+		}
+	}
 }

@@ -23,6 +23,7 @@
   /credentials                    // shared provider-credential store (POBEAR_PROVIDER_<NAME>_<CREDENTIAL> / ~/.pobear/credentials) — written by cli/internal/providerator's provider-auth.go, read by core's provider fetch tier at request time
   /fault                          // the fault-kind taxonomy (auth/network/timeout/http/blocked/rateLimit/provider + job-level spec/parse/plugin/providerCap) — what a manifest's errors[] classifies a response into, and what pkg/exitcode's classification keys off of. With fetch.ladder it decides escalation: blocked/rateLimit/timeout move on to the next step at once (no retry on the same one) unless it is the last; every other kind except providerCap, and every kind on the last step, is retried on the same step up to limits.retries
   /exitcode                       // maps a finished job's outcome (via pkg/fault) to the CLI's process exit code (0/1/3/4/5; 2 is reserved for a Go panic); any providerCap failure makes the whole run exit 3
+  /jobresult                      // what a finished job reports back to a front end: its items, counts and Usage (requests per step and result, features used), which telemetry sends
   /plugin                         // DEFERRED, not in v1 — removed from the codebase along with __rpc/SDK support (JOB_SPEC_REFERENCE.md §5). Was: the `plugin` extraction method's channel, kept global since it's meant for whatever plugins we allow creating, not specific to one extractor implementation. Reintroduce alongside services/rpc when that lands: a pluginer.go (entry point core/internal/stage/extractors/plugin.go calls, resolving a registered id and dispatching the callback, enforcing limits.pluginConcurrency/limits.pluginTimeout), a registry.go (tracks which plugin ids are currently registered by the connected RPC host), and a caller.go (the interface pluginer dispatches through, implemented by services/rpc/internal/streamer and injected, since pkg can't import services/rpc/internal directly).
 
 /services
@@ -30,6 +31,7 @@
     service.go
     build.go                     // New(paths, stdout): the one public constructor that wires up this service's whole internal/ dependency graph — public because cmd/pobear can't import services/core/internal/... directly (Go's internal-import rule); rebuilds the Fetcher/Stager/Sinker/Scrape/Crawl/Executor graph fresh per job, parameterized by that job's own resolved spec
     browser.go                   // finds the manifests of the browsers a job names and picks their drivers: fetch.browser is started before the first fetch, browsers in ladder steps are only checked for and started on first use
+    usage.go                     // counts a job's requests and features into jobresult.Usage, so every front end reports the same numbers
     /internal
       /job
         parser.go                 // job-parser: load-time validation of a spec (§8) before anything runs
@@ -87,6 +89,7 @@
         run.go                     // `pobear run <job.yaml|->` — parses an already-complete spec directly, skips jobgen; loads manifests only to warn about unset provider options
         providers.go                // `pobear providers [name]` — reads providerator
         auth.go                     // `pobear auth <provider>` — calls providerator's provider-auth.go
+        telemetry.go                // `pobear telemetry <status|on|off>`, plus the `ask` install.sh runs
         flags.go                   // cliError + cobra plumbing (runCobraCommand, requireExactlyOne), commonFlags struct + registerCommonFlags — shared by every subcommand above
         provider_help.go            // --provider <name> --help's live manifest listing, --opt/--template resolution against providerator, and the unset-option warnings
         spec.go                     // flags -> jobgen.Input -> job spec, print-spec/print-spec-verbose, and the run/execAndSummarize glue every subcommand calls into
@@ -101,6 +104,11 @@
       /providerator
         providerator.go            // providerator: loads/validates installed manifests, answers "what fields does provider X accept" for providers/auth/wizard/--opt validation
         provider-auth.go            // validates the provider name via providerator, then reads/writes its credential through pkg/credentials — what `pobear auth <provider>` and the wizard's inline "no credential" prompt call into
+      /telemetry                   // opt-in usage stats (TELEMETRY.md)
+        consent.go                 // the saved answer and install ID in ~/.pobear/telemetry.json, and the environment variables that win over it
+        ask.go                     // the question and the text saying what is sent
+        run.go                     // Recorder: turns one finished run into one event; used by service.go (commands), mcpserver (tool calls) and wizard (runs)
+        send.go                    // sends the event through posthog-go, or prints it in debug mode
       /wizard
         tui.go                     // terminal-ui: `pobear wizard` (or bare `pobear`) full-screen reactive form; calls providerator for live field swapping, hands result to jobgen
       /mcpserver                   // `pobear mcp` — an MCP server on stdin/stdout (modelcontextprotocol/go-sdk); its own package rather than part of /command since it isn't a cobra subcommand, and named so it doesn't clash with the SDK's `mcp` package

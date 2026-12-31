@@ -24,11 +24,53 @@ func (f *fakeCommand) Run(_ context.Context, args []string, stdin io.Reader, std
 	return f.exitCode
 }
 
+type fakeConsent struct{ asked int }
+
+func (f *fakeConsent) AskOnce(io.Reader, io.Writer, io.Writer) { f.asked++ }
+
+func TestServiceAsksForConsentOnlyBeforeARun(t *testing.T) {
+	cases := []struct {
+		argv string
+		want int
+	}{
+		{argv: "", want: 1},
+		{argv: "wizard", want: 1},
+		{argv: "scrape https://a.test", want: 1},
+		{argv: "scrape --nope", want: 1},
+		{argv: "crawl https://a.test", want: 1},
+		{argv: "run job.yaml", want: 1},
+		{argv: "run -", want: 0},
+		{argv: "scrape --help", want: 0},
+		{argv: "scrape -h", want: 0},
+		{argv: "scrape https://a.test --print-spec", want: 0},
+		{argv: "scrape https://a.test --print-spec-verbose", want: 0},
+		{argv: "scrape https://a.test --print-spec=false", want: 1},
+		{argv: "mcp", want: 0},
+		{argv: "version", want: 0},
+		{argv: "telemetry status", want: 0},
+		{argv: "--help", want: 0},
+		{argv: "bogus", want: 0},
+	}
+	for _, c := range cases {
+		t.Run(c.argv, func(t *testing.T) {
+			consent := &fakeConsent{}
+			commands := map[string]command.Command{}
+			for _, name := range strings.Fields("wizard scrape crawl run mcp version telemetry") {
+				commands[name] = &fakeCommand{}
+			}
+			cli.NewService(commands, consent, nil).Run(context.Background(), strings.Fields(c.argv), bytes.NewReader(nil), &bytes.Buffer{}, &bytes.Buffer{})
+			if consent.asked != c.want {
+				t.Errorf("asked %d times, want %d", consent.asked, c.want)
+			}
+		})
+	}
+}
+
 func TestServiceDispatchesToRegisteredCommand(t *testing.T) {
 	argv := strings.Fields("scrape https://a.test --depth 2")
 
 	fake := &fakeCommand{exitCode: 0}
-	svc := cli.NewService(map[string]command.Command{"scrape": fake})
+	svc := cli.NewService(map[string]command.Command{"scrape": fake}, &fakeConsent{}, nil)
 
 	var stdout, stderr bytes.Buffer
 	got := svc.Run(context.Background(), argv, bytes.NewReader(nil), &stdout, &stderr)
@@ -48,7 +90,7 @@ func TestServicePassesThroughCommandExitCode(t *testing.T) {
 	argv := strings.Fields("run job.yaml")
 
 	fake := &fakeCommand{exitCode: 4}
-	svc := cli.NewService(map[string]command.Command{"run": fake})
+	svc := cli.NewService(map[string]command.Command{"run": fake}, &fakeConsent{}, nil)
 
 	got := svc.Run(context.Background(), argv, bytes.NewReader(nil), &bytes.Buffer{}, &bytes.Buffer{})
 
@@ -60,7 +102,7 @@ func TestServicePassesThroughCommandExitCode(t *testing.T) {
 func TestServiceUnknownCommand(t *testing.T) {
 	argv := strings.Fields("bogus")
 
-	svc := cli.NewService(map[string]command.Command{"scrape": &fakeCommand{}})
+	svc := cli.NewService(map[string]command.Command{"scrape": &fakeCommand{}}, &fakeConsent{}, nil)
 
 	var stdout, stderr bytes.Buffer
 	got := svc.Run(context.Background(), argv, bytes.NewReader(nil), &stdout, &stderr)
@@ -78,7 +120,7 @@ func TestServiceUnknownCommand(t *testing.T) {
 
 func TestServiceNoArgsDispatchesToWizard(t *testing.T) {
 	fake := &fakeCommand{exitCode: 0}
-	svc := cli.NewService(map[string]command.Command{"wizard": fake})
+	svc := cli.NewService(map[string]command.Command{"wizard": fake}, &fakeConsent{}, nil)
 
 	var stdout bytes.Buffer
 	got := svc.Run(context.Background(), nil, bytes.NewReader(nil), &stdout, &bytes.Buffer{})
@@ -95,7 +137,7 @@ func TestServiceNoArgsDispatchesToWizard(t *testing.T) {
 }
 
 func TestServiceNoArgsWithoutWizardRegisteredErrors(t *testing.T) {
-	svc := cli.NewService(map[string]command.Command{"scrape": &fakeCommand{}})
+	svc := cli.NewService(map[string]command.Command{"scrape": &fakeCommand{}}, &fakeConsent{}, nil)
 
 	var stderr bytes.Buffer
 	got := svc.Run(context.Background(), nil, bytes.NewReader(nil), &bytes.Buffer{}, &stderr)
@@ -111,7 +153,7 @@ func TestServiceNoArgsWithoutWizardRegisteredErrors(t *testing.T) {
 func TestServiceHelpFlagListsRegisteredCommands(t *testing.T) {
 	argv := strings.Fields("--help")
 
-	svc := cli.NewService(map[string]command.Command{"scrape": &fakeCommand{}, "auth": &fakeCommand{}})
+	svc := cli.NewService(map[string]command.Command{"scrape": &fakeCommand{}, "auth": &fakeCommand{}}, &fakeConsent{}, nil)
 
 	var stdout, stderr bytes.Buffer
 	got := svc.Run(context.Background(), argv, bytes.NewReader(nil), &stdout, &stderr)
@@ -131,7 +173,7 @@ func TestServiceVersionFlagRunsVersionCommand(t *testing.T) {
 	for _, flag := range []string{"--version", "-v"} {
 		t.Run(flag, func(t *testing.T) {
 			version := &fakeCommand{}
-			svc := cli.NewService(map[string]command.Command{"version": version})
+			svc := cli.NewService(map[string]command.Command{"version": version}, &fakeConsent{}, nil)
 
 			var stdout, stderr bytes.Buffer
 			got := svc.Run(context.Background(), []string{flag}, bytes.NewReader(nil), &stdout, &stderr)

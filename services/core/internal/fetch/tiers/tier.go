@@ -1,6 +1,7 @@
 package tiers
 
 import (
+	"errors"
 	"time"
 
 	"github.com/Decodo/pobear/pkg/fault"
@@ -23,4 +24,15 @@ type Attempt struct {
 	Reason   string
 	Kind     fault.Kind
 	Duration time.Duration
+}
+
+type notSentError struct{ error }
+
+func (e notSentError) Unwrap() error { return e.error }
+
+func notSent(err error) error { return notSentError{err} }
+
+func NothingSent(err error) bool {
+	var e notSentError
+	return errors.As(err, &e)
 }

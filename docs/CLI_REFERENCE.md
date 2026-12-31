@@ -909,7 +909,8 @@ $ pobear docs --json
 ```
 
 Each contract carries a stable `id` — `provider-schema`, `spec-round-trip`,
-`bare-output`, `item-subject`, `item-body`, `empty-extraction`, `soft-block`, `block-reason`. The `summary` wording may be
+`bare-output`, `item-subject`, `item-body`, `empty-extraction`, `soft-block`, `block-reason`,
+`telemetry`. The `summary` wording may be
 edited; an `id` is the handle a caller keys off, so renaming one is a breaking
 change to the contract rather than a rewording.
 
@@ -957,6 +958,9 @@ manifests are the same ones the CLI uses: a provider needs `pobear auth <provide
 before a tool call can use it. A tool call can name an installed browser, but not a
 program to run or its arguments. The browser is started for each call and closed when
 the call ends.
+
+The server never asks about usage stats. Each tool call follows the saved answer, or
+`POBEAR_TELEMETRY` in the server's `env` (`TELEMETRY.md`).
 
 stdout carries the protocol and nothing else: no NDJSON, no summary line, no
 warnings. Warnings come back inside the tool result instead.
@@ -1137,6 +1141,62 @@ decodo token:
 pobear: no secret entered; POBEAR_PROVIDER_DECODO_TOKEN left unchanged
 $ echo $?
 3
+```
+
+---
+
+## `pobear telemetry <status|on|off>`
+
+No flags. Shows or changes whether pobear sends usage stats. They are off until the
+user turns them on; `TELEMETRY.md` lists everything that is sent.
+
+```
+$ pobear telemetry on
+telemetry: on (saved in /Users/you/.pobear/telemetry.json)
+
+$ pobear telemetry status
+telemetry: on (saved in /Users/you/.pobear/telemetry.json)
+install ID: 09165313-cee2-415c-b5c9-27004fdd484b
+```
+
+The part in parentheses is the setting that decided it. `DO_NOT_TRACK` and
+`POBEAR_TELEMETRY` win over the saved answer, and `on` or `off` says so:
+
+```
+$ DO_NOT_TRACK=1 pobear telemetry on
+saved as on, but another setting wins
+telemetry: off (DO_NOT_TRACK is set)
+```
+
+A build without a PostHog key, such as `go build`, is always off:
+
+```
+$ pobear telemetry status
+telemetry: off (this build has no PostHog key)
+```
+
+Any other argument exits `3`. `install.sh` runs `pobear telemetry ask`, which is left
+out of `--help`: it asks the question if it hasn't been answered yet, and does
+nothing without a terminal.
+
+### The question on the first run
+
+The first `scrape`, `crawl`, `run` or wizard session in a terminal asks before it
+starts. The question goes to stderr, and anything except `y` or `yes` means no:
+
+```
+$ pobear scrape https://example.com
+
+Help improve pobear by sharing usage stats?
+
+  Sent:        run results, counts, the features used and your operating system,
+               with a random ID so installs can be counted
+  Never sent:  URLs, domains, queries, headers, provider names, credentials,
+               error messages, file paths
+
+Stats are stored in PostHog (EU).
+
+Send usage stats? [y/N]
 ```
 
 ---
@@ -1667,6 +1727,11 @@ pobear: --bare requires at most one extracted value, but 2 fields are set (a, b)
 full below: `0` success, `1` auth, `3` usage, invalid spec or provider request
 cap reached, `4` partial, `5` fatal. `4` is the one worth handling deliberately — some items succeeded and
 their data is on stdout, so a run that exits `4` is still worth consuming.
+
+**Skip the usage stats question.** In a terminal, a pseudo-terminal included, the
+first run stops to ask about [usage stats](#pobear-telemetry-statusonoff). Set
+`POBEAR_TELEMETRY=off` to skip it. Without a terminal pobear never asks and sends
+nothing, unless the user turned the stats on. That is the user's decision, not the agent's.
 
 **Check `empty` before trusting a successful run.** pobear classifies a known
 vendor's challenge page and an empty or near-empty `200` page as `[blocked]`, but

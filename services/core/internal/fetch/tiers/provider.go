@@ -41,17 +41,17 @@ type Provider struct {
 func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (*Result, fault.Kind, error) {
 	manifest, err := p.lookupManifest(cfg.Name)
 	if err != nil {
-		return nil, fault.Provider, err
+		return nil, fault.Provider, notSent(err)
 	}
 
 	secret, err := p.loadCredential(manifest)
 	if err != nil {
-		return nil, fault.Auth, err
+		return nil, fault.Auth, notSent(err)
 	}
 
 	rt, err := resolveProviderTemplate(manifest, cfg.Template)
 	if err != nil {
-		return nil, fault.Provider, err
+		return nil, fault.Provider, notSent(err)
 	}
 
 	options := provider.ApplyOptionDefaults(rt.Options, cfg.Options)
@@ -61,23 +61,23 @@ func (p *Provider) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) 
 	}
 	body, query, err := provider.Render(rt.Request, vars, options)
 	if err != nil {
-		return nil, fault.Provider, err
+		return nil, fault.Provider, notSent(err)
 	}
 
 	req, kind, err := buildHTTPRequest(ctx, manifest, rt.Endpoint, rt.Method, cfg, body, query, secret)
 	if err != nil {
-		return nil, kind, err
+		return nil, kind, notSent(err)
 	}
 
 	if !p.Budget.Take() {
-		return nil, fault.ProviderCap, fmt.Errorf("tiers: provider request cap reached (%d)", p.Budget.Max())
+		return nil, fault.ProviderCap, notSent(fmt.Errorf("tiers: provider request cap reached (%d)", p.Budget.Max()))
 	}
 	if p.Throttle != nil {
 		waitStart := time.Now()
 		err := p.Throttle.Wait(ctx)
 		RecordWait(ctx, time.Since(waitStart))
 		if err != nil {
-			return nil, "", err
+			return nil, "", notSent(err)
 		}
 	}
 

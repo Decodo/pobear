@@ -314,12 +314,19 @@ Only when escalation is enabled. For CLI commands, add `--ladder` with your prox
 
 Yes. Install the [pobear agent skill](#install-the-pobear-agent-skill) so the agent knows when to use pobear and how. An agent that supports MCP can add pobear as a server with `pobear mcp` and call its `scrape` and `crawl` tools. Other agents can invoke the CLI as a subprocess, discover its contract and recipes with `pobear docs --json`, and process structured output and exit codes. See [agent automation](#automate-web-scraping-with-ai-agents) for examples.
 
+### Does pobear collect usage data?
+
+Only if you say yes. pobear asks once, in a terminal, and the default is No. If you agree, it sends run results, counts, the features used and your operating system, with a random ID so installs can be counted. It never sends URLs, queries, headers, provider names, credentials, or error messages.
+
+Run `pobear telemetry status`, `on`, or `off` to check or change it. For scripts, set `POBEAR_TELEMETRY=off` or `DO_NOT_TRACK=1`. See [Telemetry](docs/TELEMETRY.md) for the full list and how to print what would be sent.
+
 ## Documentation
 
 - [CLI reference](docs/CLI_REFERENCE.md) – Commands, flags, and exit codes.
 - [Job spec reference](docs/JOB_SPEC_REFERENCE.md) – Save, edit, and rerun scraping jobs.
 - [Provider reference](docs/PROVIDER_REFERENCE.md) – Configure scraping API providers.
 - [Browser reference](docs/BROWSER_REFERENCE.md) – Load pages in Chrome or add another browser.
+- [Telemetry](docs/TELEMETRY.md) – What the opt-in usage stats contain and how to control them.
 - [Project structure](docs/PROJECT_STRUCTURE.md) – Architecture and package layout.
 - [Releasing](docs/RELEASING.md) – Release process and versioning.
 

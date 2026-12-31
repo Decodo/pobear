@@ -14,6 +14,7 @@ command -v python3 >/dev/null 2>&1 || {
 	exit 2
 }
 
+PYTHON=$(command -v python3)
 PORT="${INSTALL_TEST_PORT:-8973}"
 VERSION="9.9.9"
 ROOT=$(mktemp -d)
@@ -72,9 +73,29 @@ build_fixtures() {
 	ASSET="pobear_${VERSION}_${os}_${arch}.tar.gz"
 
 	mkdir -p "$ROOT/mirror" "$ROOT/stage"
-	printf '#!/bin/sh\necho "pobear %s"\n' "$VERSION" >"$ROOT/stage/pobear"
+	cat >"$ROOT/stage/pobear" <<-EOF
+		#!/bin/sh
+		case "\$*" in
+		"telemetry status") ;;
+		"telemetry ask")
+			read -r answer
+			echo "telemetry answer: \$answer"
+			;;
+		*) echo "pobear $VERSION" ;;
+		esac
+	EOF
 	chmod +x "$ROOT/stage/pobear"
 	tar -czf "$ROOT/mirror/$ASSET" -C "$ROOT/stage" pobear
+
+	mkdir -p "$ROOT/stage-old"
+	cat >"$ROOT/stage-old/pobear" <<-EOF
+		#!/bin/sh
+		[ "\$1" = "version" ] && echo "pobear 7.7.7" && exit 0
+		echo "pobear: unknown command" >&2
+		exit 3
+	EOF
+	chmod +x "$ROOT/stage-old/pobear"
+	tar -czf "$ROOT/mirror/pobear_7.7.7_${os}_${arch}.tar.gz" -C "$ROOT/stage-old" pobear
 
 	mkdir -p "$ROOT/stage-broken"
 	printf 'not a binary' >"$ROOT/stage-broken/pobear"
@@ -137,16 +158,38 @@ run_install() {
 		sh "$ROOT/install.sh" 2>&1
 }
 
+run_piped_in_terminal() {
+	case_dir="$ROOT/cases/$1"
+	rm -rf "$case_dir"
+	mkdir -p "$case_dir/home" "$case_dir/pathdir" "$case_dir/target"
+	printf 'y\n' | env -i \
+		HOME="$case_dir/home" \
+		PATH="$case_dir/pathdir:/usr/bin:/bin:/usr/sbin:/sbin" \
+		SHELL=/bin/zsh \
+		POBEAR_INSTALL_DIR="$case_dir/target" \
+		POBEAR_VERSION="$2" \
+		"$PYTHON" "$ROOT/terminal.py" "$ROOT/install.sh" 2>&1
+}
+
+write_terminal_helper() {
+	cat >"$ROOT/terminal.py" <<-"EOF"
+		import os, pty, sys
+		sys.exit(os.WEXITSTATUS(pty.spawn(["sh", "-c", 'cat "$0" | sh', sys.argv[1]])))
+	EOF
+}
+
 echo "install.sh test suite"
 build_fixtures
 start_server
 patch_script
+write_terminal_helper
 
 CASE="$ROOT/cases"
 
 out=$(run_install happy || true)
 contains "installs and reports the version" "$out" "pobear $VERSION"
 check "binary is executable" "$("$CASE/happy/target/pobear" version)" "pobear $VERSION"
+lacks "without a terminal there is no telemetry question" "$out" "telemetry"
 lacks "no leftover .tmp file" "$(find "$CASE/happy/target" -name "*.tmp" -print)" ".tmp"
 
 out=$(run_install happy2 || true)
@@ -278,6 +321,17 @@ else
 	ok "POBEAR_NO_MODIFY_PATH leaves the rc alone"
 fi
 chmod 755 "$CASE/nomod/ro"
+
+status=0
+out=$(run_piped_in_terminal ask "$VERSION") || status=$?
+contains "curl | sh in a terminal asks about telemetry" "$out" "telemetry answer: y"
+check "and exits 0" "$status" "0"
+
+status=0
+out=$(run_piped_in_terminal askold "7.7.7") || status=$?
+contains "a version without telemetry still installs" "$out" "pobear 7.7.7"
+lacks "and stays quiet about it" "$out" "unknown command"
+check "and exits 0 too" "$status" "0"
 
 echo
 echo "$PASS passed, $FAIL failed"

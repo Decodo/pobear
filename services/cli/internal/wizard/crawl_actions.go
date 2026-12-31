@@ -94,7 +94,8 @@ func startCrawlRun(s session, state crawlFormState, progress *runProgress) tea.C
 			return nil
 		}
 		defer s.jobs.done()
-		status, rows := doCrawlRun(s.ctx, state, s.paths, progress)
-		return runFinishedMsg{status: status, rows: rows}
+		return s.countedRun(func(ctx context.Context) (string, []resultRow) {
+			return doCrawlRun(ctx, state, s.paths, progress)
+		})
 	}
 }

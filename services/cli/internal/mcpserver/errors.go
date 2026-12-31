@@ -1,7 +1,6 @@
 package mcpserver
 
 import (
-	"errors"
 	"regexp"
 	"strconv"
 	"strings"
@@ -44,8 +43,17 @@ var inputNames = map[string]string{
 	"--exclude":      "exclude",
 }
 
+type renamedError struct {
+	message string
+	err     error
+}
+
+func (e *renamedError) Error() string { return e.message }
+
+func (e *renamedError) Unwrap() error { return e.err }
+
 func toolError(err error) error {
-	return errors.New(command.MapUnquoted(err.Error(), nameInputs))
+	return &renamedError{message: command.MapUnquoted(err.Error(), nameInputs), err: err}
 }
 
 func toolWarnings(warnings []string) []string {

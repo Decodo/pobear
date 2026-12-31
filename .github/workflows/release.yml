@@ -43,4 +43,5 @@ jobs:
           args: release --clean ${{ inputs.notes != '' && format('--release-notes={0}/release-notes.md', runner.temp) || '' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          POBEAR_POSTHOG_KEY: ${{ vars.POBEAR_POSTHOG_KEY }}
           GORELEASER_CURRENT_TAG: ${{ inputs.tag || github.ref_name }}

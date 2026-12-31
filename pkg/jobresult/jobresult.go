@@ -44,4 +44,26 @@ type Result struct {
 	Errors      []string
 	SkippedURLs []string
 	Items       []Item
+	Usage       Usage
 }
+
+type Usage struct {
+	Requests      map[Request]int
+	Features      []Feature
+	BrowserFailed bool
+}
+
+type Request struct {
+	Step   string
+	Result string
+}
+
+type Feature string
+
+const (
+	FeatureHeadless        Feature = "headless"
+	FeatureLadder          Feature = "ladder"
+	FeatureProviderBuiltin Feature = "provider_builtin"
+	FeatureProviderCustom  Feature = "provider_custom"
+	FeatureExpect          Feature = "expect"
+)

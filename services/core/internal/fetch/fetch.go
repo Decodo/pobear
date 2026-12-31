@@ -31,6 +31,8 @@ type Fetcher struct {
 	throttle Throttler
 	sem      chan struct{}
 	now      func() time.Time
+
+	OnAttempt func(step jobspec.Step, kind fault.Kind, err error)
 }
 
 func NewFetcher(ts map[string]Tier, concurrency, retries int, backoff func(attempt int) time.Duration, throttle Throttler) *Fetcher {
@@ -61,7 +63,7 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (
 
 		hasNext := i < len(steps)-1
 		var rung []tiers.Attempt
-		result, kind, rung, err = f.fetchTierWithRetries(ctx, step.Route, tier, cfg.ForStep(step), target, hasNext)
+		result, kind, rung, err = f.fetchTierWithRetries(ctx, step, tier, cfg.ForStep(step), target, hasNext)
 		stepName := ""
 		if len(cfg.Ladder.Steps) > 0 {
 			stepName = step.String()
@@ -90,7 +92,7 @@ func (f *Fetcher) Fetch(ctx context.Context, cfg jobspec.Fetch, target string) (
 	return result, kind, err
 }
 
-func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tier Tier, cfg jobspec.Fetch, target string, hasNext bool) (result *tiers.Result, kind fault.Kind, attempts []tiers.Attempt, err error) {
+func (f *Fetcher) fetchTierWithRetries(ctx context.Context, step jobspec.Step, tier Tier, cfg jobspec.Fetch, target string, hasNext bool) (result *tiers.Result, kind fault.Kind, attempts []tiers.Attempt, err error) {
 	retries := max(f.retries, 1)
 
 	for attempt := 1; attempt <= retries; attempt++ {
@@ -103,7 +105,10 @@ func (f *Fetcher) fetchTierWithRetries(ctx context.Context, tierName string, tie
 		var waited time.Duration
 		start := f.now()
 		result, kind, err = tier.Fetch(tiers.WithWaitRecorder(ctx, &waited), cfg, target)
-		attempts = append(attempts, newAttempt(tierName, result, kind, max(f.now().Sub(start)-waited, 0)))
+		if f.OnAttempt != nil {
+			f.OnAttempt(step, kind, err)
+		}
+		attempts = append(attempts, newAttempt(step.Route, result, kind, max(f.now().Sub(start)-waited, 0)))
 
 		if err == nil && kind == "" {
 			return result, kind, attempts, nil

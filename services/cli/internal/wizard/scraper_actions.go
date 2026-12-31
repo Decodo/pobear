@@ -117,7 +117,8 @@ func startRun(s session, state formState, progress *runProgress) tea.Cmd {
 			return nil
 		}
 		defer s.jobs.done()
-		status, rows := doRun(s.ctx, state, s.paths, progress)
-		return runFinishedMsg{status: status, rows: rows}
+		return s.countedRun(func(ctx context.Context) (string, []resultRow) {
+			return doRun(ctx, state, s.paths, progress)
+		})
 	}
 }

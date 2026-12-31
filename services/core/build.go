@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/Decodo/pobear/pkg/credentials"
+	"github.com/Decodo/pobear/pkg/jobresult"
 	"github.com/Decodo/pobear/pkg/jobspec"
 	"github.com/Decodo/pobear/pkg/provider"
 	"github.com/Decodo/pobear/providers"
@@ -43,16 +44,21 @@ type liveExecutor struct {
 	stdout io.Writer
 }
 
-func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (job.Result, error) {
+func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (result job.Result, err error) {
+	counter := newUsageCounter()
+	var features []jobresult.Feature
+	defer func() { result.Usage = counter.usage(features) }()
+
 	manifests, err := provider.LoadMerged(providers.FS, e.paths.Providers)
 	if err != nil {
 		return job.Result{}, err
 	}
+	features = featuresOf(spec.Fetch, manifests)
 	if err := e.checkProviders(manifests, spec); err != nil {
 		return job.Result{}, err
 	}
 
-	opened, err := e.openBrowsers(ctx, spec.Fetch)
+	opened, err := e.openBrowsers(ctx, spec.Fetch, counter)
 	if err != nil {
 		return job.Result{}, err
 	}
@@ -62,6 +68,7 @@ func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (job.Result,
 	if err != nil {
 		return job.Result{}, err
 	}
+	fetcher.OnAttempt = counter.attempt
 	stager := e.createStager()
 	sinker := sink.NewEmptyCounter(e.createSinker(spec), len(spec.Stages) > 0)
 
@@ -71,9 +78,9 @@ func (e *liveExecutor) Run(ctx context.Context, spec *jobspec.Spec) (job.Result,
 	crawlWorker := crawlAdapter{crawl: crawl.NewCrawl(scrapeWorker, robotsChecker, sitemapFetcher)}
 	executor := job.NewExecutor(scrapeWorker, crawlWorker, sinker)
 
-	result, runErr := executor.Run(ctx, spec)
+	result, err = executor.Run(ctx, spec)
 	result.Empty = sinker.Empty()
-	return result, runErr
+	return result, err
 }
 
 type manifestLookup []*provider.Manifest
