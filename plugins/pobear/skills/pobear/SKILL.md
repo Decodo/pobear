@@ -59,6 +59,9 @@ Direct fetching needs no account. For the Decodo tier, the user needs a Decodo t
 to run `pobear auth decodo` (it prompts, without echo) or to set
 `POBEAR_PROVIDER_DECODO_TOKEN`. Never read or print `~/.pobear/credentials`.
 
+pobear's usage stats are off by default, and only the user may turn them on. If you run pobear
+in a terminal session, set `POBEAR_TELEMETRY=off` so the first run doesn't stop to ask.
+
 ## MCP or CLI
 
 - **The pobear MCP tools are available** (`scrape`, `crawl` from a server running `pobear mcp`):

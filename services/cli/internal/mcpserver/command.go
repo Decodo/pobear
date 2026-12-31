@@ -9,6 +9,7 @@ import (
 
 	"github.com/Decodo/pobear/pkg/exitcode"
 	"github.com/Decodo/pobear/services/cli/internal/command"
+	"github.com/Decodo/pobear/services/cli/internal/telemetry"
 )
 
 const help = `Run an MCP server on stdin/stdout, so an AI agent can call pobear as a tool.
@@ -21,8 +22,9 @@ An MCP client starts this command itself; it isn't run by hand. For example:
 `
 
 type Command struct {
-	Jobs    *command.Jobs
-	Version string
+	Jobs      *command.Jobs
+	Version   string
+	Telemetry *telemetry.Recorder
 }
 
 func (c *Command) Run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -44,7 +46,7 @@ func (c *Command) Run(ctx context.Context, args []string, stdin io.Reader, stdou
 	defer release()
 
 	transport := &mcp.IOTransport{Reader: input, Writer: nopWriteCloser{stdout}}
-	err := NewServer(c.Jobs, c.Version).Run(ctx, transport)
+	err := NewServer(c.Jobs, c.Version, c.Telemetry.WithOut(stderr)).Run(ctx, transport)
 	if code, stopped := command.InterruptCode(sigCtx); stopped {
 		return code
 	}

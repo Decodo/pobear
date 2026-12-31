@@ -228,6 +228,13 @@ print_rehash_hint() {
 	esac
 }
 
+ask_about_telemetry() {
+	[ -t 1 ] && [ -t 2 ] || return 0
+	(: </dev/tty) 2>/dev/null || return 0
+	"$INSTALL_DIR/$BINARY" telemetry status >/dev/null 2>&1 || return 0
+	"$INSTALL_DIR/$BINARY" telemetry ask </dev/tty || return 0
+}
+
 verify_installed() {
 	installed=$("$INSTALL_DIR/$BINARY" version 2>&1) ||
 		die "$INSTALL_DIR/$BINARY was installed but will not run: $installed"
@@ -270,6 +277,7 @@ main() {
 		echo "Linked into $LINKED_DIR, which is already on your PATH"
 	fi
 	print_rehash_hint
+	ask_about_telemetry
 }
 
 main

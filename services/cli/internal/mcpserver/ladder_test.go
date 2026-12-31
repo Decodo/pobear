@@ -33,7 +33,7 @@ response: {body: "$.content"}
 		}
 		t.Setenv("POBEAR_PROVIDER_"+strings.ToUpper(name)+"_TOKEN", "x")
 	}
-	return connect(t, mcpserver.NewServer(&command.Jobs{Runner: runner, Providers: providerator.New(dir)}, "dev"))
+	return connect(t, mcpserver.NewServer(&command.Jobs{Runner: runner, Providers: providerator.New(dir)}, "dev", nil))
 }
 
 func TestLadderInput(t *testing.T) {
@@ -95,7 +95,7 @@ func TestLadderInput(t *testing.T) {
 }
 
 func TestLadderSchema(t *testing.T) {
-	session := connect(t, mcpserver.NewServer(&command.Jobs{}, "dev"))
+	session := connect(t, mcpserver.NewServer(&command.Jobs{}, "dev", nil))
 	res, err := session.ListTools(t.Context(), nil)
 	if err != nil {
 		t.Fatal(err)

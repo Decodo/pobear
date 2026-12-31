@@ -57,6 +57,7 @@ func mergeManifests(embedded, disk []*Manifest) []*Manifest {
 		order = append(order, m.Name)
 	}
 	for _, m := range disk {
+		m.Custom = true
 		if _, exists := byName[m.Name]; !exists {
 			order = append(order, m.Name)
 		}

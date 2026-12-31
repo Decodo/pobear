@@ -41,7 +41,7 @@ func doHTTPFetch(ctx context.Context, client *http.Client, cfg jobspec.Fetch, ur
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, fault.Network, err
+		return nil, fault.Network, notSent(err)
 	}
 	applyHeaders(req, profileHeaders[cfg.Profile])
 	applyHeaders(req, cfg.Headers)

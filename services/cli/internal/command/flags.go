@@ -22,6 +22,16 @@ func newCLIError(code int, format string, args ...any) *cliError {
 
 func (e *cliError) Error() string { return e.message }
 
+func ExitCode(err error) int {
+	if err == nil {
+		return exitcode.Success
+	}
+	if cerr, ok := errors.AsType[*cliError](err); ok {
+		return cerr.code
+	}
+	return exitcode.Fatal
+}
+
 func (e *cliError) print(stderr io.Writer) {
 	fmt.Fprintf(stderr, "pobear: %s\n", e.message)
 }

@@ -16,6 +16,7 @@ The plugin contains only instructions (`skills/pobear/SKILL.md`). It has no code
 - Run the `pobear` binary on your machine. If pobear isn't installed, the skill suggests the installer from `https://raw.githubusercontent.com/Decodo/pobear/main/install.sh` or a release from `https://github.com/Decodo/pobear/releases`.
 - Fetch the web pages you ask about, directly from your machine. For pages that need JavaScript, pobear can start the Chrome or Chromium you have installed, without a window and with a temporary profile, and closes it when the run ends. The skill tells the agent not to install a browser without asking you.
 - Send page URLs or search terms to the Decodo scraping API, only when you or the agent pass `--provider decodo` (or `--ladder` with it). This needs your own Decodo token, which the skill asks you to set; it tells the agent never to read the stored credential.
+- Send usage stats to PostHog (EU), only if you turned them on in pobear. They are off by default, and the skill tells the agent not to turn them on. See [what they contain](https://github.com/Decodo/pobear/blob/main/docs/TELEMETRY.md).
 
 ## License
 

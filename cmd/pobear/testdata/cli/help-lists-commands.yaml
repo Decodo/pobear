@@ -13,6 +13,7 @@ stdout: |
       providers  List installed provider manifests, or describe one
       run        Run a job spec file
       scrape     Scrape a single URL, or every URL listed in a file
+      telemetry  Show or change whether usage stats are sent
       version    Print the version pobear was built from
       wizard     Launch the interactive full-screen wizard
     

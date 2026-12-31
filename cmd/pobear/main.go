@@ -19,7 +19,11 @@ import (
 	"github.com/Decodo/pobear/services/core"
 )
 
-var version = "dev"
+var (
+	version           = "dev"
+	telemetryKey      = ""
+	telemetryEndpoint = "https://eu.i.posthog.com"
+)
 
 func main() {
 	os.Exit(run())
@@ -32,8 +36,14 @@ func run() int {
 		return 5
 	}
 
+	telemetryPath, err := cli.DefaultTelemetryPath()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "pobear: %v\n", err)
+		return 5
+	}
+
 	coreService := core.New(paths, os.Stdout)
-	cliService := cli.New(paths, coreService, version, termPrompt)
+	cliService := cli.New(paths, cli.Telemetry{Path: telemetryPath, Key: telemetryKey, Endpoint: telemetryEndpoint}, coreService, version, termPrompt)
 
 	return cliService.Run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr)
 }

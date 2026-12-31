@@ -1,0 +1,5 @@
+args: telemetry status
+stdout: |
+    telemetry: off (this build has no PostHog key)
+stderr: ""
+exit: 0

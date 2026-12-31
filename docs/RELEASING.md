@@ -78,6 +78,14 @@ name for a release build. A plain `go build`/`go run` (no ldflags) leaves it
 at the `dev` default — this is expected, not a bug, and how you tell a local
 build apart from a released one.
 
+## PostHog key
+
+Release builds get the key for [usage stats](TELEMETRY.md) the same way, through
+`-X main.telemetryKey=...`. `release.yml` reads it from the repository variable
+`POBEAR_POSTHOG_KEY`. It is a variable and not a secret because PostHog project keys
+can only send events and every binary contains it. While the variable is missing,
+releases have no key: they never ask about usage stats and never send any.
+
 ## Testing the release pipeline locally
 
 `goreleaser` must be installed locally (`brew install goreleaser`, or see

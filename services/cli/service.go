@@ -4,18 +4,28 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
+	"strconv"
+	"strings"
 
 	"github.com/Decodo/pobear/pkg/exitcode"
 	"github.com/Decodo/pobear/services/cli/internal/command"
+	"github.com/Decodo/pobear/services/cli/internal/telemetry"
 )
 
 type Service struct {
 	commands map[string]command.Command
+	consent  ConsentAsker
+	recorder *telemetry.Recorder
 }
 
-func NewService(commands map[string]command.Command) *Service {
-	return &Service{commands: commands}
+type ConsentAsker interface {
+	AskOnce(stdin io.Reader, stdout, stderr io.Writer)
+}
+
+func NewService(commands map[string]command.Command, consent ConsentAsker, recorder *telemetry.Recorder) *Service {
+	return &Service{commands: commands, consent: consent, recorder: recorder}
 }
 
 func (s *Service) Run(ctx context.Context, argv []string, stdin io.Reader, stdout, stderr io.Writer) int {
@@ -37,7 +47,51 @@ func (s *Service) Run(ctx context.Context, argv []string, stdin io.Reader, stdou
 		fmt.Fprintf(stderr, "pobear: unknown command %q\n", name)
 		return exitcode.UsageError
 	}
-	return cmd.Run(ctx, args, stdin, stdout, stderr)
+	defer s.finishSending(ctx)
+	if !startsRun(name, args) {
+		return cmd.Run(ctx, args, stdin, stdout, stderr)
+	}
+
+	if !readsSpecFromStdin(name, args) {
+		s.consent.AskOnce(stdin, stdout, stderr)
+	}
+	if name == "wizard" {
+		return cmd.Run(ctx, args, stdin, stdout, stderr)
+	}
+	ctx, run := s.recorder.WithOut(stderr).Begin(ctx)
+	code := cmd.Run(ctx, args, stdin, stdout, stderr)
+	run.End(code)
+	return code
+}
+
+func (s *Service) finishSending(ctx context.Context) {
+	ctx, release := command.WithInterrupt(ctx, func() {})
+	defer release()
+	s.recorder.Flush(ctx)
+}
+
+func readsSpecFromStdin(name string, args []string) bool {
+	return name == "run" && slices.Contains(args, "-")
+}
+
+func startsRun(name string, args []string) bool {
+	switch name {
+	case "scrape", "crawl", "run", "wizard":
+	default:
+		return false
+	}
+	return !slices.ContainsFunc(args, onlyPrints)
+}
+
+func onlyPrints(arg string) bool {
+	name, value, hasValue := strings.Cut(arg, "=")
+	switch name {
+	case "-h", "--help", "--print-spec", "--print-spec-verbose":
+	default:
+		return false
+	}
+	on, err := strconv.ParseBool(value)
+	return !hasValue || err != nil || on
 }
 
 func printHelp(stdout io.Writer, commands map[string]command.Command) {

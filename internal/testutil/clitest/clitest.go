@@ -129,7 +129,7 @@ func isolatedEnv() []string {
 	env := os.Environ()
 	filtered := make([]string, 0, len(env))
 	for _, kv := range env {
-		if strings.HasPrefix(kv, "POBEAR_") {
+		if strings.HasPrefix(kv, "POBEAR_") || strings.HasPrefix(kv, "DO_NOT_TRACK=") {
 			continue
 		}
 		filtered = append(filtered, kv)

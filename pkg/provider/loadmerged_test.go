@@ -51,6 +51,9 @@ func TestLoadMergedIncludesDiskOnlyManifest(t *testing.T) {
 	names := map[string]bool{}
 	for _, m := range got {
 		names[m.Name] = true
+		if m.Custom != (m.Name == "acme") {
+			t.Errorf("%s: Custom = %v, want it only on the manifest from disk", m.Name, m.Custom)
+		}
 	}
 	if !names["decodo"] || !names["acme"] {
 		t.Fatalf("LoadMerged() = %v, want both the embedded decodo and the disk-only acme manifest", got)
@@ -76,6 +79,9 @@ func TestLoadMergedDiskOverridesEmbeddedByName(t *testing.T) {
 	}
 	if got[0].Endpoint != "https://custom.example.com/scrape" {
 		t.Fatalf("LoadMerged()[0].Endpoint = %q, want the on-disk manifest's endpoint to win over the embedded one", got[0].Endpoint)
+	}
+	if !got[0].Custom {
+		t.Error("Custom = false, want an overridden built-in provider to count as custom")
 	}
 }
 

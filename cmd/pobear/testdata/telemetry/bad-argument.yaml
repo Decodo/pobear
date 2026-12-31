@@ -1,0 +1,5 @@
+args: telemetry maybe
+stdout: ""
+stderr: |
+    pobear: telemetry takes status, on or off, got "maybe"
+exit: 3

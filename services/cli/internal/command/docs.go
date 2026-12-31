@@ -147,6 +147,10 @@ func (d *Docs) payload() docPayload {
 				ID:      "block-reason",
 				Summary: "`blockReason` and `attempts` (tier, step, status, reason, ms) appear on an item only when its page needed more than one attempt; `blockReason` is the reason of the last blocked or rate-limited attempt, and a failed URL's stderr line shows it as `[kind: reason]`. With a list of steps (`--ladder=local,local+chrome`), records and attempts also have `step`, and the stderr line adds `after <steps tried>`. Reasons: `status-<code>`, `block-page:<vendor>`, `challenge-header:<vendor>`, `vendor-cookie:<vendor>`, `empty-page`, `expect`, or the fault kind",
 			},
+			{
+				ID:      "telemetry",
+				Summary: "pobear never sends usage stats unless the user turned them on. In a terminal (a pseudo-terminal included), the first run stops to ask; set POBEAR_TELEMETRY=off to skip the question. Without a terminal it never asks. Turning them on is the user's decision, not the agent's",
+			},
 		},
 		Recipes: []docRecipe{
 			{

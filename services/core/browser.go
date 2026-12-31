@@ -16,7 +16,7 @@ import (
 
 type stepBrowsers map[string]*tiers.Browser
 
-func (e *liveExecutor) openBrowsers(ctx context.Context, cfg jobspec.Fetch) (stepBrowsers, error) {
+func (e *liveExecutor) openBrowsers(ctx context.Context, cfg jobspec.Fetch, counter *usageCounter) (stepBrowsers, error) {
 	opened := stepBrowsers{}
 	var manifests []*browser.Manifest
 	for i, step := range cfg.Steps() {
@@ -44,7 +44,10 @@ func (e *liveExecutor) openBrowsers(ctx context.Context, cfg jobspec.Fetch) (ste
 
 		driver := newDriver(m, cfg.ForStep(step))
 		b := tiers.NewBrowser(driver, m.Concurrency)
-		b.WrapStartError = func(err error) error { return browserStartError(m, err) }
+		b.WrapStartError = func(err error) error {
+			counter.browserDidNotStart()
+			return browserStartError(m, err)
+		}
 		opened[step.String()] = b
 
 		ready := driver.Check
@@ -53,6 +56,9 @@ func (e *liveExecutor) openBrowsers(ctx context.Context, cfg jobspec.Fetch) (ste
 		}
 		if err := ready(ctx); err != nil {
 			opened.close()
+			if ctx.Err() == nil {
+				counter.browserDidNotStart()
+			}
 			return nil, browserStartError(m, err)
 		}
 	}

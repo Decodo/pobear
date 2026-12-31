@@ -17,6 +17,7 @@ type Manifest struct {
 	Response  Response          `yaml:"response"`
 	Errors    []ErrorMapping    `yaml:"errors"`
 	Templates []Template        `yaml:"templates,omitempty"`
+	Custom    bool              `yaml:"-"`
 }
 
 type Auth struct {

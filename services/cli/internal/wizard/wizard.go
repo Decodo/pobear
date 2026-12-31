@@ -3,6 +3,7 @@
 package wizard
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
@@ -17,19 +18,22 @@ import (
 	"github.com/Decodo/pobear/pkg/provider"
 	"github.com/Decodo/pobear/services/cli/internal/command"
 	"github.com/Decodo/pobear/services/cli/internal/providerator"
+	"github.com/Decodo/pobear/services/cli/internal/telemetry"
 	"github.com/Decodo/pobear/services/core"
 )
 
 type Wizard struct {
 	Providers *providerator.Providerator
 	Paths     core.Paths
+	Telemetry *telemetry.Recorder
 }
 
 func (w *Wizard) Run(ctx context.Context, _ []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	bareEasterEgg = rand.Intn(1000) == 0 //nolint:gosec // cosmetic easter egg, not security-sensitive
 	ctx, release := command.WithInterrupt(ctx, func() {})
 	jobs := &jobTracker{}
-	s := session{ctx: ctx, paths: w.Paths, browsers: browserNames(w.Paths.Browsers), jobs: jobs}
+	var telemetryDebug bytes.Buffer
+	s := session{ctx: ctx, paths: w.Paths, browsers: browserNames(w.Paths.Browsers), jobs: jobs, telemetry: w.Telemetry.WithOut(&telemetryDebug)}
 	p := tea.NewProgram(newApp(newModel(w.providerManifests(), s)),
 		tea.WithContext(ctx),
 		tea.WithoutSignalHandler(),
@@ -45,6 +49,7 @@ func (w *Wizard) Run(ctx context.Context, _ []string, stdin io.Reader, stdout, s
 		fmt.Fprintln(stderr, command.StoppingMessage)
 		jobs.wait()
 	}
+	_, _ = telemetryDebug.WriteTo(stderr)
 	if stopped {
 		return code
 	}

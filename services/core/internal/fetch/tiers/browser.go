@@ -69,11 +69,11 @@ func (b *Browser) Fetch(ctx context.Context, cfg jobspec.Fetch, url string) (*Re
 		if b.WrapStartError != nil && ctx.Err() == nil {
 			err = b.WrapStartError(err)
 		}
-		return nil, kind, err
+		return nil, kind, notSent(err)
 	}
 	release, err := b.acquire(ctx)
 	if err != nil {
-		return nil, browserFault(ctx, err), err
+		return nil, browserFault(ctx, err), notSent(err)
 	}
 	defer release()
 
